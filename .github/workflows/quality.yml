@@ -49,9 +49,17 @@ jobs:
           set -euo pipefail
           run_suite() {
             echo "::group::$1"
-            if ! npm run "$1" 2>&1 | tee "$RUNNER_TEMP/audit-${1//:/-}.log"; then
+            local log="$RUNNER_TEMP/audit-${1//:/-}.log"
+            if ! npm run "$1" 2>&1 | tee "$log"; then
               echo "::endgroup::"
-              echo "::error title=Isolated browser/HTTP suite failed::$1 failed; see isolated-audit-logs for details."
+              # Include the actual assertion in annotations (also readable through
+              # the GitHub checks API when log/artifact storage is unreachable).
+              local details
+              details=$(tail -n 35 "$log")
+              details=${details//'%'/'%25'}
+              details=${details//$'\r'/'%0D'}
+              details=${details//$'\n'/'%0A'}
+              echo "::error title=Isolated browser/HTTP suite failed::$1 failed.%0A$details"
               exit 1
             fi
             echo "::endgroup::"
@@ -75,7 +83,7 @@ jobs:
           run_suite test:hud:browser
           run_suite test:passport:browser
           run_suite test:orbit:browser
-          run_suite test:rankings:browser
+          AUDIT_SESSION_DELAY_MS=1000 run_suite test:rankings:browser
           run_suite test:showcase:browser
           run_suite test:pulse:browser
           run_suite test:settings:browser
@@ -92,13 +100,14 @@ jobs:
           run_suite test:pet:browser
           run_suite test:year:browser
           run_suite test:identity:browser
+          run_suite test:share:browser
           run_suite test:frame:browser
           run_suite test:series:browser
           run_suite test:detail:browser
           run_suite test:brand:browser
           run_suite test:catalog:browser
           run_suite test:design:browser
-          run_suite test:profiles:browser
+          AUDIT_SESSION_DELAY_MS=1000 run_suite test:profiles:browser
           run_suite test:city-series:browser
           run_suite test:location:browser
           run_suite test:cine-day:browser
@@ -112,4 +121,5 @@ jobs:
           name: isolated-audit-logs
           path: |
             ${{ runner.temp }}/audit-*.log
+            ${{ runner.temp }}/mm-browser-artifacts/
           retention-days: 3

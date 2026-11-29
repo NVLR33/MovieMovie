@@ -1,3 +1,8 @@
+import {
+  browserAudit,
+  delaySessionSnapshots,
+  waitForAppReady,
+} from './browser-audit-support.mjs';
 // Real production pages + disposable local SQL only. No production mutations.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,6 +39,7 @@ const browser = await pw.launch({
 });
 const users = [],
   films = [];
+let audit;
 try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
@@ -43,9 +49,12 @@ try {
     page = await context.newPage(),
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await context.addInitScript(() =>
-    localStorage.setItem('mg_season_mode', 'off'),
-  );
+  audit = await browserAudit(page, 'profiles');
+  await delaySessionSnapshots(context);
+  await context.addInitScript(() => {
+    if (!['http:', 'https:'].includes(location.protocol)) return;
+    localStorage.setItem('mg_season_mode', 'off');
+  });
   const stamp = Date.now();
   const peerName = 'ИмяБезПробелов' + String(stamp).slice(-10);
   async function signup(ctx, name) {
@@ -93,8 +102,9 @@ try {
   const open = async (path) => {
     await page.goto(base + path);
     // Wait for session/relationship hydration before testing manual profile retry.
-    await page.locator('.app-shell[data-hud-busy="false"]').waitFor();
+    await waitForAppReady(page);
   };
+  audit.stage('challenge calendar and responsive months');
   await open('/challenges');
   await page.locator('.challenge-month-tab').last().waitFor();
   for (const theme of ['Тёмная', 'Светлая']) {
@@ -135,6 +145,7 @@ try {
   await page.locator('.challenge-month-tabs').screenshot({
     path: '/tmp/mm-profile-responsive-screenshots/months-mobile.png',
   });
+  audit.stage('public profile statistics and responsive covers');
   await open('/user/' + peer);
   await page.locator('.public-profile .expanded-stats').waitFor();
   let snapshot = await (
@@ -230,6 +241,7 @@ try {
   await page.locator('.film-card').last().waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.locator('.film-card:visible').count(), 9);
+  audit.stage('friendship failure, outgoing and incoming state');
   // Pending directions are meaningful and changes refresh this same profile.
   await db.query(
     'delete from mg_friendships where from_id=any($1::int[]) or to_id=any($1::int[])',
@@ -273,6 +285,7 @@ try {
     [peer, me],
   );
   await page.reload();
+  await waitForAppReady(page);
   await page
     .getByRole('button', { name: 'Принять заявку', exact: true })
     .click();
@@ -283,12 +296,11 @@ try {
   assert.equal(snapshot.friendship.status, 'accepted');
   await page.getByRole('button', { name: 'Написать', exact: true }).click();
   await page.locator('.chat-drawer').waitFor();
-  // Navigate from a settled friends snapshot so initial session hydration cannot
-  // issue a second legitimate profile fetch while testing the manual retry.
+  audit.stage('transient profile failure and manual retry');
+  // Both route loads must settle: the destination may mount a fresh app shell
+  // and briefly show a guest profile error before the authenticated one.
   await open('/friends');
-  const friendCard = page
-    .locator('.person-card')
-    .filter({ hasText: peerName });
+  const friendCard = page.locator('.person-card').filter({ hasText: peerName });
   await friendCard
     .getByRole('button', { name: 'Профиль', exact: true })
     .waitFor();
@@ -302,6 +314,8 @@ try {
   await friendCard
     .getByRole('button', { name: 'Профиль', exact: true })
     .click();
+  await page.waitForURL(base + '/user/' + peer);
+  await waitForAppReady(page);
   await page.getByRole('button', { name: 'Повторить', exact: true }).waitFor();
   assert.equal(
     await page
@@ -318,6 +332,10 @@ try {
   console.log(
     'Passed public profile and responsive content: 12 fully visible months, all catalog cards including fifth, large statistics and long identity in 11 widths/two themes, full-history common count, outgoing/incoming/accepted requests with live refresh/failure retry, chat, transient profile recovery. Screenshots /tmp/mm-profile-responsive-screenshots',
   );
+  await audit.finish();
+} catch (error) {
+  await audit?.finish(error);
+  throw error;
 } finally {
   await browser.close();
   if (users.length) {

@@ -1,6 +1,7 @@
 'use client';
 
 import CinemaRoulette from './cinema-roulette';
+import AuthModal from './auth-studio';
 import CineDayBanner from './cine-day-banner';
 import type { CineDay } from '@/lib/cine-day';
 import { HeaderLocation } from './city-cinema';
@@ -3151,102 +3152,6 @@ function Games({
         </PracticeDialog>
       )}
     </section>
-  );
-}
-
-function AuthModal({ close, refresh, notify }: { close: () => void; refresh: () => Promise<void>; notify: (s: string) => void; }) {
-  const authParams = useSearchParams();
-  const [error, setError] = useState(() => authParams.get('auth') ? authErrorMessage(authParams.get('auth')) : '');
-  const [tab, setTab] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [username, setUsername] = useState('');
-  const [busy, setBusy] = useState(false);
-  const tgRef = useRef<HTMLDivElement>(null);
-  const botName = process.env.NEXT_PUBLIC_TELEGRAM_BOT_NAME || '';
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const r = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: tab, email, password, username }) });
-      const d = await r.json();
-      if (!r.ok) { const message = d.error || 'Ошибка входа'; setError(message); notify(message); }
-      else { await refresh(); notify(tab === 'login' ? 'С возвращением!' : 'Добро пожаловать в moviemovie!'); close(); }
-    } catch {
-      setError('Ошибка соединения. Проверьте сеть и попробуйте ещё раз.');
-      notify('Ошибка соединения');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const finishTelegram = async (telegramData: { id: number; first_name?: string; username?: string; photo_url?: string; }) => {
-    setError('');
-    setBusy(true);
-    try {
-      const r = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'telegram', telegramData }) });
-      const d = await r.json();
-      if (!r.ok) { const message = d.error || 'Ошибка Telegram-входа'; setError(message); notify(message); }
-      else { await refresh(); notify('Вход через Telegram выполнен'); close(); }
-    } catch {
-      setError('Ошибка соединения с Telegram. Попробуйте другой способ входа.');
-      notify('Ошибка соединения с Telegram');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    (globalThis as { MovieGoTelegramAuth?: (user: { id: number; first_name?: string; username?: string; photo_url?: string; }) => void; }).MovieGoTelegramAuth = (user) => { void finishTelegram(user); };
-    if (!botName || !tgRef.current) return;
-    tgRef.current.innerHTML = '';
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://telegram.org/js/telegram-widget.js?22';
-    script.setAttribute('data-telegram-login', botName);
-    script.setAttribute('data-size', 'large');
-    script.setAttribute('data-radius', '20');
-    script.setAttribute('data-request-access', 'write');
-    script.setAttribute('data-userpic', 'false');
-    script.setAttribute('data-onauth', 'MovieGoTelegramAuth(user)');
-    tgRef.current.appendChild(script);
-    return () => { if (tgRef.current) tgRef.current.innerHTML = ''; delete (globalThis as { MovieGoTelegramAuth?: unknown; }).MovieGoTelegramAuth; };
-  }, [botName]);
-
-  return (
-    <div className="modal-backdrop" onClick={close}>
-      <div className="glass-modal auth-modal" onClick={e => e.stopPropagation()}>
-        <button className="modal-close" onClick={close}><X size={20} /></button>
-        <span className="auth-symbol"><Clapperboard size={24} /></span>
-        <span className="eyebrow">ТВОЯ ИСТОРИЯ НАЧИНАЕТСЯ ЗДЕСЬ</span>
-        <h2>{tab === 'login' ? 'С возвращением!' : 'Присоединяйся к нам.'}</h2>
-        <p>Кино лучше, когда есть с кем им поделиться.</p>
-        {error && <div className="auth-error-message" role="alert">{error}</div>}
-        <div className="auth-tabs">
-          <button className={tab === 'login' ? 'selected' : ''} onClick={() => setTab('login')}>Войти</button>
-          <button className={tab === 'register' ? 'selected' : ''} onClick={() => setTab('register')}>Регистрация</button>
-        </div>
-        <form onSubmit={submit}>
-          {tab === 'register' && (
-            <label>Имя пользователя<input required minLength={3} maxLength={24} value={username} onChange={e => setUsername(e.target.value)} placeholder="Как к тебе обращаться?" /></label>
-          )}
-          <label>Электронная почта<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
-          <label>Пароль<input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="Не менее 8 символов" /></label>
-          <button className="primary-btn auth-submit" disabled={busy}>{busy ? 'Подождите...' : tab === 'login' ? 'Войти в киновселенную' : 'Создать аккаунт'} <ArrowRight size={17} /></button>
-        </form>
-        <div className="auth-separator">или продолжить с</div>
-        <div className="oauth-row">
-          <div className="telegram-login-box">
-            {botName ? <div ref={tgRef} /> : <button type="button" className="telegram-fallback" disabled title="Вход через Telegram не настроен"><span className="telegram-badge">✈</span> Telegram<small>Не настроен</small></button>}
-          </div>
-          {/* OAuth needs a document redirect and state cookie, not an RSC fetch. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a className="yandex-login-btn" href="/api/oauth/yandex"><b className="yandex-y">Я</b> Яндекс</a>
-        </div>
-      </div>
-    </div>
   );
 }
 

@@ -1,3 +1,8 @@
+import {
+  browserAudit,
+  delaySessionSnapshots,
+  waitForAppReady,
+} from './browser-audit-support.mjs';
 import { assertMaterialCovers } from './material-cover-contract.mjs';
 import { chooseTheme } from './settings-controls.mjs';
 // Real production app + disposable marker-guarded local SQL only.
@@ -35,6 +40,7 @@ const browser = await pw.launch({
 });
 const ids = [];
 let userId;
+let audit;
 try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
@@ -43,6 +49,8 @@ try {
     page = await context.newPage(),
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  audit = await browserAudit(page, 'rankings');
+  await delaySessionSnapshots(context);
   const signup = await context.request.post(base + '/api/auth', {
     data: {
       action: 'register',
@@ -78,7 +86,9 @@ try {
   }
   const category = 'Аниме-фильм',
     indexUrl = base + '/top?category=' + encodeURIComponent(category);
+  audit.stage('home top five and metric switching');
   await page.goto(base + '/');
+  await waitForAppReady(page);
   await page.getByRole('heading', { level: 1 }).first().waitFor();
   assert.equal(
     await page.locator('.material-top').count(),
@@ -151,9 +161,12 @@ try {
   });
   await five.getByRole('link', { name: 'Весь топ-10', exact: true }).click();
   await page.waitForURL('**/top?metric=rating&limit=10');
+  await waitForAppReady(page);
   await page.locator('.material-rank-item').first().waitFor();
   await assertMaterialCovers(page);
+  audit.stage('ranking library and personalized progress');
   await page.goto(indexUrl);
+  await waitForAppReady(page);
   const library = page.locator('.ranking-library');
   await library.waitFor();
   await page.waitForFunction(() =>
@@ -183,10 +196,12 @@ try {
   const target = await ratingRows.first().getAttribute('href');
   await ratingRows.first().click();
   await page.waitForURL('**' + target);
+  await waitForAppReady(page);
   assert.equal(await page.locator('.material-rank-item').count(), 10);
   const watchedDetail = await page.locator('.material-watched').count();
   assert(watchedDetail > 0 && watchedDetail <= 3);
   await page.goBack();
+  await waitForAppReady(page);
   await library.waitFor();
   assert.match(
     await ratingRows.first().locator('.ranking-list-progress').innerText(),
@@ -211,6 +226,7 @@ try {
     '1',
   );
   await page.reload();
+  await waitForAppReady(page);
   assert.equal(
     await page
       .getByRole('button', { name: 'По любимому', exact: true })
@@ -253,6 +269,7 @@ try {
     fullPage: true,
   });
   await page.goto(base + '/');
+  await waitForAppReady(page);
   await five.waitFor();
   await five.scrollIntoViewIfNeeded();
   await five.screenshot({
@@ -260,7 +277,9 @@ try {
     animations: 'disabled',
   });
   await page.goto(indexUrl);
+  await waitForAppReady(page);
   await library.waitFor();
+  audit.stage('empty category, keyboard and guest states');
   // Empty category is honest: zero eligible titles, zero progress, no divide-by-zero ring.
   await library
     .getByRole('button', { name: 'Мультсериал', exact: true })
@@ -281,6 +300,7 @@ try {
     ids[11],
   ]);
   await page.goto(indexUrl);
+  await waitForAppReady(page);
   await library.waitFor();
   await page.waitForFunction(() =>
     document
@@ -341,6 +361,10 @@ try {
   console.log(
     'Passed production ranking library: home top-five filters/posters/full-top navigation/local scroll, full library removed from home, 9 lists/real denominators/current watched intersection, category filters, old deep links, detail/back/browser history, metric persistence, empty and guest states, keyboard, 8 widths and dark/light. Screenshots /tmp/mm-ranking-screenshots',
   );
+  await audit.finish();
+} catch (error) {
+  await audit?.finish(error);
+  throw error;
 } finally {
   await browser.close();
   if (userId) {
@@ -352,5 +376,12 @@ try {
   }
   if (ids.length)
     await db.query('delete from mg_movies where id=any($1::int[])', [ids]);
+  if (userId) {
+    await db.query(
+      'delete from mg_notifications where user_id=$1 or actor_id=$1',
+      [userId],
+    );
+    await db.query('delete from mg_users where id=$1', [userId]);
+  }
   await db.end();
 }

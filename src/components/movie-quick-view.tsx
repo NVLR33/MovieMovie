@@ -1,13 +1,28 @@
-"use client";
-import { trapDialogFocus } from "@/lib/dialog-focus";
-import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, Bookmark, Heart, Play, Star, X } from "lucide-react";
-import type { Film } from "@/lib/data";
-import { formatFilmRating } from "@/lib/rating-display";
-import { trailerSource } from "@/lib/trailers";
-import MaterialCover from "./material-cover";
+'use client';
+import { trapDialogFocus } from '@/lib/dialog-focus';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { quickViewFacts, quickViewGenres } from '@/lib/quick-view';
+import './movie-quick-view.css';
+import {
+  ArrowUpRight,
+  Bookmark,
+  Heart,
+  Play,
+  Star,
+  X,
+  Check,
+  AlertCircle,
+  Clapperboard,
+  ChevronDown,
+  Film as FilmIcon,
+} from 'lucide-react';
+import type { Film } from '@/lib/data';
+import { formatFilmRating } from '@/lib/rating-display';
+import { trailerSource } from '@/lib/trailers';
+import MaterialCover from './material-cover';
 
-const MARKER = "moviemovieQuickView";
+const MARKER = 'moviemovieQuickView';
 const locationKey = () => location.pathname + location.search;
 function readMarker() {
   const marker = history.state?.[MARKER];
@@ -27,7 +42,7 @@ export function useMovieQuickView() {
     if (history.state?.[MARKER]) {
       const state = { ...history.state };
       delete state[MARKER];
-      history.replaceState(state, "");
+      history.replaceState(state, '');
     }
     let frame = 0;
     const pop = () => {
@@ -46,14 +61,14 @@ export function useMovieQuickView() {
             window.scrollTo({
               left: position.x,
               top: position.y,
-              behavior: "instant",
+              behavior: 'instant',
             });
         });
       });
     };
-    window.addEventListener("popstate", pop);
+    window.addEventListener('popstate', pop);
     return () => {
-      window.removeEventListener("popstate", pop);
+      window.removeEventListener('popstate', pop);
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -62,7 +77,7 @@ export function useMovieQuickView() {
     if (history.state?.[MARKER]) {
       const state = { ...history.state };
       delete state[MARKER];
-      history.replaceState(state, "");
+      history.replaceState(state, '');
     }
     setId(null);
   };
@@ -75,8 +90,8 @@ export function useMovieQuickView() {
         ...history.state,
         [MARKER]: { id: next, ...background.current, path: locationKey() },
       };
-      if (readMarker()) history.replaceState(state, "");
-      else history.pushState(state, "");
+      if (readMarker()) history.replaceState(state, '');
+      else history.pushState(state, '');
       setId(next);
     },
     close() {
@@ -108,234 +123,394 @@ export default function MovieQuickView({
   en?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
+    errorBox = useRef<HTMLDivElement>(null),
     title = useId();
   const [trailer, setTrailer] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState('');
+  const pending = useRef(false),
+    alive = useRef(true);
+  const [expandedGenres, setExpandedGenres] = useState(false);
   useEffect(() => {
+    alive.current = true;
     const element = dialog.current!,
       previous = document.activeElement as HTMLElement | null,
       overflow = document.body.style.overflow;
     element.showModal();
-    document.body.style.overflow = "hidden";
-    // Stop any muted cover preview when its background becomes inert.
-    window.dispatchEvent(new Event("mg-trailer-preview"));
+    document.body.style.overflow = 'hidden';
+    window.dispatchEvent(new Event('mg-trailer-preview'));
     return () => {
+      alive.current = false;
       element.close();
       document.body.style.overflow = overflow;
       if (previous?.isConnected) previous.focus({ preventScroll: true });
       else
-        document.getElementById("main-content")?.focus({ preventScroll: true });
+        document.getElementById('main-content')?.focus({ preventScroll: true });
     };
   }, []);
-  const mutate = async (kind: "bookmark" | "favorite") => {
+  useEffect(() => {
+    if (error) errorBox.current?.focus();
+  }, [error]);
+  const mutate = async (kind: 'bookmark' | 'favorite') => {
+    if (pending.current || !film) return;
     if (!signedIn) {
       auth();
       return;
     }
-    if (busy || !film) return;
+    pending.current = true;
     setBusy(true);
-    setError("");
+    setError('');
     try {
       const ok = await action({
-        action: kind === "favorite" && favorite ? "unfavorite" : kind,
+        action: kind === 'favorite' && favorite ? 'unfavorite' : kind,
         movieId: film.id,
       });
-      if (!ok)
+      if (!ok && alive.current)
         setError(
           en
-            ? "Could not save. Please try again."
-            : "Не удалось сохранить. Попробуй ещё раз.",
+            ? 'Could not save. Your collection has not been confirmed; please try again.'
+            : 'Не удалось подтвердить сохранение. Проверь состояние коллекции и попробуй ещё раз.',
         );
     } catch {
-      setError(
-        en
-          ? "Connection error. Please try again."
-          : "Ошибка соединения. Попробуй ещё раз.",
-      );
+      if (alive.current)
+        setError(
+          en
+            ? 'Connection error. Please try again.'
+            : 'Ошибка соединения. Попробуй ещё раз.',
+        );
     } finally {
-      setBusy(false);
+      pending.current = false;
+      if (alive.current) setBusy(false);
     }
   };
-  return (
-    <>
-      <dialog
-        ref={dialog}
-        className="movie-quick-view"
-        onKeyDown={trapDialogFocus}
-        aria-labelledby={title}
-        onCancel={(event) => {
-          event.preventDefault();
-          if (trailer) setTrailer(false);
-          else close();
-        }}
-        onClick={(event) => {
-          if (event.target !== event.currentTarget) return;
-          const r = event.currentTarget.getBoundingClientRect();
-          if (
-            event.clientX < r.left ||
-            event.clientX > r.right ||
-            event.clientY < r.top ||
-            event.clientY > r.bottom
-          )
-            close();
-        }}
-      >
+  const genres = quickViewGenres(film?.genre || ''),
+    facts = film ? quickViewFacts(film, en) : [];
+  const content = (
+    <dialog
+      ref={dialog}
+      className="movie-quick-view quick-studio"
+      onKeyDown={trapDialogFocus}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (trailer) setTrailer(false);
+        else close();
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const r = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < r.left ||
+          event.clientX > r.right ||
+          event.clientY < r.top ||
+          event.clientY > r.bottom
+        )
+          close();
+      }}
+    >
+      <header className="quick-studio-header">
+        <span className="eyebrow">
+          <Clapperboard size={15} aria-hidden="true" />
+          {en ? 'BEFORE THE SCREENING' : 'ДО НАЧАЛА СЕАНСА'}
+        </span>
         <button
           type="button"
           className="quick-view-close"
           autoFocus
-          aria-label={en ? "Close preview" : "Закрыть быстрый просмотр"}
+          aria-label={en ? 'Close preview' : 'Закрыть быстрый просмотр'}
           onClick={close}
         >
-          <X size={22} />
+          <X size={21} />
         </button>
-        {film ? (
-          <>
-            <div
-              className="quick-view-art"
-              style={{
-                backgroundImage: `linear-gradient(0deg,#0b0e12 0%,#0b0e1226 85%),url(${JSON.stringify(film.backdrop || film.poster)})`,
-              }}
+      </header>
+      {film ? (
+        <>
+          <div className="quick-studio-layout">
+            <aside
+              className="quick-studio-art"
+              aria-label={
+                en ? 'Poster and audience rating' : 'Постер и оценка зрителей'
+              }
             >
-              <span>moviemovie / {en ? "QUICK LOOK" : "БЫСТРЫЙ ВЗГЛЯД"}</span>
-            </div>
-            <div className="quick-view-body">
-              <MaterialCover film={film} className="quick-view-poster" />
-              <div className="quick-view-copy">
-                <div className="quick-view-meta">
-                  <span>{film.category}</span>
-                  <span>{film.year}</span>
-                  {film.duration > 0 && (
-                    <span>
-                      {film.duration} {en ? "min" : "мин"}
-                    </span>
-                  )}
-                  <b>
-                    <Star size={14} />
-                    {formatFilmRating(film)}
-                  </b>
-                </div>
-                <h2 id={title}>{film.title}</h2>
-                {film.originalTitle && film.originalTitle !== film.title && (
-                  <small className="quick-view-original">
-                    {film.originalTitle}
-                  </small>
-                )}
-                <p className="quick-view-description">
-                  {film.description ||
-                    (en
-                      ? "More about this title on its full page."
-                      : "Подробнее об этой истории — в полной карточке.")}
-                </p>
-                <div className="quick-view-genres">
-                  {film.genre
-                    .split(",")
-                    .map((g) => g.trim())
-                    .filter(Boolean)
-                    .slice(0, 4)
-                    .map((g) => (
-                      <span key={g}>{g}</span>
-                    ))}
-                </div>
+              <div
+                className="quick-studio-glow"
+                aria-hidden="true"
+                style={{
+                  backgroundImage: `url(${JSON.stringify(film.backdrop || film.poster)})`,
+                }}
+              />
+              <MaterialCover
+                film={film}
+                className="quick-view-poster"
+                preview={false}
+                badges={false}
+              />
+              <div className="quick-studio-score">
+                <Star size={19} aria-hidden="true" />
+                <b>
+                  {formatFilmRating(film)}
+                  <small>{formatFilmRating(film) !== '—' ? ' / 10' : ''}</small>
+                </b>
+                <span>
+                  {formatFilmRating(film) !== '—'
+                    ? `${en ? 'Audience votes' : 'Оценок зрителей'}: ${film.ratingCount}`
+                    : en
+                      ? 'No audience ratings yet'
+                      : 'Пока без оценок зрителей'}
+                </span>
               </div>
-              <div className="quick-view-actions">
-                <a
-                  className="primary-btn"
-                  href={`/movie/${film.id}`}
-                  onClick={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    full();
-                  }}
+              <span className="quick-studio-art-note" aria-hidden="true">
+                moviemovie / {en ? 'QUICK LOOK' : 'БЫСТРЫЙ ВЗГЛЯД'}
+              </span>
+            </aside>
+            <div className="quick-view-copy">
+              <div className="quick-view-meta">
+                <span>{film.category}</span>
+                {film.year > 0 && <span>{film.year}</span>}
+                {film.ageRating && <span>{film.ageRating}</span>}
+              </div>
+              <h2 id={title}>{film.title}</h2>
+              {film.originalTitle && film.originalTitle !== film.title && (
+                <p className="quick-view-original">{film.originalTitle}</p>
+              )}
+              {!!genres.length && (
+                <div
+                  className="quick-view-genres"
+                  aria-label={en ? 'Genres' : 'Жанры'}
                 >
-                  {en ? "Full movie page" : "Полная карточка"}
-                  <ArrowUpRight size={17} />
-                </a>
-                {trailerSource(film.trailerUrl) && (
-                  <button
-                    type="button"
-                    className="outline-btn"
-                    onClick={() => setTrailer(true)}
-                  >
-                    <Play size={16} />
-                    {en ? "Trailer" : "Трейлер"}
-                  </button>
-                )}
+                  {(expandedGenres ? genres : genres.slice(0, 4)).map(
+                    (genre) => (
+                      <span key={genre}>{genre}</span>
+                    ),
+                  )}
+                  {genres.length > 4 && (
+                    <button
+                      type="button"
+                      aria-expanded={expandedGenres}
+                      onClick={() => setExpandedGenres((value) => !value)}
+                    >
+                      {expandedGenres
+                        ? en
+                          ? 'Fewer genres'
+                          : 'Скрыть жанры'
+                        : `${en ? 'More' : 'Ещё'} ${genres.length - 4}`}
+                    </button>
+                  )}
+                </div>
+              )}
+              <section
+                className="quick-studio-story"
+                aria-label={en ? 'Synopsis' : 'О чём история'}
+              >
+                <h3>
+                  {en ? 'A little about the story' : 'Немного об истории'}
+                </h3>
+                <QuickSynopsis
+                  text={
+                    film.description ||
+                    (en
+                      ? 'More about this title on its full page.'
+                      : 'Подробнее об этой истории — в полной карточке.')
+                  }
+                  en={en}
+                />
+              </section>
+              {!!facts.length && (
+                <dl className="quick-studio-facts">
+                  {facts.map((fact) => (
+                    <div key={fact.label}>
+                      <dt>{fact.label}</dt>
+                      <dd>{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              <div
+                className="quick-studio-collections"
+                aria-busy={busy}
+                aria-label={en ? 'Your collections' : 'Твои коллекции'}
+              >
                 <button
                   type="button"
                   className="quick-save"
                   data-saved={saved}
                   aria-pressed={saved}
                   disabled={busy}
-                  onClick={() => void mutate("bookmark")}
+                  onClick={() => void mutate('bookmark')}
                 >
-                  <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
-                  {saved
-                    ? en
-                      ? "Saved"
-                      : "В желаемом"
-                    : en
-                      ? "Watch later"
-                      : "Буду смотреть"}
+                  <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
+                  <span>
+                    {saved
+                      ? en
+                        ? 'Saved'
+                        : 'В желаемом'
+                      : en
+                        ? 'Watch later'
+                        : 'Буду смотреть'}
+                  </span>
+                  {saved && <Check size={14} aria-hidden="true" />}
                 </button>
                 <button
                   type="button"
                   className="quick-favorite"
                   aria-pressed={favorite}
                   disabled={busy}
-                  onClick={() => void mutate("favorite")}
+                  onClick={() => void mutate('favorite')}
                 >
-                  <Heart size={17} fill={favorite ? "currentColor" : "none"} />
-                  {favorite
-                    ? en
-                      ? "Favorite"
-                      : "В любимом"
-                    : en
-                      ? "Favorite"
-                      : "В любимое"}
+                  <Heart size={18} fill={favorite ? 'currentColor' : 'none'} />
+                  <span>
+                    {favorite
+                      ? en
+                        ? 'Favorite'
+                        : 'В любимом'
+                      : en
+                        ? 'Favorite'
+                        : 'В любимое'}
+                  </span>
+                  {favorite && <Check size={14} aria-hidden="true" />}
                 </button>
               </div>
-              {trailer && film.trailerUrl && (
-                <QuickTrailer
-                  url={film.trailerUrl}
-                  title={film.title}
-                  en={en}
-                  close={() => setTrailer(false)}
-                />
-              )}
-              {error && (
-                <p className="quick-view-error" role="alert">
-                  {error}
-                </p>
-              )}
-              <p className="quick-view-footnote">
-                {en
-                  ? "Close this preview to return to the same place in your feed."
-                  : "Закрой просмотр — и вернёшься на то же место в ленте."}
+              <p className="quick-studio-status" role="status">
+                {busy
+                  ? en
+                    ? 'Saving your choice… You can close this preview.'
+                    : 'Сохраняем твой выбор… Просмотр можно закрыть.'
+                  : ''}
               </p>
+              {error && (
+                <div
+                  className="quick-view-error"
+                  ref={errorBox}
+                  role="alert"
+                  tabIndex={-1}
+                >
+                  <AlertCircle size={17} />
+                  <p>{error}</p>
+                </div>
+              )}
             </div>
-          </>
-        ) : (
-          <div className="quick-view-body">
-            <h2 id={title}>
-              {en ? "Title unavailable" : "История недоступна"}
-            </h2>
-            <p>
-              {en
-                ? "The catalog may have changed. Close this preview to keep exploring."
-                : "Каталог мог измениться. Закрой просмотр и продолжай открывать кино."}
-            </p>
           </div>
-        )}
-      </dialog>
+          <footer className="quick-studio-footer">
+            <div className="quick-view-actions">
+              <a
+                className="primary-btn"
+                href={`/movie/${film.id}`}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  full();
+                }}
+              >
+                {en ? 'Full movie page' : 'Полная карточка'}
+                <ArrowUpRight size={17} />
+              </a>
+              {trailerSource(film.trailerUrl) && (
+                <button
+                  type="button"
+                  className="outline-btn"
+                  onClick={() => setTrailer(true)}
+                >
+                  <Play size={16} />
+                  {en ? 'Trailer' : 'Трейлер'}
+                </button>
+              )}
+            </div>
+            <p className="quick-view-footnote">
+              {en
+                ? 'Just looking does not mark this title as watched. Close to return to your feed.'
+                : 'Быстрый взгляд не отмечает просмотр. Закрой окно, чтобы вернуться к ленте.'}
+            </p>
+          </footer>
+          {trailer && film.trailerUrl && (
+            <QuickTrailer
+              url={film.trailerUrl}
+              title={film.title}
+              en={en}
+              close={() => setTrailer(false)}
+            />
+          )}
+        </>
+      ) : (
+        <div className="quick-studio-empty">
+          <FilmIcon size={36} />
+          <h2 id={title}>{en ? 'Title unavailable' : 'История недоступна'}</h2>
+          <p>
+            {en
+              ? 'The catalog may have changed. Close this preview to keep exploring.'
+              : 'Каталог мог измениться. Закрой просмотр и продолжай открывать кино.'}
+          </p>
+          <button type="button" className="outline-btn" onClick={close}>
+            {en ? 'Back to browsing' : 'Вернуться к выбору'}
+          </button>
+        </div>
+      )}
+    </dialog>
+  );
+  return typeof document === 'undefined'
+    ? null
+    : createPortal(content, document.body);
+}
+
+function QuickSynopsis({ text, en }: { text: string; en: boolean }) {
+  const [expanded, setExpanded] = useState(false),
+    [overflow, setOverflow] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null),
+    id = useId();
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    let alive = true;
+    const measure = () => {
+      if (alive)
+        setOverflow(
+          node.scrollHeight >
+            parseFloat(getComputedStyle(node).lineHeight) * 4 + 2,
+        );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    void document.fonts.ready.then(measure);
+    return () => {
+      alive = false;
+      observer.disconnect();
+    };
+  }, [text]);
+  return (
+    <>
+      <p
+        id={id}
+        ref={ref}
+        className="quick-view-description"
+        data-expanded={expanded}
+      >
+        {text}
+      </p>
+      {overflow && (
+        <button
+          className="quick-studio-reveal"
+          type="button"
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded
+            ? en
+              ? 'Show less'
+              : 'Свернуть описание'
+            : en
+              ? 'Read synopsis'
+              : 'Читать описание'}
+          <ChevronDown size={15} />
+        </button>
+      )}
     </>
   );
 }
@@ -355,8 +530,8 @@ function QuickTrailer({
     ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector("button")?.focus({ preventScroll: true });
-    ref.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    ref.current?.querySelector('button')?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     return () => {
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
@@ -366,17 +541,17 @@ function QuickTrailer({
     <section
       className="quick-view-trailer"
       ref={ref}
-      aria-label={`${en ? "Trailer" : "Трейлер"}: ${title}`}
+      aria-label={`${en ? 'Trailer' : 'Трейлер'}: ${title}`}
     >
       <button type="button" onClick={close}>
         <X size={16} />
-        {en ? "Close trailer" : "Закрыть трейлер"}
+        {en ? 'Close trailer' : 'Закрыть трейлер'}
       </button>
-      {source.kind === "video" ? (
+      {source.kind === 'video' ? (
         <video src={source.url} controls playsInline preload="metadata" />
       ) : (
         <iframe
-          title={`${en ? "Trailer" : "Трейлер"}: ${title}`}
+          title={`${en ? 'Trailer' : 'Трейлер'}: ${title}`}
           src={source.url}
           allow="fullscreen; picture-in-picture"
           allowFullScreen
