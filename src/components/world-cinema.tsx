@@ -4,12 +4,20 @@ import JourneyNavigation from "./journey-navigation";
 import { atlasDestinations } from "@/lib/cinema-journeys";
 import MaterialCover from "./material-cover";
 import { materialTone } from "@/lib/trailers";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
+import {
+  WORLD_VIEW,
+  boundedMapView,
+  zoomMapView,
+  wheelZoomFactor,
+  type MapView,
+} from "@/lib/map-gestures";
 import {
   Globe2,
   MapPin,
   RotateCcw,
   ZoomIn,
+  ZoomOut,
   ArrowDown,
   ArrowUpRight,
   Compass,
@@ -53,7 +61,41 @@ export default function WorldCinema({
       : "",
   );
   const [hover, setHover] = useState("");
-  const [zoom, setZoom] = useState(false);
+  const [view, setView] = useState<MapView>(WORLD_VIEW);
+  const zoom = view.width < 959.9;
+  const mapRef = useRef<SVGSVGElement>(null);
+  const gesture = useRef<{
+    pointer: number;
+    x: number;
+    y: number;
+    view: MapView;
+  } | null>(null);
+  const suppressClick = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const svg = mapRef.current;
+    if (!svg) return;
+    const wheel = (event: WheelEvent) => {
+      // Keep browser accessibility zoom (Ctrl / pinch) native.
+      if (event.ctrlKey || event.metaKey || !event.deltaY) return;
+      event.preventDefault();
+      const box = svg.getBoundingClientRect();
+      const width = Math.min(box.width, box.height * 2),
+        height = width / 2;
+      const ax = (event.clientX - box.left - (box.width - width) / 2) / width;
+      const ay = (event.clientY - box.top - (box.height - height) / 2) / height;
+      setView((current) =>
+        zoomMapView(
+          current,
+          wheelZoomFactor(event.deltaY, event.deltaMode),
+          ax,
+          ay,
+        ),
+      );
+    };
+    svg.addEventListener("wheel", wheel, { passive: false });
+    return () => svg.removeEventListener("wheel", wheel);
+  }, []);
   const [countryQuery, setCountryQuery] = useState("");
   const [category, setCategory] = useState("Все");
   const [sort, setSort] = useState("rating");
@@ -96,15 +138,18 @@ export default function WorldCinema({
   const [x0, y0, x1, y1] = picked?.bounds || [0, 0, 960, 480];
   const boxWidth = Math.max(40, x1 - x0 + 32),
     boxHeight = Math.max(30, y1 - y0 + 32);
-  const viewBox =
-    zoom && picked
-      ? `${(x0 + x1) / 2 - Math.max(boxWidth, boxHeight * 2) / 2} ${(y0 + y1) / 2 - Math.max(boxHeight, boxWidth / 2) / 2} ${Math.max(boxWidth, boxHeight * 2)} ${Math.max(boxHeight, boxWidth / 2)}`
-      : "0 0 960 480";
+  const countryView = boundedMapView({
+    x: (x0 + x1) / 2 - Math.max(boxWidth, boxHeight * 2) / 2,
+    y: (y0 + y1) / 2 - Math.max(boxHeight, boxWidth / 2) / 2,
+    width: Math.max(boxWidth, boxHeight * 2),
+    height: Math.max(boxHeight, boxWidth / 2),
+  });
+  const viewBox = `${view.x} ${view.y} ${view.width} ${view.height}`;
   const select = (code: string) => {
     setSelected(code);
     setHover("");
     setLimit(12);
-    setZoom(false);
+    setView(WORLD_VIEW);
   };
   const results = [
     ...(selected === "unknown"
@@ -250,7 +295,124 @@ export default function WorldCinema({
               </span>
             </div>
             <svg
+              ref={mapRef}
               viewBox={viewBox}
+              tabIndex={0}
+              data-dragging={dragging || undefined}
+              aria-describedby="world-map-help"
+              onPointerDown={(event) => {
+                if (!event.isPrimary || event.button !== 0) return;
+                suppressClick.current = false;
+                gesture.current = {
+                  pointer: event.pointerId,
+                  x: event.clientX,
+                  y: event.clientY,
+                  view,
+                };
+              }}
+              onPointerMove={(event) => {
+                const start = gesture.current;
+                if (event.buttons === 0) {
+                  if (start) {
+                    gesture.current = null;
+                    setDragging(false);
+                  }
+                  return;
+                }
+                if (
+                  !start ||
+                  start.pointer !== event.pointerId ||
+                  start.view.width >= 960
+                )
+                  return;
+                const dx = event.clientX - start.x,
+                  dy = event.clientY - start.y;
+                if (!suppressClick.current && Math.hypot(dx, dy) < 5) return;
+                suppressClick.current = true;
+                setDragging(true);
+                if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                const box = event.currentTarget.getBoundingClientRect(),
+                  width = Math.min(box.width, box.height * 2);
+                setView(
+                  boundedMapView({
+                    ...start.view,
+                    x: start.view.x - (dx / width) * start.view.width,
+                    y: start.view.y - (dy / width) * start.view.width,
+                  }),
+                );
+              }}
+              onPointerUp={(event) => {
+                if (
+                  gesture.current &&
+                  gesture.current.pointer !== event.pointerId
+                )
+                  return;
+                gesture.current = null;
+                setDragging(false);
+                if (event.currentTarget.hasPointerCapture(event.pointerId))
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+              }}
+              onPointerCancel={() => {
+                gesture.current = null;
+                suppressClick.current = false;
+                setDragging(false);
+              }}
+              onLostPointerCapture={() => {
+                gesture.current = null;
+                setDragging(false);
+              }}
+              onClickCapture={(event) => {
+                if (suppressClick.current) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  suppressClick.current = false;
+                }
+              }}
+              onDragStart={(event) => event.preventDefault()}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
+                if (
+                  [
+                    "+",
+                    "=",
+                    "-",
+                    "0",
+                    "ArrowLeft",
+                    "ArrowRight",
+                    "ArrowUp",
+                    "ArrowDown",
+                  ].includes(event.key)
+                ) {
+                  event.preventDefault();
+                  const key = event.key;
+                  setView((current) =>
+                    key === "0"
+                      ? WORLD_VIEW
+                      : key === "+" || key === "="
+                        ? zoomMapView(current, 0.8)
+                        : key === "-"
+                          ? zoomMapView(current, 1.25)
+                          : boundedMapView({
+                              ...current,
+                              x:
+                                current.x +
+                                (["ArrowLeft", "ArrowRight"].includes(key)
+                                  ? (key === "ArrowLeft" ? -1 : 1) *
+                                    current.width *
+                                    0.1
+                                  : 0),
+                              y:
+                                current.y +
+                                (["ArrowUp", "ArrowDown"].includes(key)
+                                  ? (key === "ArrowUp" ? -1 : 1) *
+                                    current.height *
+                                    0.1
+                                  : 0),
+                            }),
+                  );
+                }
+              }}
               className="world-map-svg"
               onBlur={(event) => {
                 if (
@@ -336,6 +498,11 @@ export default function WorldCinema({
                 );
               })}
             </svg>
+            <p id="world-map-help" className="world-map-gesture-hint">
+              {en
+                ? "Wheel to zoom · drag to pan · keyboard + / − / 0 · arrows to pan"
+                : "Колесо — масштаб · тяни для перемещения · клавиши + / − / 0 · стрелки — сдвиг"}
+            </p>
             <div className="world-map-bottom">
               <div
                 className="world-legend"
@@ -356,9 +523,32 @@ export default function WorldCinema({
                 <button
                   type="button"
                   className="outline-btn small"
-                  disabled={!picked}
+                  aria-label={en ? "Zoom in map" : "Увеличить кинокарту"}
+                  disabled={view.width <= 60}
+                  onClick={() =>
+                    setView((current) => zoomMapView(current, 0.8))
+                  }
+                >
+                  <ZoomIn size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="outline-btn small"
+                  aria-label={en ? "Zoom out map" : "Уменьшить кинокарту"}
+                  disabled={!zoom}
+                  onClick={() =>
+                    setView((current) => zoomMapView(current, 1.25))
+                  }
+                >
+                  <ZoomOut size={15} />
+                </button>
+
+                <button
+                  type="button"
+                  className="outline-btn small"
+                  disabled={!picked && !zoom}
                   aria-pressed={zoom}
-                  onClick={() => setZoom(!zoom)}
+                  onClick={() => setView(zoom ? WORLD_VIEW : countryView)}
                 >
                   <ZoomIn size={14} />
                   {zoom

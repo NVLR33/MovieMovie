@@ -313,9 +313,7 @@ try {
   await count(3);
   await load('/profile');
   assert.match(
-    await page
-      .locator('.personal-profile-stage .personal-evening h2')
-      .innerText(),
+    await page.locator('.profile-live-grid .personal-evening h2').innerText(),
     /^Дельта/,
   );
   await page
@@ -323,13 +321,16 @@ try {
     .click();
   await page.locator('.customize-panel').waitFor();
   await page
+    .getByRole('button', { name: 'Имя и описание', exact: true })
+    .click();
+  await page
     .locator('.customize-panel textarea')
     .fill('Сохранённое описание профиля');
   const posted = page.waitForResponse(
     (r) => r.url().endsWith('/api/action') && r.request().method() === 'POST',
   );
   await page
-    .getByRole('button', { name: 'Сохранить текст', exact: true })
+    .getByRole('button', { name: 'Сохранить оформление', exact: true })
     .click();
   assert.equal((await posted).status(), 200);
   await page.waitForFunction(
@@ -362,25 +363,20 @@ try {
         );
         assert.equal(await page.locator('main h1').count(), 1);
         if (path === '/profile') {
-          const { cover, next } = await page
-            .locator('.personal-profile-stage')
-            .evaluate((el) => ({
-              cover: el
-                .querySelector('.profile-cover')
-                .getBoundingClientRect()
-                .toJSON(),
-              next: el
-                .querySelector('.personal-evening')
-                .getBoundingClientRect()
-                .toJSON(),
-            }));
-          if (width > 800)
-            assert(
-              cover.x + cover.width < next.x && Math.abs(cover.y - next.y) < 2,
-              `${width} personal stage split`,
-            );
-          else
-            assert(next.y >= cover.y + cover.height, `${width} stage stacked`);
+          assert.equal(
+            await page
+              .locator('.personal-profile-stage .profile-cover')
+              .count(),
+            1,
+          );
+          assert.equal(
+            await page
+              .locator(
+                '.profile-live-grid [data-hud-tile="evening"] .personal-evening',
+              )
+              .count(),
+            1,
+          );
           const clipped = await page
             .locator('.personal-profile .profile-cover')
             .evaluate((el) => {
@@ -400,20 +396,10 @@ try {
               });
             });
           assert(!clipped, `${theme}/${width} identity clipping`);
-          for (const id of [
-            'personal-atlas',
-            'personal-activity',
-            'personal-journal',
-          ]) {
-            await page
-              .locator(`.personal-diary-chapters a[href="#${id}"]`)
-              .click();
-            assert(
-              await page
-                .locator('#' + id)
-                .evaluate((el) => el === document.activeElement),
-            );
-          }
+          assert.equal(
+            await page.locator('.profile-live-grid > [data-hud-tile]').count(),
+            9,
+          );
         } else {
           for (const field of await page
             .locator('.personal-library-controls select')
@@ -427,7 +413,7 @@ try {
         }
         await assertMaterialCovers(
           page,
-          path === '/profile' ? '.personal-profile-stage' : '.personal-library',
+          path === '/profile' ? '.profile-live-grid' : '.personal-library',
         );
         if (['dark', 'light'].includes(theme) && [390, 1440].includes(width)) {
           await page.evaluate(() => scrollTo(0, 0));
@@ -442,6 +428,7 @@ try {
   await page.getByRole('button', { name: 'Титулы', exact: true }).click();
   assert.equal(await page.locator('.cinema-passport').count(), 0);
   await page.getByRole('button', { name: 'Кинодневник', exact: true }).click();
+  await page.locator('.profile-atlas-disclosure > summary').click();
   await page.locator('.cinema-passport').waitFor();
   for (const style of [1, 2, 3, 4, 5]) {
     await page

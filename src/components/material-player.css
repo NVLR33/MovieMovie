@@ -1,4 +1,8 @@
 .material-player {
+  /* Restore centering explicitly: the global reset removes UA dialog margins. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(1060px, 96vw);
   max-height: 92dvh;
   padding: 18px;

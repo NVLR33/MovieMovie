@@ -12,7 +12,6 @@ import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   CalendarDays,
-  GripVertical,
   List,
   Orbit,
   Sparkles,
@@ -314,6 +313,7 @@ export default function MemoryOrbit({
     () => buildMemories(films, watches, ratings, comments, userId),
     [films, watches, ratings, comments, userId],
   );
+  const [expanded, setExpanded] = useState(false);
   const [mode, setMode] = useState<'orbit' | 'list'>('orbit'),
     [month, setMonth] = useState(''),
     [classics, setClassics] = useState(false),
@@ -334,7 +334,7 @@ export default function MemoryOrbit({
       () => filterMemories(entries, month, classics),
       [entries, month, classics],
     ),
-    visible = filtered.slice(0, limit);
+    visible = (expanded ? filtered : entries).slice(0, expanded ? limit : 3);
   const months = [...new Set(entries.map((entry) => entry.month))];
   const groups = visible.reduce<{ key: string; entries: MemoryEntry[] }[]>(
     (all, entry) => {
@@ -349,7 +349,7 @@ export default function MemoryOrbit({
   useSpatialScroll(
     root,
     `${mode}:${month}:${classics}:${visible.map((entry) => entry.film.id).join(',')}`,
-    mode === 'orbit' && !editing,
+    expanded && mode === 'orbit' && !editing,
   );
   const changeMode = (next: 'orbit' | 'list') => {
     setMode(next);
@@ -358,7 +358,7 @@ export default function MemoryOrbit({
   return (
     <section
       ref={root}
-      className={`memory-orbit orbit-mode-${mode}`}
+      className={`memory-orbit orbit-mode-${mode} ${expanded ? 'orbit-expanded' : 'orbit-compact'}`}
       aria-labelledby={heading}
       data-editing={editing || undefined}
     >
@@ -369,73 +369,88 @@ export default function MemoryOrbit({
             <Orbit size={21} />
             Орбита воспоминаний
           </h3>
-          <p>История просмотров — путешествие по твоему кино.</p>
+          <p>
+            {expanded
+              ? 'История просмотров — путешествие по твоему кино.'
+              : 'Последние сеансы. Большие истории — в маленьких деталях.'}
+          </p>
         </div>
-        {editing && <GripVertical size={18} aria-hidden="true" />}
         <span className="orbit-entry-count">{entries.length} в дневнике</span>
       </div>
-      <div className="orbit-toolbar">
-        <div
-          className="orbit-view-switch"
-          role="group"
-          aria-label="Вид истории просмотров"
-        >
-          <button
-            type="button"
-            aria-pressed={mode === 'orbit'}
-            onClick={() => changeMode('orbit')}
-          >
-            <Orbit size={15} />
-            Лента
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'list'}
-            onClick={() => changeMode('list')}
-          >
-            <List size={15} />
-            Список
-          </button>
-        </div>
-        <label className="orbit-month">
-          <CalendarDays size={14} />
-          <select
-            aria-label="Месяц просмотра"
-            value={month}
-            onChange={(e) => {
-              setMonth(e.target.value);
-              setLimit(PAGE);
-            }}
-          >
-            <option value="">Все месяцы</option>
-            {months.map((key) => (
-              <option key={key} value={key}>
-                {memoryMonthLabel(key)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="orbit-classics-filter"
-          aria-pressed={classics}
-          onClick={() => {
-            setClassics((v) => !v);
-            setLimit(PAGE);
-          }}
-        >
-          <Sparkles size={15} />
-          Личная классика <small>10/10</small>
-        </button>
-      </div>
-      <p className="orbit-legend">
-        <span>
-          <Star size={12} />
-          10/10 — яркие личные открытия
-        </span>
-        <span>0.5–4 — не совпало с твоим вкусом</span>
-        <span>Без оценки — нейтральная карточка</span>
-      </p>
+      <button
+        type="button"
+        className="outline-btn orbit-expand-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {expanded ? 'Свернуть воспоминания' : 'Вся история просмотров'}
+      </button>
+      {expanded && (
+        <>
+          <div className="orbit-toolbar">
+            <div
+              className="orbit-view-switch"
+              role="group"
+              aria-label="Вид истории просмотров"
+            >
+              <button
+                type="button"
+                aria-pressed={mode === 'orbit'}
+                onClick={() => changeMode('orbit')}
+              >
+                <Orbit size={15} />
+                Лента
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'list'}
+                onClick={() => changeMode('list')}
+              >
+                <List size={15} />
+                Список
+              </button>
+            </div>
+            <label className="orbit-month">
+              <CalendarDays size={14} />
+              <select
+                aria-label="Месяц просмотра"
+                value={month}
+                onChange={(e) => {
+                  setMonth(e.target.value);
+                  setLimit(PAGE);
+                }}
+              >
+                <option value="">Все месяцы</option>
+                {months.map((key) => (
+                  <option key={key} value={key}>
+                    {memoryMonthLabel(key)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="orbit-classics-filter"
+              aria-pressed={classics}
+              onClick={() => {
+                setClassics((v) => !v);
+                setLimit(PAGE);
+              }}
+            >
+              <Sparkles size={15} />
+              Личная классика <small>10/10</small>
+            </button>
+          </div>
+          <p className="orbit-legend">
+            <span>
+              <Star size={12} />
+              10/10 — яркие личные открытия
+            </span>
+            <span>0.5–4 — не совпало с твоим вкусом</span>
+            <span>Без оценки — нейтральная карточка</span>
+          </p>
+        </>
+      )}
       {visible.length ? (
         <div className="orbit-scene">
           {groups.map((group) => (
@@ -489,6 +504,15 @@ export default function MemoryOrbit({
                           {entry.film.year} · {entry.film.category}
                         </span>
                       </span>
+                      {!expanded && (
+                        <span
+                          className="orbit-compact-rating"
+                          aria-hidden="true"
+                        >
+                          <Star size={12} />
+                          {entry.rating ?? '—'}
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -534,9 +558,10 @@ export default function MemoryOrbit({
       )}
       <footer className="orbit-footer">
         <span role="status">
-          Показано {visible.length} из {filtered.length}
+          Показано {visible.length} из{' '}
+          {expanded ? filtered.length : entries.length}
         </span>
-        {limit < filtered.length && (
+        {expanded && limit < filtered.length && (
           <button
             type="button"
             className="outline-btn"
@@ -545,10 +570,12 @@ export default function MemoryOrbit({
             Ещё {Math.min(PAGE, filtered.length - limit)} воспоминаний
           </button>
         )}
-        <small>
-          Даты по UTC · повторные сеансы не выдумываем · прокрутка без
-          перехвата
-        </small>
+        {expanded && (
+          <small>
+            Даты по UTC · повторные сеансы не выдумываем · прокрутка без
+            перехвата
+          </small>
+        )}
       </footer>
       {current && (
         <MemoryDialog

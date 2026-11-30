@@ -89,6 +89,39 @@ try {
   });
   await orbit.waitFor();
   await orbit.scrollIntoViewIfNeeded();
+  assert.equal(await orbit.locator('.orbit-card').count(), 3);
+  assert(
+    (await orbit.boundingBox()).height < 560,
+    'Default memory preview must stay compact',
+  );
+  assert.equal(await orbit.getAttribute('data-spatial'), null);
+  fs.mkdirSync('/tmp/mm-orbit-screenshots', { recursive: true });
+  await orbit.screenshot({
+    path: '/tmp/mm-orbit-screenshots/compact-desktop.png',
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(
+    (await orbit.boundingBox()).height < 560,
+    'Mobile preview stays compact',
+  );
+  const compactCover = await orbit
+    .locator('.orbit-poster')
+    .first()
+    .boundingBox();
+  assert(
+    Math.abs(compactCover.height - compactCover.width * 1.5) <= 2,
+    'Compact covers retain catalog aspect ratio',
+  );
+  await orbit.screenshot({
+    path: '/tmp/mm-orbit-screenshots/compact-mobile.png',
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  await orbit
+    .getByRole('button', { name: 'Вся история просмотров', exact: true })
+    .click();
   assert.equal(await orbit.locator('.orbit-card').count(), 24);
   assert.equal(
     await orbit.getByRole('status').innerText(),
@@ -202,6 +235,9 @@ try {
   );
   await page.reload();
   await orbit.waitFor();
+  await orbit
+    .getByRole('button', { name: 'Вся история просмотров', exact: true })
+    .click();
   await page.waitForFunction(() =>
     document
       .querySelector('.memory-orbit')
@@ -279,6 +315,9 @@ try {
   await privateOrbit.waitFor();
   assert.equal(await privateOrbit.getAttribute('data-spatial'), null);
   await privateOrbit
+    .getByRole('button', { name: 'Вся история просмотров', exact: true })
+    .click();
+  await privateOrbit
     .getByRole('button', { name: 'Список', exact: true })
     .click();
   await privatePage.waitForFunction(() =>
@@ -300,6 +339,9 @@ try {
   const mobile = await context.newPage();
   await mobile.setViewportSize({ width: 390, height: 844 });
   await mobile.goto(base + '/profile');
+  await mobile
+    .getByRole('button', { name: 'Вся история просмотров', exact: true })
+    .click();
   await mobile
     .locator('.memory-orbit .orbit-view-switch')
     .getByRole('button', { name: 'Лента', exact: true })

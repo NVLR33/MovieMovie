@@ -1,0 +1,546 @@
+/* Public profiles are a reading layout, not the owner's editable tile board.
+   Each stack owns its gap; late-arriving public pet content shares the same rhythm. */
+.community-public-profile {
+  --friend-gap: 24px;
+  min-width: 0;
+}
+.community-public-profile .back-link {
+  margin-bottom: 4px;
+  min-height: 40px;
+}
+.community-public-profile .community-profile-stage {
+  gap: var(--friend-gap);
+  margin: 16px 0 24px;
+}
+.community-public-profile .community-profile-connection > .profile-tile {
+  border: 1px solid var(--border-hi);
+  box-shadow: none;
+}
+.community-public-profile .community-profile-connection .tile-heading {
+  font-size: 14px;
+  margin: 18px 0 0;
+}
+.community-public-profile .common-films-visual {
+  gap: 14px;
+}
+.community-public-profile .community-profile-connection .common-count {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.6;
+}
+.community-public-profile .public-compatibility-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1.7;
+  margin: 12px 0 8px;
+}
+.public-compatibility-label b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.public-compatibility-track {
+  height: 4px;
+  width: 100%;
+  background: var(--surface3);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.public-compatibility-track > i {
+  height: 100%;
+  display: block;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.public-profile-jump-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.public-profile-jump-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  color: var(--muted);
+  font-size: 11px;
+  background: var(--surface);
+}
+.public-profile-jump-links a:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.community-public-profile .community-public-chapters {
+  border: 0;
+  margin: 28px 0 24px;
+  padding: 0;
+}
+.community-public-profile .community-public-chapters h2 {
+  font-size: clamp(28px, 3vw, 42px);
+  letter-spacing: -0.045em;
+  margin: 12px 0 0;
+}
+.community-public-profile .community-public-chapters p {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.public-profile-diary {
+  display: grid;
+  gap: var(--friend-gap);
+  min-width: 0;
+}
+.community-public-profile
+  :is(#friend-overview, #friend-cinema, #friend-history) {
+  scroll-margin-top: 180px;
+}
+.community-public-profile .public-cinema-pet {
+  margin: 0;
+  border-radius: 22px;
+  padding: 24px 28px;
+  gap: 24px;
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--pet-accent) 8%, transparent),
+      transparent 70%
+    ),
+    var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.community-public-profile .public-cinema-pet > svg {
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+}
+.community-public-profile .public-cinema-pet > div {
+  min-width: 0;
+}
+.community-public-profile .public-cinema-pet h3 {
+  font-size: 24px;
+  margin: 8px 0;
+  letter-spacing: -0.03em;
+}
+.community-public-profile .public-cinema-pet p {
+  margin: 0;
+  color: var(--muted);
+}
+.community-public-profile .public-cinema-pet small {
+  color: var(--muted);
+  margin-top: 10px;
+}
+.community-public-profile .profile-level-row {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(110px, 155px));
+  gap: 16px;
+}
+.community-public-profile .level-card {
+  border: 1px solid var(--border-hi);
+  border-radius: 20px;
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--accent) 6%, transparent),
+      transparent
+    ),
+    var(--surface);
+  min-height: 114px;
+}
+.community-public-profile .level-card .level-emblem {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--accent-glow);
+  color: var(--accent);
+}
+.community-public-profile .level-card > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.community-public-profile .level-card span {
+  display: block;
+  line-height: 1.6;
+  font-size: 12px;
+}
+.community-public-profile .level-track {
+  margin: 12px 0 8px;
+  height: 5px;
+}
+.community-public-profile .level-card small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.community-public-profile .profile-mini-stat {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-content: center;
+  align-items: center;
+  padding: 20px;
+  min-height: 114px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: left;
+}
+.community-public-profile .profile-mini-stat > svg {
+  color: var(--accent);
+}
+.community-public-profile .profile-mini-stat > b {
+  font-size: 26px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.community-public-profile .profile-mini-stat > small {
+  grid-column: 1/-1;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 11px;
+}
+/* Real columns instead of display:contents + implicit rows and cross-column spans. */
+.community-public-profile .profile-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--friend-gap);
+  align-items: start;
+  margin: 0;
+}
+.community-public-profile .profile-columns > .profile-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--friend-gap);
+  min-width: 0;
+}
+.community-public-profile .profile-columns .profile-tile {
+  margin: 0;
+  min-width: 0;
+  border-radius: 22px;
+  padding: 26px;
+  height: auto;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--accent) 3%, transparent),
+      transparent 60%
+    ),
+    var(--surface);
+}
+.community-public-profile
+  .profile-columns
+  :is(.community-public-statistics, .community-public-history) {
+  grid-column: auto;
+  grid-row: auto;
+}
+.community-public-profile .profile-columns .tile-heading {
+  margin: 0 0 22px;
+  text-transform: none;
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+.community-public-profile .profile-columns .tile-heading > span {
+  font-size: 14px;
+  gap: 10px;
+}
+.community-public-profile .expanded-stats {
+  gap: 10px;
+  padding: 0;
+}
+.community-public-profile .expanded-stats > div {
+  padding: 18px 16px;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface2);
+}
+.community-public-profile .expanded-stats > div:first-child {
+  background:
+    linear-gradient(135deg, var(--accent-glow), transparent), var(--surface2);
+}
+.community-public-profile .expanded-stats b {
+  font-size: clamp(20px, 2vw, 28px);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.community-public-profile .expanded-stats > div:first-child b {
+  font-size: 34px;
+}
+.community-public-profile .expanded-stats > div > small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.community-public-profile .public-panel-caption {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--muted);
+  margin: -8px 0 22px;
+}
+.community-public-profile .top-genres-list {
+  display: grid;
+  gap: 18px;
+}
+.community-public-profile .top-genre-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px 14px;
+  margin: 0;
+}
+.community-public-profile .top-genre-item > span {
+  font-size: 12px;
+  color: var(--text);
+}
+.community-public-profile .top-genre-item > b {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 12px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.community-public-profile .top-genre-item .bar-track {
+  grid-column: 1/-1;
+  grid-row: 2;
+  height: 4px;
+  width: 100%;
+}
+.community-public-profile .category-bars {
+  display: grid;
+  gap: 20px;
+}
+.community-public-profile .category-bar {
+  margin: 0;
+}
+.community-public-profile .category-bar > div:first-child {
+  gap: 8px 16px;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.community-public-profile .category-bar b {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.community-public-profile .bar-track {
+  background: var(--surface3);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.community-public-profile .category-bar .bar-track {
+  height: 4px;
+}
+.community-public-profile .community-public-history .history-list,
+.community-public-profile .public-ratings-panel .history-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.community-public-profile .history-list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface2);
+  min-height: 82px;
+  transition:
+    background-color 160ms,
+    border-color 160ms;
+}
+.community-public-profile .history-list button:hover {
+  padding: 10px;
+  background: var(--surface3);
+  border-color: var(--border-hi);
+}
+.community-public-profile .history-list button > span:first-child {
+  width: 42px;
+  height: auto;
+  aspect-ratio: 2/3;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.community-public-profile .history-list button > span:nth-child(2) {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.community-public-profile .history-list b {
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.community-public-profile .history-list small {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.community-public-profile .history-list button > .public-rating-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  color: var(--gold);
+  padding: 7px;
+  border: 1px solid color-mix(in srgb, var(--gold) 25%, var(--border));
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.community-public-profile .tile-empty {
+  border: 1px dashed var(--border-hi);
+  border-radius: 14px;
+  padding: 24px 18px;
+  line-height: 1.9;
+  font-size: 12px;
+  color: var(--muted);
+}
+.community-public-profile :is(a, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 1000px) {
+  .community-public-profile .profile-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .community-public-profile {
+    --friend-gap: 18px;
+  }
+  .community-public-profile .community-profile-stage {
+    margin-bottom: 20px;
+  }
+  .community-public-profile .community-profile-connection > .profile-tile {
+    border-radius: 20px;
+    padding: 22px;
+  }
+  .community-public-profile .community-public-chapters {
+    margin: 24px 0 20px;
+  }
+  .public-profile-jump-links {
+    gap: 6px;
+    padding-bottom: 20px;
+  }
+  .public-profile-jump-links a {
+    padding: 8px 11px;
+    font-size: 10px;
+  }
+  .community-public-profile .profile-level-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .community-public-profile .level-card {
+    grid-column: 1/-1;
+    padding: 20px 16px;
+    min-height: 110px;
+    gap: 12px;
+  }
+  .community-public-profile .profile-mini-stat {
+    min-height: 92px;
+    padding: 16px;
+  }
+  .community-public-profile .profile-mini-stat > b {
+    font-size: 24px;
+  }
+  .community-public-profile .public-cinema-pet {
+    padding: 20px 16px;
+    gap: 16px;
+    border-radius: 20px;
+    flex-wrap: nowrap;
+  }
+  .community-public-profile .public-cinema-pet > svg {
+    width: 72px;
+    height: 88px;
+  }
+  .community-public-profile .public-cinema-pet h3 {
+    font-size: 21px;
+  }
+  .community-public-profile .public-cinema-pet small {
+    font-size: 10px;
+  }
+  .community-public-profile .profile-columns .profile-tile {
+    padding: 22px 16px;
+    border-radius: 20px;
+  }
+  .community-public-profile .expanded-stats > div {
+    padding: 16px 12px;
+  }
+  .community-public-profile .expanded-stats b {
+    font-size: 20px;
+  }
+  .community-public-profile .expanded-stats > div:first-child b {
+    font-size: 30px;
+  }
+  .community-public-profile .history-list button {
+    gap: 10px;
+    padding: 10px 8px;
+  }
+  .community-public-profile .history-list button:hover {
+    padding: 10px 8px;
+  }
+  .community-public-profile .history-list button > .public-rating-score {
+    padding: 6px;
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-public-profile .history-list button {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .public-compatibility-track > i {
+    background: Highlight;
+  }
+}
+.community-public-profile .public-profile-diary > .community-public-history {
+  margin: 0;
+  border-radius: 22px;
+  padding: 26px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.community-public-profile
+  .public-profile-diary
+  > .community-public-history
+  .tile-heading {
+  margin: 0 0 22px;
+  font-size: 14px;
+}
+.community-public-profile
+  .public-profile-diary
+  > .community-public-history
+  .history-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .community-public-profile .public-profile-diary > .community-public-history {
+    padding: 22px 16px;
+    border-radius: 20px;
+  }
+  .community-public-profile
+    .public-profile-diary
+    > .community-public-history
+    .history-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

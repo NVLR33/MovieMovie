@@ -1,5 +1,6 @@
 'use client';
-import { useMemo, useState, useId } from 'react';
+import { useMemo, useState, useId, useRef } from 'react';
+import { globeRotation } from '@/lib/map-gestures';
 import {
   geoCentroid,
   geoGraticule10,
@@ -23,15 +24,25 @@ export default function PassportGlobe({
 }) {
   const [longitude, setLongitude] = useState(-25),
     [selected, setSelected] = useState('');
+  const [latitude, setLatitude] = useState(-18);
+  const [dragging, setDragging] = useState(false);
+  const gesture = useRef<{
+    pointer: number;
+    x: number;
+    y: number;
+    lon: number;
+    lat: number;
+  } | null>(null);
+  const suppressClick = useRef(false);
   const id = useId().replace(/:/g, '');
   const projection = useMemo(
     () =>
       geoOrthographic()
         .translate([180, 170])
         .scale(149)
-        .rotate([longitude, -18])
+        .rotate([longitude, latitude])
         .clipAngle(90),
-    [longitude],
+    [longitude, latitude],
   );
   const path = useMemo(() => geoPath(projection).digits(1), [projection]);
   const codes = allCountryCodes().sort(
@@ -45,6 +56,7 @@ export default function PassportGlobe({
     if (country) {
       const center = geoCentroid(country.geometry as GeoPermissibleObjects);
       setLongitude(-center[0]);
+      setLatitude(Math.max(-75, Math.min(75, -center[1])));
     }
   };
   const entries = selected ? (countries.get(selected) ?? []) : [];
@@ -54,8 +66,73 @@ export default function PassportGlobe({
         <svg
           viewBox="0 0 360 340"
           className="passport-globe"
+          data-dragging={dragging || undefined}
+          data-rotation={`${longitude.toFixed(1)},${latitude.toFixed(1)}`}
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            suppressClick.current = false;
+            gesture.current = {
+              pointer: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+              lon: longitude,
+              lat: latitude,
+            };
+          }}
+          onPointerMove={(event) => {
+            const start = gesture.current;
+            if (event.buttons === 0) {
+              if (start) {
+                gesture.current = null;
+                setDragging(false);
+              }
+              return;
+            }
+            if (!start || start.pointer !== event.pointerId) return;
+            const dx = event.clientX - start.x,
+              dy = event.clientY - start.y;
+            if (!suppressClick.current && Math.hypot(dx, dy) < 5) return;
+            suppressClick.current = true;
+            setDragging(true);
+            if (!event.currentTarget.hasPointerCapture(event.pointerId))
+              event.currentTarget.setPointerCapture(event.pointerId);
+            const [lon, lat] = globeRotation(
+              start.lon,
+              start.lat,
+              dx,
+              dy,
+              event.currentTarget.getBoundingClientRect().width,
+            );
+            setLongitude(lon);
+            setLatitude(lat);
+          }}
+          onPointerUp={(event) => {
+            if (gesture.current && gesture.current.pointer !== event.pointerId)
+              return;
+            gesture.current = null;
+            setDragging(false);
+            if (event.currentTarget.hasPointerCapture(event.pointerId))
+              event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={() => {
+            gesture.current = null;
+            suppressClick.current = false;
+            setDragging(false);
+          }}
+          onLostPointerCapture={() => {
+            gesture.current = null;
+            setDragging(false);
+          }}
+          onClickCapture={(event) => {
+            if (suppressClick.current) {
+              event.preventDefault();
+              event.stopPropagation();
+              suppressClick.current = false;
+            }
+          }}
+          onDragStart={(event) => event.preventDefault()}
           role="img"
-          aria-label={`Глобус кино: открыто стран ${countries.size}. Управление поворотом и выбор страны ниже.`}
+          aria-label={`Глобус кино: открыто стран ${countries.size}. Перетаскивай мышью для вращения. Кнопки поворота и выбор страны ниже.`}
         >
           <defs>
             <radialGradient id={id}>
@@ -86,7 +163,7 @@ export default function PassportGlobe({
           ))}
         </svg>
         <span className="passport-globe-coordinate" aria-hidden="true">
-          ЛИЧНЫЙ АТЛАС / {Math.round(-longitude)}°
+          ТЯНИ ДЛЯ ПОВОРОТА / {Math.round(-longitude)}°
         </span>
         <div
           className="passport-globe-controls"

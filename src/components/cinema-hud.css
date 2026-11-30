@@ -69,6 +69,9 @@
 }
 .hud-xp-rail {
   position: absolute;
+  /* The sticky topbar owns the stacking context. Keep this decoration above
+     its background but below search/popovers, without covering the mobile LVL. */
+  z-index: -1;
   bottom: -1px;
   left: 0;
   right: 0;

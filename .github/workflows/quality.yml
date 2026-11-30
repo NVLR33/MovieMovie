@@ -83,6 +83,8 @@ jobs:
           run_suite test:hud:browser
           run_suite test:passport:browser
           run_suite test:orbit:browser
+          run_suite test:tiles:browser
+          run_suite test:appearance:browser
           AUDIT_SESSION_DELAY_MS=1000 run_suite test:rankings:browser
           run_suite test:showcase:browser
           run_suite test:pulse:browser
