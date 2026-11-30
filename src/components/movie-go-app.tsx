@@ -2,6 +2,7 @@
 
 import CinemaRoulette from './cinema-roulette';
 import GuestWelcome from './guest-welcome';
+import { RefreshQueue } from '@/lib/refresh-queue';
 import SiteJourneyHint from './site-journey-hint';
 import { showGuestWelcome } from '@/lib/welcome-journey';
 import PublicCinemaPet from './public-cinema-pet';
@@ -366,8 +367,11 @@ export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialF
   const quickView = useMovieQuickView();
   const pendingActions = useRef(new Set<string>());
   const refreshVersion = useRef(0);
+  const refreshQueue = useRef(new RefreshQueue());
+  const pulseQueue = useRef(new RefreshQueue());
   const [loading, setLoading] = useState(true);
   const [sessionResolved, setSessionResolved] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
   const [hudPending, setHudPending] = useState(0);
   const [theme, setTheme] = useState('dark');
   const [lang, setLang] = useState('ru');
@@ -429,46 +433,55 @@ export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialF
 
   const refresh = async () => {
     if (pendingActions.current.size) return;
-    const version = ++refreshVersion.current;
-    setHudPending(count => count + 1);
-    try {
-      const r = await fetch('/api/data', { cache: 'no-store' });
-      if (r.ok) {
-        const d = await r.json();
-        if (version !== refreshVersion.current || pendingActions.current.size) return;
-        setData(d);
-        setSessionResolved(true);
-        if (d.user) {
-          setTheme(browserStorage.getItem('mg_theme') || d.user.theme || 'dark');
-          setLang(browserStorage.getItem('mg_lang') || d.user.language || 'ru');
+    return refreshQueue.current.run(async () => {
+      if (pendingActions.current.size) return;
+      const version = ++refreshVersion.current;
+      setHudPending(count => count + 1);
+      try {
+        const r = await fetch('/api/data', { cache: 'no-store', signal: AbortSignal.timeout(25000) });
+        if (r.ok) {
+          const d = await r.json();
+          if (version !== refreshVersion.current || pendingActions.current.size) return;
+          setData(d);
+          setSessionResolved(true);
+          setSnapshotError(false);
+          if (d.user) {
+            setTheme(browserStorage.getItem('mg_theme') || d.user.theme || 'dark');
+            setLang(browserStorage.getItem('mg_lang') || d.user.language || 'ru');
+          }
+        } else if (version === refreshVersion.current) {
+          setSnapshotError(true);
         }
+      } catch {
+        if (version === refreshVersion.current) setSnapshotError(true);
+        notify('Не удалось обновить данные');
+      } finally {
+        setHudPending(count => Math.max(0, count - 1));
+        setLoading(false);
       }
-    } catch {
-      notify('Не удалось обновить данные');
-    } finally {
-      setHudPending(count => Math.max(0, count - 1));
-      setLoading(false);
-    }
+    });
   };
 
   const refreshLive = async (channels: string[]) => {
     if (loading || channels.some(channel => channel !== 'pulse')) { await refresh(); return; }
     if (pendingActions.current.size) return;
-    const version = refreshVersion.current;
-    try {
-      const response = await fetch('/api/pulse', { cache: 'no-store' });
-      if (!response.ok) return;
-      const snapshot = await response.json();
-      if (version === refreshVersion.current && !pendingActions.current.size && Array.isArray(snapshot.films)) {
-        setData(current => ({ ...current, films: snapshot.films, weeklyLeaders: snapshot.weeklyLeaders, weeklyPulse: snapshot.weeklyPulse ?? current.weeklyPulse }));
-      }
-    } catch { /* Keep the last valid public snapshot; reconnect/fallback will resync. */ }
+    return pulseQueue.current.run(async () => {
+      if (pendingActions.current.size) return;
+      const version = refreshVersion.current;
+      try {
+        const response = await fetch('/api/pulse', { cache: 'no-store', signal: AbortSignal.timeout(25000) });
+        if (!response.ok) return;
+        const snapshot = await response.json();
+        if (version === refreshVersion.current && !pendingActions.current.size && Array.isArray(snapshot.films)) {
+          setData(current => ({ ...current, films: snapshot.films, weeklyLeaders: snapshot.weeklyLeaders, weeklyPulse: snapshot.weeklyPulse ?? current.weeklyPulse }));
+        }
+      } catch { /* Keep the last valid public snapshot; reconnect/fallback will resync. */ }
+    });
   };
   const liveStatus = useLiveUpdates(data.user?.id, refreshLive);
 
   useEffect(() => {
     // Initial network synchronization; refresh updates state after the response.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, []);
 
@@ -820,6 +833,7 @@ return (
           </header>
 
           <main className="content" id="main-content" tabIndex={-1} key={path}>
+            {snapshotError && <aside className="site-journey-hint" role="status"><Orbit size={19} aria-hidden="true"/><div><strong>Не удалось обновить данные.</strong><p>{sessionResolved ? 'Последние загруженные данные остаются на экране. Попробуй обновить их чуть позже.' : 'Сервис временно не отвечает. Это не означает, что нужно заново регистрироваться.'}</p><button type="button" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить обновление</button></div></aside>}
             <SiteJourneyHint page={active}/>
             {showGuestWelcome(active, !!data.user, loading || (initialSignedIn === true && !sessionResolved), initialSignedIn) ? <GuestWelcome films={data.films} signedIn={!!data.user} auth={() => setAuthOpen(true)} />
               : active === 'home' && !data.user && (loading || (initialSignedIn === true && !sessionResolved)) ? <div className="welcome-session-loading" role={loading ? "status" : "alert"}><Orbit size={26}/><p>{loading ? "Открываем твоё кино…" : "Не удалось загрузить твою главную."}</p>{!loading && <button type="button" className="outline-btn" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить загрузку главной</button>}</div>

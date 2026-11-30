@@ -1,3 +1,4 @@
+import { invalidateCatalogue } from '@/lib/data';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { getUser } from '@/lib/auth';
@@ -252,6 +253,7 @@ export async function POST(req: NextRequest) {
     )
       ? await manageAccount(user, body)
       : await curateCatalogue(user, body);
+    invalidateCatalogue();
     return json(result);
   } catch (error) {
     return requestFailure(error);

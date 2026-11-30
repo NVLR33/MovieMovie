@@ -1,3 +1,4 @@
+import { invalidateCatalogue } from '@/lib/data';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { movies } from '@/db/schema';
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
     const res = NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
     if (!req.cookies.get(key)) {
       await db.update(movies).set({ views: sql`coalesce(${movies.views},0)+1` }).where(eq(movies.id, id));
+      invalidateCatalogue();
       res.cookies.set(key, '1', { maxAge: 86400, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
     }
     return res;

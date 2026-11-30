@@ -65,7 +65,10 @@
     "test:identity:browser": "node tests/integration/browser-profile-identity.mjs",
     "test:share:browser": "node tests/integration/browser-share-studio.mjs",
     "test:tiles:browser": "node tests/integration/browser-profile-tiles.mjs",
-    "test:appearance:browser": "node tests/integration/browser-appearance-studio.mjs"
+    "test:appearance:browser": "node tests/integration/browser-appearance-studio.mjs",
+    "test:performance": "tsx tests/integration/catalog-performance.ts",
+    "test:performance:http": "node tests/integration/http-performance.mjs",
+    "test:performance:browser": "node tests/integration/browser-performance.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "5.3.0",

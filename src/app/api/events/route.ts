@@ -42,8 +42,8 @@ export async function GET(request: NextRequest) {
         write(`event: sync\ndata: ${JSON.stringify(event)}\n\n`);
       });
       if (!unsubscribe) { write('retry: 30000\nevent: unavailable\ndata: {}\n\n'); cleanup(); return; }
-      // Resync on every connection: changes while disconnected cannot be lost.
-      write(`event: sync\ndata: ${JSON.stringify({ channels: user ? ['pulse', 'chat', 'social'] : ['pulse'] })}\n\n`);
+      // The hub's first revision read sends the initial sync, including on reconnect.
+      // Do not also send an unconditional sync: it duplicates snapshot requests.
       heartbeat = setInterval(() => write(': heartbeat\n\n'), 15000);
       // Bound lifetime and revalidate the session on the next browser reconnect.
       lifetime = setTimeout(cleanup, 55000);
