@@ -106,6 +106,7 @@ jobs:
           run_suite test:frame:browser
           run_suite test:series:browser
           run_suite test:detail:browser
+          run_suite test:welcome:browser
           run_suite test:brand:browser
           run_suite test:catalog:browser
           run_suite test:design:browser

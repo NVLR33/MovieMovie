@@ -79,7 +79,7 @@ try {
   );
   const section = page.locator(".community-section");
   const open = async () => {
-    await page.goto(base);
+    await page.goto(base + "/discover");
     await section
       .getByRole("heading", { name: "Кино лучше вместе", exact: true })
       .waitFor();

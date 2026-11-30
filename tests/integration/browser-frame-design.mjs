@@ -114,7 +114,7 @@ try {
     if (new URL(r.url()).pathname === "/api/action" && r.method() === "POST")
       writes.push(r.postData());
   });
-  const open = async (path = "/") => {
+  const open = async (path = "/discover") => {
     await page.goto(base + path);
     await page.locator(".cinema-design").waitFor();
     await page.waitForFunction(

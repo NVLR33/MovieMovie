@@ -341,7 +341,7 @@ try {
       },
     });
   });
-  await guestPage.goto(base + '/');
+  await guestPage.goto(base + '/discover');
   const emptyFive = guestPage.getByRole('region', {
     name: 'Топ-5 сообщества',
     exact: true,

@@ -186,7 +186,7 @@ try {
   guestPage.on('request', (request) => {
     if (request.url().endsWith('/api/pulse')) pulseReads++;
   });
-  await guestPage.goto(base + '/');
+  await guestPage.goto(base + '/discover');
   const guestPulse = guestPage.getByRole('region', {
     name: 'Кинопульс недели',
     exact: true,

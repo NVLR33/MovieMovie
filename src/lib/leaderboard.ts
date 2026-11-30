@@ -11,7 +11,10 @@ export const LEADERBOARD_METRICS = {
 } as const;
 export type LeaderboardMetric = keyof typeof LEADERBOARD_METRICS;
 
-type LeaderboardScores = { id: number } & Record<LeaderboardMetric, number | null>;
+type LeaderboardScores = { id: number } & Record<
+  LeaderboardMetric,
+  number | null
+>;
 
 export function getTopLeaders<T extends LeaderboardScores>(
   leaders: readonly T[],
@@ -26,8 +29,31 @@ export function getTopLeaders<T extends LeaderboardScores>(
 
 export function getLeaderboardPodium<T>(leaders: readonly T[]) {
   // Retain the familiar silver / gold / bronze layout, including top-1 and small communities.
-  return ([2, 1, 3] as const).flatMap(place => {
+  return ([2, 1, 3] as const).flatMap((place) => {
     const person = leaders[place - 1];
     return person === undefined ? [] : [{ person, place }];
+  });
+}
+
+/** Split an already ranked top into disjoint bands. No repeated members or empty tiers. */
+export function getLeaderboardSections<T>(ranked: readonly T[]) {
+  let start = 0;
+  return LEADERBOARD_LIMITS.flatMap((limit) => {
+    const offset = start;
+    start = limit;
+    const people = ranked.slice(offset, limit);
+    return people.length
+      ? [
+          {
+            limit,
+            from: offset + 1,
+            to: offset + people.length,
+            entries: people.map((person, index) => ({
+              person,
+              place: offset + index + 1,
+            })),
+          },
+        ]
+      : [];
   });
 }

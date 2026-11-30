@@ -5,11 +5,20 @@ import {
   LEADERBOARD_METRICS,
   getTopLeaders,
   getLeaderboardPodium,
+  getLeaderboardSections,
   type LeaderboardMetric,
 } from '../src/lib/leaderboard';
 
 function person(id: number) {
-  return { id, minutes: id * 60, watches: id, streak: id, xp: id as number | null, ratings: id, gameScore: id };
+  return {
+    id,
+    minutes: id * 60,
+    watches: id,
+    streak: id,
+    xp: id as number | null,
+    ratings: id,
+    gameScore: id,
+  };
 }
 const community = Array.from({ length: 150 }, (_, index) => person(index + 1));
 
@@ -34,8 +43,15 @@ for (const metric of Object.keys(LEADERBOARD_METRICS) as LeaderboardMetric[]) {
 }
 
 test('ties have a deterministic order and a null XP score counts as zero', () => {
-  const leaders = [person(3), { ...person(2), xp: null }, { ...person(1), xp: 3 }];
-  assert.deepEqual(getTopLeaders(leaders, 'xp', 100).map(p => p.id), [1, 3, 2]);
+  const leaders = [
+    person(3),
+    { ...person(2), xp: null },
+    { ...person(1), xp: 3 },
+  ];
+  assert.deepEqual(
+    getTopLeaders(leaders, 'xp', 100).map((p) => p.id),
+    [1, 3, 2],
+  );
 });
 
 test('switching metric or limit does not mutate the shared application data', () => {
@@ -53,7 +69,9 @@ test('small communities show only real participants, without placeholders', () =
 
 test('top-1 podium contains only the winner with the first-place crown', () => {
   const leaders = getTopLeaders(community, 'minutes', 1);
-  assert.deepEqual(getLeaderboardPodium(leaders), [{ person: leaders[0], place: 1 }]);
+  assert.deepEqual(getLeaderboardPodium(leaders), [
+    { person: leaders[0], place: 1 },
+  ]);
 });
 
 test('two-person podium preserves actual ranks and does not invent a bronze winner', () => {
@@ -66,5 +84,65 @@ test('two-person podium preserves actual ranks and does not invent a bronze winn
 
 test('larger tops keep exactly the first three people on the podium in silver/gold/bronze order', () => {
   const leaders = getTopLeaders(community, 'minutes', 100);
-  assert.deepEqual(getLeaderboardPodium(leaders).map(p => [p.person.id, p.place]), [[149, 2], [150, 1], [148, 3]]);
+  assert.deepEqual(
+    getLeaderboardPodium(leaders).map((p) => [p.person.id, p.place]),
+    [
+      [149, 2],
+      [150, 1],
+      [148, 3],
+    ],
+  );
+});
+
+test('one top-100 is partitioned at the former top boundaries without duplicates or reset ranks', () => {
+  const leaders = getTopLeaders(community, 'minutes', 100);
+  const sections = getLeaderboardSections(leaders);
+  assert.deepEqual(
+    sections.map(({ limit, from, to, entries }) => [
+      limit,
+      from,
+      to,
+      entries.length,
+    ]),
+    [
+      [1, 1, 1, 1],
+      [3, 2, 3, 2],
+      [5, 4, 5, 2],
+      [10, 6, 10, 5],
+      [25, 11, 25, 15],
+      [50, 26, 50, 25],
+      [100, 51, 100, 50],
+    ],
+  );
+  const entries = sections.flatMap((section) => section.entries);
+  assert.deepEqual(
+    entries.map((entry) => entry.person),
+    leaders,
+  );
+  assert.deepEqual(
+    entries.map((entry) => entry.place),
+    Array.from({ length: 100 }, (_, i) => i + 1),
+  );
+  assert.equal(new Set(entries.map((entry) => entry.person.id)).size, 100);
+});
+
+test('section boundaries handle every small or partial top and never render empty bands', () => {
+  for (let size = 0; size <= 110; size++) {
+    const source = community.slice(0, size);
+    const before = structuredClone(source);
+    const sections = getLeaderboardSections(source);
+    const entries = sections.flatMap((section) => section.entries);
+    assert.equal(entries.length, Math.min(size, 100));
+    assert.deepEqual(
+      entries.map((entry) => entry.person),
+      source.slice(0, 100),
+    );
+    assert(sections.every((section) => section.entries.length > 0));
+    for (const section of sections) {
+      assert.equal(section.entries[0].place, section.from);
+      assert.equal(section.entries.at(-1)?.place, section.to);
+      assert(section.to <= section.limit);
+    }
+    assert.deepEqual(source, before);
+  }
 });
