@@ -1,6 +1,9 @@
 'use client';
 
 import CinemaRoulette from './cinema-roulette';
+import GuestWelcome from './guest-welcome';
+import SiteJourneyHint from './site-journey-hint';
+import { showGuestWelcome } from '@/lib/welcome-journey';
 import PublicCinemaPet from './public-cinema-pet';
 import AuthModal from './auth-studio';
 import CineDayBanner from './cine-day-banner';
@@ -53,17 +56,14 @@ import {
   Pencil, Trash2, Upload, Copy, Share2, Crown, Zap, Award,
   RotateCcw, ExternalLink, Volume2, Timer, Layers3, MonitorPlay, UserPlus,
   CheckCircle2, LockKeyhole, TrendingUp, BarChart3, BookOpen, GitBranch, Globe2,
-  CircleHelp, Tv2, Link2, UsersRound
+  CircleHelp, Tv2, Link2, UsersRound, Orbit
 } from 'lucide-react';
 import type { Film as FilmType } from '@/lib/data';
 import CinemaYear from './cinema-year';
 import {
-  LEADERBOARD_LIMITS,
-  LEADERBOARD_METRICS,
   getTopLeaders,
   getLeaderboardPodium,
-  type LeaderboardLimit,
-  type LeaderboardMetric,
+  getLeaderboardSections,
 } from '@/lib/leaderboard';
 import { resolveSiteRoute } from '@/lib/site-routes';
 import { catalogTokens, filterCatalog, parseCatalogOptions, catalogGenreCounts, type CatalogOptions } from '@/lib/catalog-filter';
@@ -359,7 +359,7 @@ function getCalendarSeason(): Exclude<SeasonMode, 'auto' | 'off'> {
 }
 
 // --- Main Shell Component ---
-export default function MovieGoApp({ initialFilms }: { initialFilms: FilmType[] }) {
+export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialFilms: FilmType[]; initialSignedIn?: boolean }) {
   const router = useRouter(), path = usePathname(), searchParams = useSearchParams();
   const [serverData, setData] = useState<Data>({ ...blank, films: initialFilms });
   const [data, addOptimistic] = useOptimistic(serverData, applyCollectionUpdate<Data>);
@@ -367,6 +367,7 @@ export default function MovieGoApp({ initialFilms }: { initialFilms: FilmType[] 
   const pendingActions = useRef(new Set<string>());
   const refreshVersion = useRef(0);
   const [loading, setLoading] = useState(true);
+  const [sessionResolved, setSessionResolved] = useState(false);
   const [hudPending, setHudPending] = useState(0);
   const [theme, setTheme] = useState('dark');
   const [lang, setLang] = useState('ru');
@@ -436,6 +437,7 @@ export default function MovieGoApp({ initialFilms }: { initialFilms: FilmType[] 
         const d = await r.json();
         if (version !== refreshVersion.current || pendingActions.current.size) return;
         setData(d);
+        setSessionResolved(true);
         if (d.user) {
           setTheme(browserStorage.getItem('mg_theme') || d.user.theme || 'dark');
           setLang(browserStorage.getItem('mg_lang') || d.user.language || 'ru');
@@ -818,7 +820,10 @@ return (
           </header>
 
           <main className="content" id="main-content" tabIndex={-1} key={path}>
-            {active === 'home' ? <HomePage films={data.films} data={data} go={url => { if (url.startsWith('/catalog?genre=')) setSearch(''); browseGo(url); }} roulette={startRoulette} auth={() => setAuthOpen(true)} en={en} action={action} />
+            <SiteJourneyHint page={active}/>
+            {showGuestWelcome(active, !!data.user, loading || (initialSignedIn === true && !sessionResolved), initialSignedIn) ? <GuestWelcome films={data.films} signedIn={!!data.user} auth={() => setAuthOpen(true)} />
+              : active === 'home' && !data.user && (loading || (initialSignedIn === true && !sessionResolved)) ? <div className="welcome-session-loading" role={loading ? "status" : "alert"}><Orbit size={26}/><p>{loading ? "Открываем твоё кино…" : "Не удалось загрузить твою главную."}</p>{!loading && <button type="button" className="outline-btn" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить загрузку главной</button>}</div>
+              : (active === 'home' || active === 'discover') ? <HomePage films={data.films} data={data} go={url => { if (url.startsWith('/catalog?genre=')) setSearch(''); browseGo(url); }} roulette={startRoulette} auth={() => setAuthOpen(true)} en={en} action={action} />
               : active === 'catalog' ? (<Catalog key={`${searchParams.toString()}:${search}`} films={data.films} go={browseGo} searchValue={search} en={en} canAdd={canCreateMaterial(data.user)} onAdd={() => setEditFilm(null)} onSuggest={() => data.user ? setSuggestOpen(true) : setAuthOpen(true)} watchedIds={watchedIds} />)
               : active === 'showtimes' ? <ShowtimesPage en={en} />
               : active === 'world' ? <React.Suspense fallback={<p role="status">Загружаем карту мира…</p>}><WorldCinema key={`${searchParams.get('mode')}:${searchParams.get('country')}:${data.user?.id || 'guest'}`} initialMode={searchParams.get('mode') || ''} initialCountry={searchParams.get('country') || ''} films={data.films} watchedIds={watchedIds} signedIn={!!data.user} go={browseGo} auth={() => setAuthOpen(true)} en={en} /></React.Suspense>
@@ -2427,63 +2432,75 @@ function PersonalCollection({data,go,kind,en}:{data:Data;go:(s:string)=>void;kin
 
 
 function Leaderboard({ data, go }: { data: Data; go: (s: string) => void; }) {
-  const [metric, setMetric] = useState<LeaderboardMetric>('minutes');
-  const [limit, setLimit] = useState<LeaderboardLimit>(100);
-  const labels = LEADERBOARD_METRICS;
-  const leaders = useMemo(() => getTopLeaders(data.leaderboard, metric, limit), [data.leaderboard, metric, limit]);
+  const leaders = useMemo(() => getTopLeaders(data.leaderboard, 'minutes', 100), [data.leaderboard]);
+  const sections = useMemo(() => getLeaderboardSections(leaders), [leaders]);
   const podium = getLeaderboardPodium(leaders);
-  const ownPlace = useMemo(()=>getTopLeaders(data.leaderboard,metric,100).findIndex(person=>person.id===data.user?.id),[data.leaderboard,metric,data.user?.id]);
-  const value = (p: Leader) => metric === 'minutes' ? `${Math.floor(p.minutes / 60)} ч ${p.minutes % 60} мин` : fmt(Number(p[metric] || 0));
+  const ownPlace = leaders.findIndex(person => person.id === data.user?.id);
+  const value = (p: Leader) => `${fmt(Math.floor(p.minutes / 60))} ч ${p.minutes % 60} мин`;
 
   return (
     <section className="community-cinema community-leaderboard">
       <CommunityNavigation active="leaders" go={go}/>
       <div className="community-ranking-stage">
-      <header className="community-intro"><span className="eyebrow">ВМЕСТЕ / В МАСШТАБЕ КИНО</span><h1>У каждого<br/>свой <em>масштаб.</em></h1><p>Часы, истории, оценки и опыт. Меняй показатель — и смотри на сообщество под другим углом.</p><div className="community-totals"><div><b>{data.leaderboard.length}</b><span>участников в рейтинге</span></div>{data.user && <div><b>{ownPlace>=0 ? '#'+(ownPlace+1) : '—'}</b><span>твоё место в топ-100</span></div>}</div></header>
-      <aside className="community-ranking-spotlight"><span className="eyebrow">В ФОКУСЕ / {labels[metric]}</span>{leaders[0]?<><Avatar name={leaders[0].username} src={leaders[0].avatar} size={80} frame="gold"/><h2>{leaders[0].username}</h2><strong>{value(leaders[0])}</strong><p>Первое место по выбранному показателю. При равных значениях порядок определяется ID участника.</p><button type="button" className="outline-btn" onClick={()=>go('/user/'+leaders[0].id)}>Заглянуть в профиль <ArrowUpRight size={16}/></button></>:<><h2>Первая история впереди.</h2><p>В рейтинге пока нет участников.</p></>}</aside>
+        <header className="community-intro">
+          <span className="eyebrow">ВМЕСТЕ / В МАСШТАБЕ КИНО</span>
+          <h1>Большое кино.<br/>Один <em>топ-100.</em></h1>
+          <p>Единый рейтинг по времени просмотра. От первого места до сотого — с видимыми границами топ-1, 3, 5, 10, 25 и 50.</p>
+          <div className="community-totals">
+            <div><b>{fmt(data.leaderboard.length)}</b><span>участников в рейтинге</span></div>
+            {data.user && <div><b>{ownPlace >= 0 ? '#'+(ownPlace+1) : '—'}</b><span>{ownPlace >= 0 ? 'твоё место в топ-100' : 'ты пока вне топ-100'}</span></div>}
+          </div>
+        </header>
+        <aside className="community-ranking-spotlight">
+          <span className="eyebrow">В ФОКУСЕ / ЧАСЫ ПРОСМОТРА</span>
+          {leaders[0] ? <>
+            <Avatar name={leaders[0].username} src={leaders[0].avatar} size={80} frame="gold"/>
+            <h2>{leaders[0].username}</h2><strong>{value(leaders[0])}</strong>
+            <p>Больше всего времени с кино. При равных значениях порядок определяется ID участника.</p>
+            <button type="button" className="outline-btn" onClick={()=>go('/user/'+leaders[0].id)}>Заглянуть в профиль <ArrowUpRight size={16}/></button>
+          </> : <><h2>Первая история впереди.</h2><p>В рейтинге пока нет участников.</p></>}
+        </aside>
       </div>
       <div className="community-rankings-workspace">
-      <div className="leader-controls">
-        <div className="leader-filters" role="group" aria-label="Показатель рейтинга">
-          {(Object.keys(labels) as LeaderboardMetric[]).map(k => (
-            <button type="button" key={k} className={metric === k ? 'selected' : ''} aria-pressed={metric === k} onClick={() => setMetric(k)}>{labels[k]}</button>
-          ))}
-        </div>
-        <div className="leader-limit-row">
-          <span className="leader-limit-label">Размер топа</span>
-          <div className="leader-filters leader-limit-filters" role="group" aria-label="Размер топа">
-            {LEADERBOARD_LIMITS.map(size => (
-              <button type="button" key={size} className={limit === size ? 'selected' : ''} aria-pressed={limit === size} onClick={() => setLimit(size)}>Топ-{size}</button>
+        {podium.length > 0 && (
+          <div className={`podium ${podium.length === 1 ? 'podium-single' : ''}`} aria-label="Тройка лидеров">
+            {podium.map(({ person: p, place }) => (
+              <div key={p.id} className={`podium-person podium-${place === 1 ? 1 : place === 2 ? 0 : 2}`}>
+                <span className="podium-crown">{place === 1 ? <Crown size={22} fill="currentColor" /> : <Trophy size={18} />}</span>
+                <Avatar name={p.username} src={p.avatar} size={place === 1 ? 76 : 62} frame={place === 1 ? 'gold' : 'none'} />
+                <button type="button" className="community-podium-name" onClick={()=>go('/user/'+p.id)}>{p.username}</button><small>{titleFor({ xp: p.xp } as User, p.watches)}</small>
+                <strong>{value(p)}</strong>
+                <span className="podium-place">#{place}</span>
+              </div>
             ))}
           </div>
+        )}
+        <div className="leaderboard-list-intro">
+          <div><span className="eyebrow">ОДНА ТАБЛИЦА / ВСЁ СООБЩЕСТВО</span><h2>Топ-100 зрителей</h2></div>
+          <p className="leader-result-count" role="status">Показано {leaders.length} из {data.leaderboard.length}</p>
         </div>
-        <p className="leader-result-count" role="status">Топ-{limit} · Показано {leaders.length} из {data.leaderboard.length}</p>
-      </div>
-      {podium.length > 0 && (
-        <div className={`podium ${podium.length === 1 ? 'podium-single' : ''}`}>
-          {podium.map(({ person: p, place }) => (
-            <div key={p.id} className={`podium-person podium-${place === 1 ? 1 : place === 2 ? 0 : 2}`}>
-              <span className="podium-crown">{place === 1 ? <Crown size={22} fill="currentColor" /> : <Trophy size={18} />}</span>
-              <Avatar name={p.username} src={p.avatar} size={place === 1 ? 76 : 62} frame={place === 1 ? 'gold' : 'none'} />
-              <button type="button" className="community-podium-name" onClick={()=>go('/user/'+p.id)}>{p.username}</button><small>{titleFor({ xp: p.xp } as User, p.watches)}</small>
-              <strong>{value(p)}</strong>
-              <span className="podium-place">#{place}</span>
-            </div>
+        <div className="rank-list leaderboard-rank-list">
+          <div className="rank-header"><span>МЕСТО / УЧАСТНИК</span><span>ЧАСЫ ПРОСМОТРА</span></div>
+          {sections.map(section => (
+            <section className="rank-tier" data-rank-tier={section.limit} key={section.limit} aria-labelledby={`rank-tier-${section.limit}`}>
+              <header className="rank-tier-heading">
+                <h3 id={`rank-tier-${section.limit}`}>{section.limit === 1 ? <Crown size={16}/> : <Trophy size={15}/>} Топ-{section.limit}</h3>
+                <span>{section.from === section.to ? `Место ${section.from}` : `Места ${section.from}–${section.to}`}</span>
+              </header>
+              <ol start={section.from} className="rank-tier-list" role="list">
+                {section.entries.map(({person:p,place}) => (
+                  <li className={`rank-row ${p.id === data.user?.id ? 'is-me' : ''}`} key={p.id} data-rank={place} data-user-id={p.id} aria-label={`Место ${place}: ${p.username}`}>
+                    <span className="rank-position" aria-hidden="true">{String(place).padStart(2, '0')}</span>
+                    <Avatar name={p.username} src={p.avatar} size={40} />
+                    <span className="rank-person"><b><button type="button" className="community-rank-name" onClick={()=>go('/user/'+p.id)}>{p.username}</button> {p.id === data.user?.id && <small>ТЫ</small>}</b><small>{p.role === 'admin' ? 'Администратор' : p.role === 'vip' ? 'VIP зритель' : titleFor({ xp: p.xp } as User, p.watches)}</small></span>
+                    <strong>{value(p)}</strong>
+                  </li>
+                ))}
+              </ol>
+            </section>
           ))}
+          {leaders.length === 0 && <div className="empty-state"><Trophy size={32} /><h3>Рейтинг пока пуст</h3><p>Участники появятся здесь после регистрации.</p></div>}
         </div>
-      )}
-      <div className="rank-list leaderboard-rank-list">
-        <div className="rank-header"><span>МЕСТО / УЧАСТНИК</span><span>{labels[metric].toUpperCase()}</span></div>
-        {leaders.map((p, i) => (
-          <div className={`rank-row ${p.id === data.user?.id ? 'is-me' : ''}`} key={p.id}>
-            <span className="rank-position">{String(i + 1).padStart(2, '0')}</span>
-            <Avatar name={p.username} src={p.avatar} size={40} />
-            <span className="rank-person"><b><button type="button" className="community-rank-name" onClick={()=>go('/user/'+p.id)}>{p.username}</button> {p.id === data.user?.id && <small>ТЫ</small>}</b><small>{p.role === 'admin' ? 'Администратор' : p.role === 'vip' ? 'VIP зритель' : titleFor({ xp: p.xp } as User, p.watches)}</small></span>
-            <strong>{value(p)}</strong>
-          </div>
-        ))}
-        {leaders.length === 0 && <div className="empty-state"><Trophy size={32} /><h3>Рейтинг пока пуст</h3><p>Участники появятся здесь после регистрации.</p></div>}
-      </div>
       </div>
     </section>
   );

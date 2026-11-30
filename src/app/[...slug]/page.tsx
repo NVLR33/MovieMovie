@@ -22,6 +22,8 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
+  if (slug?.[0] === 'welcome') return { title: 'Знакомство с moviemovie — кино как маленькое приключение', description: 'Идея moviemovie, интерактивное знакомство и ненавязчивый путеводитель. Открытия, кинодневник, достижения и люди, с которыми есть что обсудить.', alternates: { canonical: `${SITE_URL}/welcome` } };
+  if (slug?.[0] === 'discover') return { title: 'Открывай кино | moviemovie', description: 'Истории на вечер, подборки и открытия из каталога moviemovie.', alternates: { canonical: `${SITE_URL}/discover` } };
   if (slug?.[0] === 'showtimes') return { title: 'Афиша и сеансы в твоём городе | moviemovie', description: 'Сеансы кинотеатров по выбранному городу. Даты, кинотеатры и данные внешнего источника.', alternates: { canonical: `${SITE_URL}/showtimes` } };
 
   if (slug?.[0] === 'world') return { title: 'Кино-карта мира | moviemovie', description: 'Исследуй кино по странам производства. Цветная карта каталога и личная география просмотров.', alternates: { canonical: `${SITE_URL}/world` } };

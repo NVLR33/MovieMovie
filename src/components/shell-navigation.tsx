@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useSyncExternalStore, type MouseEvent } from "react";
 import {
   ArrowUp,
@@ -310,6 +311,7 @@ export function SiteFooter({
               ? "Your story. Your cinema. Your universe."
               : "Твоя история. Твоё кино. Твоя вселенная."}
           </p>
+          <Link className="shell-welcome-link" href="/welcome" onClick={e => localClick(e, "/welcome", go)}>{en ? "Meet moviemovie" : "Знакомство с сайтом"} <ArrowUpRight size={13}/></Link>
           <span>
             {en
               ? "Discover, save and share the stories you love."

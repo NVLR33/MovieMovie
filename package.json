@@ -44,6 +44,7 @@
     "test:roulette:browser": "node tests/integration/browser-roulette.mjs",
     "test:playback:browser": "node tests/integration/browser-playback.mjs",
     "brand:assets": "node scripts/generate-brand-assets.mjs",
+    "test:welcome:browser": "node tests/integration/browser-welcome.mjs",
     "test:brand:browser": "node tests/integration/browser-brand.mjs",
     "test:detail:browser": "node tests/integration/browser-material-detail.mjs",
     "test:location:browser": "node tests/integration/browser-location-showtimes.mjs",
