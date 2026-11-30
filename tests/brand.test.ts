@@ -28,7 +28,7 @@ test("public branding uses the lowercase name and canonical origin", () => {
   );
 });
 
-test("navigation logo is an unretouched crop of the original supplied PNG", async () => {
+test("compact export logo is an unretouched crop of the original supplied PNG", async () => {
   const expected = await sharp("public/brand/moviemovie-logo-full.png")
     .extract({ left: 160, top: 280, width: 1240, height: 460 })
     .raw()
@@ -37,6 +37,17 @@ test("navigation logo is an unretouched crop of the original supplied PNG", asyn
     .raw()
     .toBuffer();
   assert.deepEqual(actual, expected);
+});
+
+test("site logos render the full original artwork, not the compact export crop", async () => {
+  const component = readFileSync("src/components/brand-logo.tsx", "utf8");
+  assert.match(
+    component,
+    /import logo from ['"]\.\.\/\.\.\/public\/brand\/moviemovie-logo-full\.png['"]/,
+  );
+  const image = await sharp("public/brand/moviemovie-logo-full.png").metadata();
+  assert.equal(image.width, 1536);
+  assert.equal(image.height, 1024);
 });
 
 test("browser, Apple and social icons have the expected sizes and real favicon frames", async () => {

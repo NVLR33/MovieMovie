@@ -38,6 +38,7 @@
   padding: 24px 32px 72px;
 }
 .cinema-experience .topbar {
+  height: auto;
   display: grid;
   grid-template-columns: auto minmax(130px, 1fr) auto;
   align-items: center;
@@ -68,7 +69,7 @@
   border-radius: 6px;
 }
 .cinema-brand .brand-logo {
-  width: 136px;
+  width: 168px;
 }
 .cinema-spaces {
   display: flex;
@@ -871,7 +872,7 @@
     gap: 14px;
   }
   .cinema-brand .brand-logo {
-    width: 112px;
+    width: 140px;
   }
   .cinema-spaces a {
     padding-inline: 11px;
@@ -914,7 +915,7 @@
     grid-row: 4;
   }
   .cinema-brand .brand-logo {
-    width: 112px;
+    width: 140px;
   }
   .cinema-nav {
     gap: 14px;
@@ -966,7 +967,7 @@
     gap: 10px;
   }
   .cinema-brand .brand-logo {
-    width: 96px;
+    width: 120px;
   }
   .cinema-spaces a {
     padding: 8px;
@@ -1058,7 +1059,7 @@
     justify-content: flex-start;
   }
   .cinema-brand .brand-logo {
-    width: 96px;
+    width: 112px;
   }
   .cinema-spaces,
   .cinema-subnav {
@@ -1247,7 +1248,7 @@
 }
 @media (max-width: 360px) {
   .cinema-brand .brand-logo {
-    width: 78px;
+    width: 92px;
   }
   .cinema-nav {
     gap: 3px;
@@ -1273,6 +1274,12 @@
   }
   .cinema-navigation-groups nav:last-child {
     grid-column: auto;
+  }
+}
+/* The narrowest phones still keep the full artwork and a separate menu hit area. */
+@media (max-width: 340px) {
+  .cinema-brand .brand-logo {
+    width: 80px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

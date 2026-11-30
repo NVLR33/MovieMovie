@@ -82,7 +82,7 @@ export default function CinemaNavigation({
           aria-label="moviemovie — на главную"
           onClick={(e) => follow(e, "/", go)}
         >
-          <BrandLogo sizes="(max-width:760px) 108px,148px" priority />
+          <BrandLogo sizes="(max-width:340px) 80px,(max-width:360px) 92px,(max-width:760px) 112px,(max-width:900px) 120px,(max-width:1600px) 140px,168px" priority />
         </Link>
         <nav
           className="cinema-spaces"

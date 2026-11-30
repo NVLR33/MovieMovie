@@ -342,7 +342,8 @@ body {
   box-shadow: none;
 }
 .cinema-design .side-brand {
-  height: 88px;
+  height: auto;
+  min-height: 88px;
 }
 .cinema-design .sidebar-discover {
   background: var(--frame-panel);

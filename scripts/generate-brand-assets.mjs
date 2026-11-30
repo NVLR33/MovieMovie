@@ -2,7 +2,8 @@
 import sharp from "sharp";
 import { writeFile } from "node:fs/promises";
 const source = "public/brand/moviemovie-logo-full.png";
-// Navigation keeps the original letters and nearby glow, trimming only the tall glow tails.
+// Compact share/card exports keep the letters and nearby glow. Site navigation uses
+// the full source PNG directly, so its vertical glow tails are never trimmed.
 const wordmark = await sharp(source)
   .extract({ left: 160, top: 280, width: 1240, height: 460 })
   .png({ compressionLevel: 9 })
@@ -47,5 +48,5 @@ await sharp(source)
   .png({ compressionLevel: 9 })
   .toFile("public/brand/moviemovie-social.png");
 console.log(
-  "Generated navigation logo, favicon, app/apple icons and social preview from the supplied moviemovie artwork.",
+  "Generated compact export logo, favicon, app/apple icons and social preview from the supplied moviemovie artwork.",
 );
