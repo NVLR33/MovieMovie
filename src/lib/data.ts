@@ -1,3 +1,6 @@
+import { isDatabaseId } from '@/lib/request-validation';
+import { ExpiringResource } from '@/lib/expiring-resource';
+import { boundedInteger } from '@/lib/database-config';
 import { movieReadFields } from '@/lib/movie-read-fields';
 import { cache } from 'react';
 import { summarizeRatings } from '@/lib/rating-summary';
@@ -16,15 +19,20 @@ export function getTitleMinutes(film:{duration:number;episodes:number|null;categ
   return episodic ? film.duration * (film.episodes || 1) : film.duration;
 }
 
-// React cache deduplicates metadata/page reads within a render, without stale cross-request data.
-export const getOverview = cache(async () => {
+// Only public catalogue fields live here. Never cache getUser() or /api/data responses.
+const resources = globalThis as typeof globalThis & { __mgCatalogue?: ExpiringResource<Film[]> };
+const catalogue = resources.__mgCatalogue ??= new ExpiringResource<Film[]>();
+const catalogueTtl = () => boundedInteger(process.env.CATALOG_CACHE_TTL_MS, 15000, 0, 60000, 'CATALOG_CACHE_TTL_MS');
+export function invalidateCatalogue() { catalogue.invalidate(); }
+
+async function loadOverview(movieId?: number) {
   const [films, favoriteGroups, ratingGroups, seasonGroups] = await Promise.all([
-    db.select(movieReadFields).from(movies).orderBy(desc(movies.createdAt)),
+    db.select(movieReadFields).from(movies).where(movieId === undefined ? undefined : eq(movies.id, movieId)).orderBy(desc(movies.createdAt)),
     db.select({ movieId: favorites.movieId, count: sql<number>`count(*)::int` })
-      .from(favorites).groupBy(favorites.movieId),
+      .from(favorites).where(movieId === undefined ? undefined : eq(favorites.movieId, movieId)).groupBy(favorites.movieId),
     db.select({ movieId: ratings.movieId, value: ratings.value, count: sql<number>`count(*)::int` })
-      .from(ratings).groupBy(ratings.movieId, ratings.value),
-    db.select({movieId:seriesSeasons.movieId,count:sql<number>`count(*)::int`}).from(seriesSeasons).groupBy(seriesSeasons.movieId),
+      .from(ratings).where(movieId === undefined ? undefined : eq(ratings.movieId, movieId)).groupBy(ratings.movieId, ratings.value),
+    db.select({movieId:seriesSeasons.movieId,count:sql<number>`count(*)::int`}).from(seriesSeasons).where(movieId === undefined ? undefined : eq(seriesSeasons.movieId, movieId)).groupBy(seriesSeasons.movieId),
   ]);
   const seasonMap = new Map(seasonGroups.map(row=>[row.movieId,row.count]));
   const favoriteMap = new Map(favoriteGroups.map(row => [row.movieId, row.count]));
@@ -34,7 +42,12 @@ export const getOverview = cache(async () => {
     const s = scoreMap.get(m.id);
     return { ...m, seasonCount:seasonMap.get(m.id) ?? null, favoriteCount: favoriteMap.get(m.id) || 0, rating: s?.average || 0, ratingCount: s?.count || 0, ratingDist: s?.dist || {} };
   });
-});
+}
+
+// Single-flight across simultaneous requests; request-local React cache also shares SEO/page reads.
+export const getOverview = cache(() => catalogue.get(() => loadOverview(), catalogueTtl()));
+// Detail SSR/SEO must not scan or serialize the entire catalogue. Fresh, request-scoped only.
+export const getFilmOverview = cache(async (id: number) => isDatabaseId(id) ? (await loadOverview(id))[0] ?? null : null);
 
 export type Film = {
   id: number;

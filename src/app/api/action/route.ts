@@ -1,3 +1,4 @@
+import { invalidateCatalogue } from '@/lib/data';
 import { PROFILE_APPEARANCE, appearanceOption, type AppearanceKey } from '@/lib/profile-appearance';
 import { parseProfileLayout, serializeProfileLayout } from '@/lib/profile-layout';
 import { requirePlaybackSchema } from '@/lib/playback-schema';
@@ -543,6 +544,7 @@ export async function POST(req: NextRequest) {
       throw Error('Неизвестное действие');
     }
 
+    invalidateCatalogue();
     return NextResponse.json(unlockedTrophies.length ? { ...(result as Record<string, unknown>), unlockedTrophies } : result);
   } catch (e) {
     if (e instanceof RequestError || isDatabaseFailure(e)) return requestFailure(e);

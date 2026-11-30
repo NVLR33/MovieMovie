@@ -1,3 +1,4 @@
+import { invalidateCatalogue } from '@/lib/data';
 import { playbackUrl } from '@/lib/playback-source';
 import { requirePlaybackSchema } from '@/lib/playback-schema';
 import { movieReadFields } from '@/lib/movie-read-fields';
@@ -122,6 +123,7 @@ export async function POST(req: NextRequest) {
         await tx.update(movies).set({ seriesCatalogComplete: false, episodes: count.value }).where(eq(movies.id, movieId));
       }
     });
+    invalidateCatalogue();
     return NextResponse.json({ ok: true, newlyCompleted });
   } catch (error) { return failure(error); }
 }

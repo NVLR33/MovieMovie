@@ -277,8 +277,7 @@ function getCurrentSeason(): {
 
 export async function GET() {
   try {
-    const films = await getOverview();
-    const me = await getUser();
+    const [films, me] = await Promise.all([getOverview(), getUser()]);
     const collectibleYear = new Date().getUTCFullYear();
 
     const [
@@ -318,16 +317,16 @@ export async function GET() {
         .from(comments)
         .orderBy(desc(comments.createdAt)),
 
-      db.select().from(bookmarks).where(eq(bookmarks.userId, me?.id ?? -1)),
+      me ? db.select().from(bookmarks).where(eq(bookmarks.userId, me.id)) : Promise.resolve([]),
 
-      db.select().from(favorites),
+      me ? db.select().from(favorites).where(eq(favorites.userId, me.id)) : Promise.resolve([]),
 
-      db.select().from(friendships).where(or(eq(friendships.fromId, me?.id ?? -1), eq(friendships.toId, me?.id ?? -1))),
+      me ? db.select().from(friendships).where(or(eq(friendships.fromId, me.id), eq(friendships.toId, me.id))) : Promise.resolve([]),
 
-      db.select()
+      me ? db.select()
         .from(notifications)
-        .where(eq(notifications.userId, me?.id ?? -1))
-        .orderBy(desc(notifications.createdAt)),
+        .where(eq(notifications.userId, me.id))
+        .orderBy(desc(notifications.createdAt)) : Promise.resolve([]),
 
       db.select().from(gameScores),
 
@@ -352,8 +351,8 @@ export async function GET() {
         .from(messages).groupBy(messages.fromId),
       db.select({ fromId: friendships.fromId, toId: friendships.toId })
         .from(friendships).where(eq(friendships.status, 'accepted')),
-      db.select().from(hiddenAchievementAwards).where(eq(hiddenAchievementAwards.userId, me?.id ?? -1))
-        .orderBy(desc(hiddenAchievementAwards.unlockedAt)),
+      me ? db.select().from(hiddenAchievementAwards).where(eq(hiddenAchievementAwards.userId, me.id))
+        .orderBy(desc(hiddenAchievementAwards.unlockedAt)) : Promise.resolve([]),
       db.select({ achievementId: hiddenAchievementAwards.achievementId, count: sql<number>`count(*)::int` })
         .from(hiddenAchievementAwards).groupBy(hiddenAchievementAwards.achievementId),
       db.select({ userId: userTitleAwards.userId, titleId: userTitleAwards.titleId }).from(userTitleAwards),
@@ -700,11 +699,9 @@ const pendingSuggestionsCount = suggestions.filter(
     const favoriteCounts:
       Record<number, number> = {};
 
-    for (const favorite of allFavorites) {
-      favoriteCounts[favorite.movieId] =
-        (
-          favoriteCounts[favorite.movieId] || 0
-        ) + 1;
+    // Public counts already come from the catalogue aggregate; never load every user's favorites.
+    for (const film of films) {
+      if (film.favoriteCount) favoriteCounts[film.id] = film.favoriteCount;
     }
 
     // [DATA:RESPONSE]
@@ -850,7 +847,8 @@ pendingSuggestionsCount,
         error: 'Не удалось загрузить данные'
       },
       {
-        status: 500
+        status: 503,
+        headers: { 'Cache-Control': 'private, no-store', 'Retry-After': '5' }
       }
     );
   }

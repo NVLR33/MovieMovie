@@ -1,3 +1,4 @@
+import { invalidateCatalogue } from '@/lib/data';
 import { inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { realtimeVersions } from '@/db/schema';
@@ -9,6 +10,7 @@ type Subscriber = { userId: number; receive: (event: LiveEvent) => void; publicV
 const subscribers = new Set<Subscriber>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running = false;
+let publicRevision: string | undefined;
 async function tick() {
   if (running || !subscribers.size) return;
   running = true;
@@ -16,6 +18,8 @@ async function tick() {
     const ids = [...new Set([0, ...[...subscribers].map(s => s.userId)])];
     const rows = await db.select().from(realtimeVersions).where(inArray(realtimeVersions.audienceId, ids));
     const versions = new Map(rows.map(r => [r.audienceId, String(r.revision)]));
+    const revision = versions.get(0) || '0';
+    if (publicRevision !== revision) { invalidateCatalogue(); publicRevision = revision; }
     for (const s of subscribers) {
       const pub = versions.get(0) || '0', own = versions.get(s.userId) || '0';
       const channels: LiveChannel[] = [];

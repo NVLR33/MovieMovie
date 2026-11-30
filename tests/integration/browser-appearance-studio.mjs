@@ -344,7 +344,7 @@ try {
   );
   await page.goto(base + '/world');
   await waitForAppReady(page);
-  const map = page.locator('.world-map-svg');
+  const map = page.locator('.content > .world-cinema #atlas-workspace .world-map-svg:visible');
   await map.scrollIntoViewIfNeeded();
   assert.match(
     await map.evaluate((el) => getComputedStyle(el).touchAction),

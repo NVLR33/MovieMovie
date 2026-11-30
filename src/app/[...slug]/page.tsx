@@ -1,8 +1,9 @@
+import { isDatabaseId } from '@/lib/request-validation';
 import { notFound } from 'next/navigation';
 import { DEFAULT_SITE_URL } from '@/lib/brand';
 import { resolveSiteRoute } from '@/lib/site-routes';
 import type { Metadata } from 'next';
-import { getOverview, db, users, eq } from '@/lib/data';
+import { getOverview, getFilmOverview, db, users, eq } from '@/lib/data';
 import MovieGoApp from '@/components/movie-go-app';
 
 export const dynamic = 'force-dynamic';
@@ -47,15 +48,13 @@ export async function generateMetadata({
 
   const movieId = Number(slug[1]);
 
-  if (!Number.isInteger(movieId) || movieId <= 0) {
+  if (!isDatabaseId(movieId)) {
     return {
       title: 'Фильм не найден — moviemovie',
     };
   }
 
-  const films = await getOverview();
-
-  const film = films.find(f => f.id === movieId);
+  const film = await getFilmOverview(movieId);
 
   if (!film) {
     return {
@@ -126,8 +125,9 @@ export default async function RoutedPage({ params }: PageProps) {
     const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, route.id!)).limit(1);
     if (!person) notFound();
   }
-  const films = await getOverview();
-  if (route.page === 'movie' && !films.some(film => film.id === route.id)) notFound();
+  const film = route.page === 'movie' ? await getFilmOverview(route.id!) : null;
+  if (route.page === 'movie' && !film) notFound();
+  const films = film ? [film] : await getOverview();
 
   return <MovieGoApp initialFilms={films} />;
 }

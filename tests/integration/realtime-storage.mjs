@@ -1,5 +1,7 @@
 // Actual routes + local PostgreSQL-compatible DB. No external Storage or production secrets.
 import assert from 'node:assert/strict';
+// This fixture intentionally writes SQL outside mutation handlers between immediate reads.
+process.env.CATALOG_CACHE_TTL_MS = '0';
 import fs from 'node:fs';
 import Module from 'node:module';
 import { dirname, resolve } from 'node:path';

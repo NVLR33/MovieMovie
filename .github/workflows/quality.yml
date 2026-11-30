@@ -12,6 +12,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost/app_db?host=/tmp/mm-audit-pg
       AUDIT_DATABASE_URL: postgresql://postgres:postgres@localhost/app_db?host=/tmp/mm-audit-pg
       SESSION_SECRET: isolated-ci-session-secret-not-for-production-2026
+      # Existing suites deliberately mutate the fixture DB outside HTTP handlers.
+      CATALOG_CACHE_TTL_MS: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -72,6 +74,9 @@ jobs:
           WEB_PID=$!
           trap 'kill "$WEB_PID" "$DB_PID" 2>/dev/null || true' EXIT
           node tests/integration/wait-for-audit.mjs
+          run_suite test:performance
+          run_suite test:performance:http
+          run_suite test:performance:browser
           run_suite test:routes
           run_suite test:trailers:compat
           run_suite test:browser
