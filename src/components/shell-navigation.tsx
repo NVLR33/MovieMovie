@@ -303,7 +303,7 @@ export function SiteFooter({
             onClick={() => go("/")}
             aria-label="moviemovie — на главную"
           >
-            <BrandLogo sizes="140px" />
+            <BrandLogo sizes="168px" />
           </button>
           <p>
             {en
