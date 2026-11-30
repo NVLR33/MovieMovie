@@ -2,6 +2,8 @@ import { chooseTheme } from './settings-controls.mjs';
 // Real production HUD and server XP. Never runs against a remote or unmarked DB.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import sharp from 'sharp';
+import { waitForAppReady } from './browser-audit-support.mjs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
@@ -40,6 +42,8 @@ try {
     }),
     page = await context.newPage();
   await context.addInitScript(() => {
+    localStorage.setItem('mg_season_mode', 'off');
+    localStorage.setItem('mg_ambient_canvas', 'false');
     window.__hudAnimations = [];
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
@@ -87,6 +91,115 @@ try {
     0,
     'Initial load is not a reward',
   );
+  // Paint-order regression: pointer-events:none means hit testing alone cannot
+  // detect a rail drawn over a popup. Compare actual pixels with the rail hidden.
+  await waitForAppReady(page);
+  const query = (await db.query('select title from mg_movies where id=1'))
+    .rows[0].title;
+  const search = page.getByRole('searchbox', {
+    name: 'Найти фильм или сериал',
+    exact: true,
+  });
+  const drop = page.locator('#header-search-results');
+  const rail = page.locator('.hud-xp-rail');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate(
+      (value) => (document.documentElement.dataset.theme = value),
+      theme,
+    );
+    for (const width of [320, 390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.waitForTimeout(120);
+      for (const value of [`__no_hud_matches_${stamp}`, query]) {
+        await search.fill(value);
+        await drop.waitFor();
+        if (value === query)
+          assert((await drop.locator('.hot-search-item').count()) > 0);
+        else assert(await drop.locator('.hot-search-empty').isVisible());
+        const r = await rail.boundingBox(),
+          d = await drop.boundingBox();
+        assert(
+          r && d && r.y >= d.y && r.y + r.height <= d.y + d.height,
+          `Fixture must intersect the rail: ${theme}/${width}`,
+        );
+        const clip = {
+          x: Math.ceil(r.x),
+          y: Math.ceil(r.y),
+          width: Math.floor(r.width) - 1,
+          height: Math.max(1, Math.floor(r.height) - 1),
+        };
+        const before = await page.screenshot({
+          clip,
+          animations: 'disabled',
+          caret: 'hide',
+        });
+        let after;
+        await rail.evaluate((node) => (node.style.visibility = 'hidden'));
+        try {
+          after = await page.screenshot({
+            clip,
+            animations: 'disabled',
+            caret: 'hide',
+          });
+        } finally {
+          await rail.evaluate((node) =>
+            node.style.removeProperty('visibility'),
+          );
+        }
+        const changed = async (left, size) => {
+          const buffers = await Promise.all(
+            [before, after].map((image) =>
+              sharp(image)
+                .extract({ left, top: 0, width: size, height: clip.height })
+                .raw()
+                .toBuffer(),
+            ),
+          );
+          return !buffers[0].equals(buffers[1]);
+        };
+        const start = Math.max(0, Math.ceil(d.x) + 12 - clip.x);
+        const size = Math.min(clip.width - start, Math.floor(d.width) - 24);
+        assert(size > 0);
+        assert.equal(
+          await changed(start, size),
+          false,
+          `XP rail must paint below ${value === query ? 'results' : 'empty search'}: ${theme}/${width}`,
+        );
+        assert(
+          await changed(2, 4),
+          'XP rail must remain visible outside the popup, not be removed',
+        );
+        assert.equal(await rail.getAttribute('aria-valuenow'), '480');
+        if (
+          process.env.HUD_LAYER_SCREENSHOTS === '1' &&
+          value !== query &&
+          [390, 1280].includes(width)
+        ) {
+          fs.mkdirSync('/tmp/mm-hud-screenshots', { recursive: true });
+          await page.screenshot({
+            path: `/tmp/mm-hud-screenshots/search-${theme}-${width}.png`,
+            caret: 'hide',
+          });
+        }
+        await search.press('Escape');
+        await drop.waitFor({ state: 'detached' });
+      }
+      // Do not lift the entire search box above the phone's overlaid LVL chip.
+      assert(
+        await page.locator('.hud-xp-chip').evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          return node.contains(
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          );
+        }),
+        `LVL remains clickable: ${width}`,
+      );
+    }
+  }
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   // A pending request pulses real loading borders, but does not fabricate XP optimistically.
   let release;
   await page.route('**/api/action', async (route) => {
@@ -95,9 +208,7 @@ try {
       await new Promise((resolve) => (release = resolve));
     await route.continue();
   });
-  await page
-    .getByRole('button', { name: 'Я посмотрел', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Я посмотрел', exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector('.app-shell')?.dataset.hudBusy === 'true',
   );
@@ -142,7 +253,7 @@ try {
     await page.locator('.hud-metric-time strong').innerText(),
     '1 ч',
   );
-  assert.equal(await page.locator('.hud-bento > [data-hud-tile]').count(), 5);
+  assert.equal(await page.locator('.hud-bento > [data-hud-tile]').count(), 9);
   assert.equal(
     await page
       .getByRole('progressbar', {
@@ -169,8 +280,9 @@ try {
     await route.continue();
   });
   await page
-    .getByRole('button', { name: 'Настроить профиль', exact: true })
+    .getByRole('button', { name: 'Настроить плитки', exact: true })
     .click();
+  // Tile editing stays in-page; appearance editing now intentionally opens a modal.
   // Theme mutation causes the same full-data refresh as other profile actions.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await chooseTheme(page, 'Светлая');
@@ -283,9 +395,7 @@ try {
       body: JSON.stringify({ error: 'HUD isolated failure' }),
     }),
   );
-  await page
-    .getByRole('button', { name: 'Я посмотрел', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Я посмотрел', exact: true }).click();
   await page.getByText('HUD isolated failure', { exact: true }).waitFor();
   await expectXP(480);
   await page.unroute('**/api/action');
@@ -348,7 +458,7 @@ try {
   await guest.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed HUD production browser: real watch +35/undo -35, first rating +10 (edit +0) and level rollover, server-only XP/no reward on bookmark/failure/initial load, live loading border/reduced motion, 8 widths/asymmetric bento, goal navigation, dark/light and guest. Screenshots /tmp/mm-hud-screenshots',
+    'Passed HUD production browser: real watch +35/undo -35, first rating +10 (edit +0) and level rollover, server-only XP/no reward on bookmark/failure/initial load, live loading border/reduced motion, 8 widths/asymmetric bento, pixel-verified search/XP layering in two themes at five widths, reachable mobile LVL, goal navigation, dark/light and guest. Screenshots /tmp/mm-hud-screenshots',
   );
 } finally {
   await browser.close();

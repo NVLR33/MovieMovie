@@ -1,0 +1,519 @@
+/* A personal canvas: geometry belongs to the slot, never the widget ID. */
+.personal-profile .personal-profile-stage {
+  display: block;
+  margin-bottom: 24px;
+}
+.cinema-experience .personal-profile .profile-cover {
+  min-height: 280px;
+}
+.personal-profile .profile-section-tabs {
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.profile-workspace {
+  min-width: 0;
+}
+.profile-workspace .profile-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin: 24px 0;
+}
+.profile-workspace .profile-section-heading p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 10px 0 0;
+}
+.personal-profile .profile-live-grid.hud-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.personal-profile .profile-live-grid.hud-bento > [data-hud-tile] {
+  grid-column: span 5;
+  min-width: 0;
+  border-radius: 24px;
+  container-type: inline-size;
+}
+.personal-profile .profile-live-grid.hud-bento > [data-shape='wide'] {
+  grid-column: span 7;
+  border-radius: 24px 10px 24px 24px;
+}
+.personal-profile .profile-live-grid.hud-bento > [data-shape='full'],
+.personal-profile .profile-live-grid.hud-bento > :has(.orbit-expanded),
+.personal-profile
+  .profile-live-grid.hud-bento
+  > :has(.profile-atlas-disclosure[open]) {
+  grid-column: 1/-1;
+  border-radius: 24px;
+}
+.personal-profile .profile-live-tile > .profile-tile {
+  height: 100%;
+  margin: 0;
+  padding: 24px;
+  border-radius: inherit;
+  min-width: 0;
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--accent) 5%, transparent),
+      transparent 58%
+    ),
+    var(--surface);
+  box-sizing: border-box;
+}
+.personal-profile .profile-live-tile.is-editing > .profile-tile {
+  height: calc(100% - 48px);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.personal-profile .profile-live-tile > .profile-tile:hover {
+  transform: none;
+}
+.personal-profile .profile-live-tile .tile-heading {
+  margin-bottom: 22px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.profile-live-tile .category-bars {
+  display: grid;
+  gap: 16px;
+}
+.profile-live-tile .category-bar > div:first-child {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.profile-live-tile .bar-track {
+  height: 5px;
+  border-radius: 8px;
+}
+.profile-live-tile .profile-badges {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.profile-live-tile .profile-badges > div {
+  min-width: 0;
+  border-radius: 16px;
+  padding: 16px 10px;
+}
+.personal-profile .profile-live-tile .hud-command {
+  margin: 0;
+}
+.profile-live-tile .hud-overview-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.profile-live-tile .hud-section-label {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profile-live-tile .hud-metric {
+  min-width: 0;
+  padding: 16px;
+}
+.profile-live-tile .hud-next-mission {
+  flex-wrap: wrap;
+}
+.personal-profile .profile-evening-tile .personal-evening {
+  margin: 0;
+  height: 100%;
+  min-height: 260px;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+.personal-profile .profile-live-tile.passport-level-banner,
+.personal-profile .profile-live-tile .passport-level-banner {
+  margin: 0;
+}
+.profile-live-tile .passport-level-banner .hud-level-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  height: 100%;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.profile-live-tile .passport-level-banner .hud-level-identity {
+  flex-wrap: wrap;
+}
+.profile-live-tile .passport-level-banner .hud-level-meta {
+  max-width: 100%;
+  text-align: left;
+}
+.profile-live-tile .passport-level-banner .hud-level-identity h2 {
+  font-size: 24px;
+}
+.profile-atlas-disclosure > summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  cursor: pointer;
+  list-style: none;
+  padding: 6px 0;
+}
+.profile-atlas-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.profile-atlas-disclosure > summary strong {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.profile-atlas-disclosure > summary strong svg {
+  color: var(--accent);
+}
+.profile-atlas-disclosure > summary > span:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.profile-atlas-disclosure .profile-atlas-open {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--border-hi);
+  border-radius: 24px;
+  padding: 9px 16px;
+}
+.profile-atlas-disclosure[open] > summary {
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.profile-atlas-disclosure[open] .profile-atlas-open svg {
+  rotate: 180deg;
+}
+.profile-atlas-disclosure .cinema-passport {
+  margin-bottom: 0;
+}
+.profile-board-manager {
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  border-radius: 22px;
+  padding: 24px;
+  margin-bottom: 12px;
+}
+.profile-board-manager-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.profile-board-manager-heading b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+.profile-board-manager-heading p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin: 10px 0 18px;
+}
+.profile-board-manager > small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+  display: block;
+  margin-top: 16px;
+}
+.profile-tile-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.profile-tile-picker > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  border-radius: 14px;
+  min-width: 0;
+}
+.profile-tile-picker > button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.profile-tile-picker b {
+  font-size: 12px;
+  display: block;
+}
+.profile-tile-picker small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 4px;
+}
+.profile-picker-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-hi);
+  border-radius: 9px;
+  color: var(--accent);
+}
+.profile-tile-controls {
+  display: flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface2);
+  border-radius: 20px 20px 0 0;
+  min-height: 48px;
+  gap: 2px;
+}
+.profile-tile-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 36px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.profile-tile-controls button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface3);
+}
+.profile-tile-controls .profile-drag-handle {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 5px;
+  cursor: grab;
+  text-align: left;
+  font-size: 10px;
+}
+.profile-tile-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.profile-live-tile[data-dragging] {
+  opacity: 0.5;
+}
+.profile-live-tile[data-drop-target] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+.profile-layout-status {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 0 0 14px;
+}
+.profile-layout-status:empty {
+  display: none;
+}
+.profile-board-empty {
+  text-align: center;
+  border: 1px dashed var(--border-hi);
+  border-radius: 24px;
+  padding: 48px 20px;
+}
+.profile-board-empty > svg {
+  color: var(--accent);
+  margin: auto;
+}
+.profile-board-empty h3 {
+  margin: 18px 0 10px;
+}
+.profile-board-empty p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.personal-profile .profile-appearance {
+  margin: 28px 0;
+  padding: 20px 24px;
+  border-radius: 20px;
+}
+.profile-appearance > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 44px;
+  font-size: 13px;
+}
+.profile-appearance > summary svg:last-child {
+  margin-left: auto;
+}
+.profile-appearance[open] > summary {
+  margin-bottom: 24px;
+}
+.profile-workspace button:focus-visible,
+.profile-workspace summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* The history preview is three quiet horizontal entries, not a page-sized scene. */
+.orbit-compact .orbit-heading {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.orbit-compact .orbit-heading h3 {
+  font-size: 20px;
+}
+.orbit-compact .orbit-heading p {
+  line-height: 1.6;
+}
+.orbit-expand-toggle {
+  margin: 16px 0;
+  font-size: 11px;
+  min-height: 44px;
+}
+.orbit-compact .orbit-scene {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.orbit-compact .orbit-scene::before,
+.orbit-compact .orbit-month-group h4 {
+  display: none;
+}
+.orbit-compact .orbit-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+.orbit-compact .orbit-month-group + .orbit-month-group {
+  margin-top: 8px;
+}
+.orbit-compact .orbit-slot,
+.orbit-compact .orbit-slot:nth-child(n) {
+  padding: 0;
+  margin: 0;
+  transform: none;
+}
+.orbit-compact .orbit-card {
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  min-height: 76px;
+  transform: none;
+  box-shadow: none;
+  border-radius: 13px;
+}
+:root .orbit-compact .orbit-poster {
+  width: 50px;
+  height: auto;
+  aspect-ratio: 2/3;
+  flex-shrink: 0;
+  border-radius: 12px 0 0 12px;
+}
+.orbit-compact .orbit-caption {
+  padding: 10px 12px;
+  gap: 4px;
+  min-width: 0;
+}
+.orbit-compact .orbit-caption b {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.orbit-compact .orbit-caption small {
+  font-size: 10px;
+}
+.orbit-compact .orbit-caption > span,
+.orbit-compact .orbit-classic-label,
+.orbit-compact .orbit-poster .orbit-score,
+.orbit-compact .orbit-caption::after {
+  display: none;
+}
+.orbit-compact .orbit-footer {
+  padding-top: 12px;
+  margin-top: 0;
+  font-size: 10px;
+}
+.orbit-compact .orbit-empty {
+  padding: 24px 12px;
+}
+@container (max-width:420px) {
+  .profile-live-tile .expanded-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .profile-live-tile .hud-overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .personal-profile .profile-live-grid.hud-bento > [data-hud-tile] {
+    grid-column: 1/-1;
+    border-radius: 20px;
+  }
+  .personal-profile .profile-live-tile > .profile-tile {
+    padding: 20px 16px;
+  }
+  .profile-workspace .profile-section-heading {
+    flex-wrap: wrap;
+  }
+  .profile-board-manager {
+    padding: 18px 14px;
+  }
+  .profile-board-manager-heading {
+    flex-wrap: wrap;
+  }
+  .profile-tile-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profile-tile-picker > button {
+    gap: 8px;
+    padding: 10px;
+  }
+  .profile-tile-picker small {
+    display: none;
+  }
+  .profile-board-manager-heading .outline-btn {
+    margin-bottom: 16px;
+  }
+  .profile-workspace .profile-section-heading h2 {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-live-tile *,
+  .profile-live-tile {
+    scroll-behavior: auto;
+    transition: none !important;
+  }
+}
+/* The command-center metrics used to occupy a twelve-column page. */
+.profile-live-tile .hud-overview.hud-overview-metrics .hud-metric {
+  grid-column: auto;
+}
+.profile-live-tile .passport-level-banner .hud-level-meta {
+  align-items: flex-start;
+}
+.orbit-compact-rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--rating-color, var(--muted));
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-right: 12px;
+  font-size: 11px;
+}
+.memory-classic .orbit-compact-rating {
+  color: var(--accent);
+}

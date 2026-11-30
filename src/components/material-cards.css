@@ -349,6 +349,10 @@
   margin-top: 10px;
 }
 .trailer-dialog {
+  /* Restore centering explicitly: the global reset removes UA dialog margins. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(900px, 94vw);
   max-height: 90dvh;
   padding: 16px;

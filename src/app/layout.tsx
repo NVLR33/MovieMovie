@@ -37,6 +37,9 @@ import '../components/cinema-play.css';
 import '../components/cinema-journeys.css';
 import '../components/cinema-pet-workspace.css';
 import '../components/cinema-year.css';
+import '../components/profile-tile-board.css';
+import '../components/profile-appearance-studio.css';
+import '../components/friend-profile.css';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 

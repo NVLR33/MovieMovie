@@ -4,13 +4,13 @@ This continuation changes the **signed-in profile, Watch later and Favorites** c
 
 ## Identity-led diary
 
-The profile now begins with an asymmetric identity/saved-story stage. The original profile cover skins, uploaded header, avatar/frame, name effects, display title, profile text and editing actions remain feature-owned. The avatar uploader is now a named native button instead of a click-only div.
+The profile begins with a full-width identity cover, followed by a configurable living-tile diary ([current profile design](profile-live-tiles.md)). The original cover skins, uploaded header, avatar/frame, name effects, display title, profile text and editing actions remain feature-owned. The avatar uploader is a named native button instead of a click-only div.
 
 A compact **Saved by you** panel offers a manual entry into real saved films, with explicit quick view and an empty invitation to the catalog. This is not playback continuation or a personalized recommendation engine. It does not infer unfinished viewing or mark anything watched.
 
-Shared shelf navigation connects the diary, Watch later and Favorites with real collection counts. Profile subspaces (diary, pet/popcorn, cinema card, titles) remain intact. Native chapter links move focus to the passport, progression and diary entries. The passport panels and diary tiles use a new asymmetric composition; history gets a full-width canvas, while detailed statistics, categories, achievements and friends remain available.
+Shared shelf navigation connects the diary, Watch later and Favorites with real collection counts. Profile subspaces (diary, pet/popcorn, cinema card, titles) remain intact. Fixed chapter navigation is replaced by a single configurable diary: nine movable/hideable tiles include the previously fixed saved-story panel, level, command center and passport. History starts with three compact recent entries; the passport mounts its detailed map only when expanded.
 
-Existing saved tile order, visibility toggles and profile decoration editing are retained. **No new homepage/dashboard customization system** is introduced. Progression, XP, achievements, pet economy, UTC passport calculations and memory-orbit rules are unchanged.
+Existing saved tile order and hidden widgets are migrated without losing those choices. Per-account persistence, mobile/keyboard movement and save-failure rollback are documented in `profile-live-tiles.md`. This customization is scoped to the personal profile, not the homepage. Progression, XP, achievements, pet economy, UTC passport calculations and memory data rules are unchanged.
 
 ## Interactive owned shelves
 

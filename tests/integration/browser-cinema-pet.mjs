@@ -1,3 +1,4 @@
+import { browserAudit } from "./browser-audit-support.mjs";
 // Real pet API + production UI, isolated marker-guarded local database only.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -35,6 +36,7 @@ const users = [],
   shots = "/tmp/mm-pet-screenshots",
   capture = process.env.PET_SCREENSHOTS === "1";
 if (capture) await mkdir(shots, { recursive: true });
+let publicAudit;
 try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1100 },
@@ -391,8 +393,13 @@ try {
   ])
     assert(!(key in publicPet));
   const publicPage = await guest.newPage();
+  publicAudit = await browserAudit(publicPage, "pet-public-profile");
+  publicAudit.stage("Public pet on guest profile");
   await publicPage.goto(base + `/user/${me.id}`);
+  await publicPage.bringToFront();
   await publicPage.locator(".public-cinema-pet").waitFor();
+  await publicAudit.finish();
+  publicAudit = undefined;
   await publicPage.close();
   await page.bringToFront();
   await page.waitForTimeout(200);
@@ -424,6 +431,7 @@ try {
       new URL(r.url()).searchParams.get("userId") === String(me.id),
   );
   await hiddenPage.goto(base + `/user/${me.id}`);
+  await hiddenPage.bringToFront();
   assert.equal((await hiddenResponse).status(), 200);
   await hiddenPage.locator(".public-profile").waitFor();
   assert.equal(await hiddenPage.locator(".public-cinema-pet").count(), 0);
@@ -558,6 +566,9 @@ try {
   );
   await context.close();
   await guest.close();
+} catch (error) {
+  await publicAudit?.finish(error);
+  throw error;
 } finally {
   await browser.close();
   for (const table of [

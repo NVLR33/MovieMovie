@@ -73,6 +73,26 @@ try {
   }
   const me = await signup(context, 'Reader'),
     peer = await signup(peerContext, 'Friend');
+  assert.equal(
+    (
+      await peerContext.request.post(base + '/api/pet', {
+        data: { action: 'adopt' },
+      })
+    ).status(),
+    200,
+  );
+  const customizePet = async (showInProfile) => {
+    const response = await peerContext.request.post(base + '/api/pet', {
+      data: {
+        action: 'customize',
+        name: 'ОченьДлинноеИмяКинодруга',
+        branch: 'director',
+        showInProfile,
+      },
+    });
+    assert.equal(response.status(), 200);
+  };
+  await customizePet(true);
   await db.query(
     'update mg_users set username=$1,bio=$2,xp=6715,header_style=1 where id=$3',
     [peerName, 'ДлиннаяБиография'.repeat(6), peer],
@@ -80,8 +100,12 @@ try {
   for (let n = 0; n < 9; n++) {
     const id = (
       await db.query(
-        "insert into mg_movies(title,description,category,genre,studio,year,duration,episodes,poster)values($1,'Responsive fixture','Сериал','Фэнтези, Драма',$2,2024,48,500,'/brand/moviemovie-logo.png')returning id",
-        ['Длинное название истории ' + n, 'Responsive' + stamp],
+        "insert into mg_movies(title,description,category,genre,studio,year,duration,episodes,poster)values($1,'Responsive fixture','Сериал',$3,$2,2024,48,500,'/brand/moviemovie-logo.png')returning id",
+        [
+          'Длинное название истории ' + n,
+          'Responsive' + stamp,
+          n < 3 ? 'Фэнтези, Драма' : n < 6 ? 'Комедия' : 'Приключения',
+        ],
       )
     ).rows[0].id;
     films.push(id);
@@ -103,6 +127,38 @@ try {
     await page.goto(base + path);
     // Wait for session/relationship hydration before testing manual profile retry.
     await waitForAppReady(page);
+  };
+  const assertPanelGaps = async (label, targetPage = page) => {
+    const issues = await targetPage
+      .locator('.public-profile')
+      .evaluate((root) => {
+        const cards = [
+          ...root.querySelectorAll(
+            '.profile-cover,.community-profile-connection>.profile-tile,.public-cinema-pet,.level-card,.profile-mini-stat,[data-public-panel]',
+          ),
+        ];
+        const issues = [];
+        for (let i = 0; i < cards.length; i++)
+          for (let j = i + 1; j < cards.length; j++) {
+            const a = cards[i].getBoundingClientRect(),
+              b = cards[j].getBoundingClientRect();
+            const dx = Math.max(a.left - b.right, b.left - a.right);
+            const dy = Math.max(a.top - b.bottom, b.top - a.bottom);
+            if (Math.max(dx, dy) < 11)
+              issues.push([cards[i].className, cards[j].className, dx, dy]);
+          }
+        for (const c of cards) {
+          const r = c.getBoundingClientRect();
+          if (r.left < 0 || r.right > innerWidth + 1)
+            issues.push(['card outside viewport', c.className]);
+        }
+        for (const column of root.querySelectorAll('[data-public-column]')) {
+          if (getComputedStyle(column).display === 'contents')
+            issues.push('implicit card placement');
+        }
+        return issues;
+      });
+    assert.deepEqual(issues, [], label);
   };
   audit.stage('challenge calendar and responsive months');
   await open('/challenges');
@@ -148,6 +204,7 @@ try {
   audit.stage('public profile statistics and responsive covers');
   await open('/user/' + peer);
   await page.locator('.public-profile .expanded-stats').waitFor();
+  await page.locator('.public-cinema-pet').waitFor();
   let snapshot = await (
     await context.request.get(base + '/api/profile?id=' + peer)
   ).json();
@@ -155,6 +212,30 @@ try {
   assert.equal(snapshot.recentWatches.length, 6);
   assert.equal(snapshot.stats.totalMinutes, 9 * 48 * 500);
   assert.match(await page.locator('.common-count').innerText(), /9/);
+  assert.equal(
+    await page.locator('.category-bar').count(),
+    1,
+    'Only watched categories are shown',
+  );
+  const genreBars = await page.locator('.top-genre-item').evaluateAll((rows) =>
+    rows.map((row) => ({
+      width: parseFloat(row.querySelector('.bar-track i').style.width),
+      value: parseFloat(row.querySelector('b').textContent),
+    })),
+  );
+  assert(genreBars.length > 0);
+  for (const bar of genreBars) {
+    assert(
+      Math.abs(bar.width - bar.value) < 1,
+      'Genre bar and printed percentage use the same denominator',
+    );
+    assert.equal(
+      bar.value,
+      33,
+      'Each fixture genre covers three of nine watches',
+    );
+  }
+
   for (const theme of ['Тёмная', 'Светлая']) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await chooseTheme(page, theme);
@@ -189,6 +270,7 @@ try {
         return issues;
       });
       assert.deepEqual(issues, [], `Friend profile ${theme}/${width}`);
+      await assertPanelGaps(`Panel separation ${theme}/${width}`);
       if ([390, 1182, 1440].includes(width))
         await page.screenshot({
           path: `/tmp/mm-profile-responsive-screenshots/profile-${theme}-${width}.png`,
@@ -197,6 +279,46 @@ try {
         });
     }
   }
+  audit.stage('hidden and late public pet, anchors and film navigation');
+  await customizePet(false);
+  const hiddenPetResponse = page.waitForResponse((r) =>
+    r.url().includes('/api/pet?userId=' + peer),
+  );
+  await page.reload();
+  await page.locator('.public-profile .expanded-stats').waitFor();
+  await hiddenPetResponse;
+  assert.equal(await page.locator('.public-cinema-pet').count(), 0);
+  await assertPanelGaps('Private pet leaves no touching panels');
+  await customizePet(true);
+  let releasePet;
+  const petGate = new Promise((resolve) => {
+    releasePet = resolve;
+  });
+  await page.route('**/api/pet?userId=' + peer, async (route) => {
+    await petGate;
+    await route.continue();
+  });
+  await page.reload();
+  await page.locator('.public-profile .expanded-stats').waitFor();
+  assert.equal(await page.locator('.public-cinema-pet').count(), 0);
+  await assertPanelGaps('Before async pet');
+  releasePet();
+  await page.locator('.public-cinema-pet').waitFor();
+  await assertPanelGaps('After async pet');
+  await page.unroute('**/api/pet?userId=' + peer);
+  await page.getByRole('link', { name: 'Последние просмотры' }).click();
+  assert.equal(new URL(page.url()).hash, '#friend-history');
+  await page.locator('.community-public-history button').first().click();
+  await page.locator('dialog.movie-quick-view').waitFor();
+  await page
+    .getByRole('button', { name: 'Закрыть быстрый просмотр', exact: true })
+    .click();
+  await open('/user/' + peer);
+  await page
+    .getByRole('button', { name: 'Сравнить вкусы', exact: true })
+    .click();
+  await page.waitForURL(base + '/compare/' + peer);
+  await open('/user/' + peer);
   // Every existing cover skin keeps its content inside, not just the default skin.
   assert.equal(
     await page
@@ -328,9 +450,40 @@ try {
     .getByRole('button', { name: 'Повторить', exact: true })
     .evaluate((button) => button.click());
   await page.locator('.public-profile').waitFor();
+  audit.stage('empty and guest profile');
+  const guestContext = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    reducedMotion: 'reduce',
+  });
+  const empty = await signup(peerContext, 'Empty');
+  await open('/user/' + empty);
+  await page.locator('[data-public-panel="stats"]').waitFor();
+  await page
+    .getByRole('button', { name: 'Добавить в друзья', exact: true })
+    .waitFor();
+  assert.equal(await page.locator('.public-profile .tile-empty').count(), 4);
+  assert.equal(await page.locator('.category-bar').count(), 0);
+  assert.equal(await page.locator('.public-cinema-pet').count(), 0);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await assertPanelGaps('Empty profile ' + width);
+  }
+  const guestPage = await guestContext.newPage();
+  await guestPage.goto(base + '/user/' + peer);
+  await guestPage.locator('.public-cinema-pet').waitFor();
+  await guestPage
+    .locator('.public-profile .cover-actions')
+    .getByRole('button', { name: 'Войти', exact: true })
+    .waitFor();
+  assert.equal(await guestPage.locator('.common-films-tile').count(), 0);
+  for (const width of [320, 390, 1440]) {
+    await guestPage.setViewportSize({ width, height: 1000 });
+    await assertPanelGaps('Guest profile ' + width, guestPage);
+  }
+  await guestContext.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed public profile and responsive content: 12 fully visible months, all catalog cards including fifth, large statistics and long identity in 11 widths/two themes, full-history common count, outgoing/incoming/accepted requests with live refresh/failure retry, chat, transient profile recovery. Screenshots /tmp/mm-profile-responsive-screenshots',
+    'Passed public profile and responsive content: 12 fully visible months, all catalog cards including fifth, large statistics and long identity in 11 widths/two themes, actual card gaps including delayed/hidden pet, section links, film/compare navigation, full-history common count, outgoing/incoming/accepted requests with live refresh/failure retry, chat, transient profile recovery. Screenshots /tmp/mm-profile-responsive-screenshots',
   );
   await audit.finish();
 } catch (error) {

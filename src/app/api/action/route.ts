@@ -1,3 +1,5 @@
+import { PROFILE_APPEARANCE, appearanceOption, type AppearanceKey } from '@/lib/profile-appearance';
+import { parseProfileLayout, serializeProfileLayout } from '@/lib/profile-layout';
 import { requirePlaybackSchema } from '@/lib/playback-schema';
 import { requireTrailerSchema } from '@/lib/trailer-schema';
 import { movieReadFields } from '@/lib/movie-read-fields';
@@ -415,124 +417,18 @@ export async function POST(req: NextRequest) {
       if (['dark', 'light', 'pink', 'purple', 'yellow'].includes(body.theme)) patch.theme = body.theme;
       if (['ru', 'en'].includes(body.language)) patch.language = body.language;
 
-      if (Number.isInteger(Number(body.headerStyle)) && Number(body.headerStyle) >= 1 && Number(body.headerStyle) <= 5) {
-        const style = Number(body.headerStyle);
-        if ((style === 4 && (user.xp || 0) < 1000) || (style === 5 && (user.xp || 0) < 2000)) {
-          throw Error('Этот стиль откроется с новым уровнем');
-        }
-        patch.headerStyle = style;
+      // One catalogue shared with the studio; previewing a locked option never equips it.
+      for (const key of Object.keys(PROFILE_APPEARANCE) as AppearanceKey[]) {
+        if (body[key] === undefined) continue;
+        const value = key === 'headerStyle' ? Number(body[key]) : body[key];
+        if ((key === 'headerStyle' && !Number.isInteger(value)) || (key !== 'headerStyle' && typeof value !== 'string')) throw Error('Неизвестное оформление');
+        const option = appearanceOption(key, value);
+        if (!option) throw Error('Неизвестное оформление');
+        if (value !== user[key] && (user.xp || 0) < option.xp) throw Error(`Нужно ${option.xp} XP`);
+        Object.assign(patch, { [key]: value });
       }
 
-      const frameCost: Record<string, number> = {
-        none: 0,
-        gold: 500,
-        neon: 1500,
-        violet: 2500,
-        sakura: 800,
-        fire: 1200,
-        ice: 1800,
-        rainbow: 3000,
-        cyberpunk: 2000,
-        blood: 1600,
-        emerald: 900,
-        sunset: 1100,
-        diamond: 3500,
-        galaxy: 2800,
-        glitch: 2200,
-        anime: 1400
-      };
-
-      if (typeof body.avatarFrame === 'string' && body.avatarFrame in frameCost) {
-        if ((user.xp || 0) < frameCost[body.avatarFrame]) throw Error(`Нужно ${frameCost[body.avatarFrame]} XP`);
-        patch.avatarFrame = body.avatarFrame;
-      }
-
-      if (typeof body.headerFrame === 'string' && body.headerFrame in frameCost) {
-        if ((user.xp || 0) < frameCost[body.headerFrame]) throw Error(`Нужно ${frameCost[body.headerFrame]} XP`);
-        patch.headerFrame = body.headerFrame;
-      }
-
-      const effectCost: Record<string, number> = {
-        none: 0,
-        particles: 600,
-        rain: 800,
-        fireflies: 1000,
-        snow: 700,
-        stars: 900,
-        aurora: 1500,
-        matrix: 2000,
-        cinema: 1200,
-        spotlight: 1400
-      };
-
-      if (typeof body.profileEffect === 'string' && body.profileEffect in effectCost) {
-        if ((user.xp || 0) < effectCost[body.profileEffect]) throw Error(`Нужно ${effectCost[body.profileEffect]} XP`);
-        patch.profileEffect = body.profileEffect;
-      }
-
-      const nameEffects = [
-        'none',
-        'glow',
-        'typewriter',
-        'gradient',
-        'shake',
-        'rainbow',
-        'neon-flicker',
-        'fire-text',
-        'ice-text',
-        'glitch-text'
-      ];
-
-      if (typeof body.nameEffect === 'string' && nameEffects.includes(body.nameEffect)) {
-        const neCost: Record<string, number> = {
-          none: 0,
-          glow: 300,
-          typewriter: 400,
-          gradient: 500,
-          shake: 600,
-          rainbow: 1000,
-          'neon-flicker': 800,
-          'fire-text': 1200,
-          'ice-text': 1100,
-          'glitch-text': 1500
-        };
-
-        if ((user.xp || 0) < (neCost[body.nameEffect] || 0)) throw Error(`Нужно ${neCost[body.nameEffect] || 0} XP`);
-        patch.nameEffect = body.nameEffect;
-      }
-
-      const nameColors = [
-        'default',
-        'gold',
-        'rose',
-        'cyan',
-        'lime',
-        'orange',
-        'purple-pink',
-        'fire-gradient',
-        'ocean-gradient',
-        'aurora-gradient'
-      ];
-
-      if (typeof body.nameColor === 'string' && nameColors.includes(body.nameColor)) {
-        const ncCost: Record<string, number> = {
-          default: 0,
-          gold: 200,
-          rose: 200,
-          cyan: 300,
-          lime: 300,
-          orange: 400,
-          'purple-pink': 600,
-          'fire-gradient': 800,
-          'ocean-gradient': 900,
-          'aurora-gradient': 1200
-        };
-
-        if ((user.xp || 0) < (ncCost[body.nameColor] || 0)) throw Error(`Нужно ${ncCost[body.nameColor] || 0} XP`);
-        patch.nameColor = body.nameColor;
-      }
-
-      if (typeof body.tileOrder === 'string') patch.tileOrder = body.tileOrder.slice(0, 150);
+      if (typeof body.tileOrder === 'string') patch.tileOrder = serializeProfileLayout(parseProfileLayout(body.tileOrder.slice(0, 150)));
 
       if (!Object.keys(patch).length) throw Error('Нет настроек для сохранения');
       await db.update(users).set(patch).where(eq(users.id, user.id));

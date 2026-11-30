@@ -86,6 +86,7 @@ try {
       );
   }
   await page.goto(base + '/profile');
+  await page.locator('.profile-atlas-disclosure > summary').click();
   await page
     .getByRole('region', { name: 'Личный кинопаспорт', exact: true })
     .waitFor();
@@ -155,12 +156,10 @@ try {
     'passport-country is-visited is-picked',
   );
   fs.mkdirSync('/tmp/mm-passport-screenshots', { recursive: true });
-  await page
-    .locator('.passport-grid')
-    .screenshot({
-      path: '/tmp/mm-passport-screenshots/passport-dark-desktop.png',
-      animations: 'disabled',
-    });
+  await page.locator('.passport-grid').screenshot({
+    path: '/tmp/mm-passport-screenshots/passport-dark-desktop.png',
+    animations: 'disabled',
+  });
   for (const width of [320, 360, 390, 600, 760, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     assert(
@@ -182,18 +181,14 @@ try {
     assert(controls.every((b) => b.w >= 44 && b.h >= 44));
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .locator('.passport-world')
-    .screenshot({
-      path: '/tmp/mm-passport-screenshots/passport-world-mobile.png',
-      animations: 'disabled',
-    });
-  await page
-    .locator('.passport-genres')
-    .screenshot({
-      path: '/tmp/mm-passport-screenshots/passport-genres-mobile.png',
-      animations: 'disabled',
-    });
+  await page.locator('.passport-world').screenshot({
+    path: '/tmp/mm-passport-screenshots/passport-world-mobile.png',
+    animations: 'disabled',
+  });
+  await page.locator('.passport-genres').screenshot({
+    path: '/tmp/mm-passport-screenshots/passport-genres-mobile.png',
+    animations: 'disabled',
+  });
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.evaluate(() => scrollTo(0, 0));
   await chooseTheme(page, 'Светлая');
@@ -202,12 +197,10 @@ try {
   );
   await page.locator('.hud-xp-chip').focus();
   await page.mouse.move(200, 400);
-  await page
-    .locator('.passport-grid')
-    .screenshot({
-      path: '/tmp/mm-passport-screenshots/passport-light-desktop.png',
-      animations: 'disabled',
-    });
+  await page.locator('.passport-grid').screenshot({
+    path: '/tmp/mm-passport-screenshots/passport-light-desktop.png',
+    animations: 'disabled',
+  });
   await page
     .getByRole('button', { name: 'Открыть полный атлас', exact: true })
     .click();
@@ -228,6 +221,7 @@ try {
     'Паспорт: японский кадр',
   );
   await page.goto(base + '/profile');
+  await page.locator('.profile-atlas-disclosure > summary').click();
   await page.locator('.passport-next-title').click();
   await page.getByRole('button', { name: 'Титулы', exact: true }).waitFor();
   await page
@@ -242,6 +236,7 @@ try {
     await route.fulfill({ response, json: { ...data, watches: [] } });
   });
   await page.goto(base + '/profile');
+  await page.locator('.profile-atlas-disclosure > summary').click();
   await page.locator('.passport-globe').waitFor();
   assert.equal(
     await page.locator('.passport-streak-number strong').innerText(),
@@ -261,6 +256,7 @@ try {
   await context.unroute('**/api/data');
   await page.clock.setFixedTime(new Date('2026-11-24T12:00:00Z'));
   await page.goto(base + '/profile');
+  await page.locator('.profile-atlas-disclosure > summary').click();
   await page.locator('.passport-globe').waitFor();
   assert.equal(
     await page.locator('.passport-streak-number strong').innerText(),

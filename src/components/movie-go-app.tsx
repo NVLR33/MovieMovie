@@ -1,6 +1,7 @@
 'use client';
 
 import CinemaRoulette from './cinema-roulette';
+import PublicCinemaPet from './public-cinema-pet';
 import AuthModal from './auth-studio';
 import CineDayBanner from './cine-day-banner';
 import type { CineDay } from '@/lib/cine-day';
@@ -36,6 +37,8 @@ import SiteSettings from './site-settings';
 import { ExperienceHud, ProfileHud, ProfileLevel } from './cinema-hud';
 import CinemaPassport from './cinema-passport';
 import MemoryOrbit from './memory-orbit';
+import ProfileTileBoard, { ProfileAtlas } from './profile-tile-board';
+import type { ProfileTileId } from '@/lib/profile-layout';
 import { canAccessAdmin, canCreateMaterial } from '@/lib/permissions';
 import { type MovieSuggestion } from '@/lib/movie-suggestions';
 import { authErrorMessage } from '@/lib/auth-errors';
@@ -46,8 +49,8 @@ import {
   Home, Clapperboard, Compass, Trophy, Gamepad2, Users, Bookmark, Shield, Search,
   Bell, ChevronDown, ChevronRight, ArrowUpRight, ArrowRight, Play,
   Plus, Star, Clock3, CalendarDays, Sparkles, Shuffle, Heart, MessageCircle,
-  Send, Settings2, LogOut, X, Film, Flame, Eye, SlidersHorizontal, Check,
-  Pencil, Trash2, Upload, Copy, Share2, Crown, Zap, Award, GripVertical,
+  Send, LogOut, X, Film, Flame, Eye, SlidersHorizontal, Check,
+  Pencil, Trash2, Upload, Copy, Share2, Crown, Zap, Award,
   RotateCcw, ExternalLink, Volume2, Timer, Layers3, MonitorPlay, UserPlus,
   CheckCircle2, LockKeyhole, TrendingUp, BarChart3, BookOpen, GitBranch, Globe2,
   CircleHelp, Tv2, Link2, UsersRound
@@ -94,7 +97,8 @@ import ShareCenter, { type ShareContent } from './share-modal';
 const AdminWorkspace = React.lazy(() => import('./admin-workspace'));
 const WorldCinema = React.lazy(() => import('./world-cinema'));
 const CinemaPetStudio = React.lazy(() => import('./cinema-pet-studio'));
-const PublicCinemaPet = React.lazy(() => import('./cinema-pet-studio').then(module => ({ default: module.PublicCinemaPet })));
+const ProfileAppearanceStudio = React.lazy(() => import('./profile-appearance-studio'));
+
 
 // --- Types ---
 type User = {
@@ -2232,10 +2236,7 @@ function CommentRow({
 function Profile({ data, go, action, notify, auth, en = false }: { data: Data; go: (s: string) => void; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; notify: (s: string) => void; auth: () => void; en?: boolean; }) {
   const u = data.user;
   const [editing, setEditing] = useState(false);
-  const [bio, setBio] = useState(u?.bio || '');
-  const [name, setName] = useState(u?.username || '');
-  const [order, setOrder] = useState((u?.tileOrder || 'stats,genres,history,achievements,friends').split(','));
-  const [dragged, setDragged] = useState('');
+  const [studioOpen, setStudioOpen] = useState(false);
   const [statTab, setStatTab] = useState('all');
   const [profileSection, setProfileSection] = useState('diary');
   const upload = useRef<HTMLInputElement>(null);
@@ -2270,10 +2271,15 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
   tabData.forEach(w => w.film?.genre.split(',').forEach(g => tabGenres.set(g.trim(), (tabGenres.get(g.trim()) || 0) + 1)));
   const tabTopGenre = [...tabGenres.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
-  const tiles: Record<string, React.ReactNode> = {
+  const savedFilms = data.films.filter(film=>data.bookmarks.some(bookmark=>bookmark.movieId===film.id));
+  const tiles: Record<ProfileTileId, React.ReactNode> = {
+    evening: <div className="profile-tile profile-evening-tile"><PersonalNextEvening films={savedFilms} go={go} en={en} compact /></div>,
+    level: <div className="profile-tile passport-level-banner"><ProfileLevel xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} /></div>,
+    atlas: <div className="profile-tile profile-atlas-tile" id="personal-atlas" tabIndex={-1}><ProfileAtlas><CinemaPassport films={data.films} watches={data.watches} go={go} onTitles={() => setProfileSection('titles')} /></ProfileAtlas></div>,
+    activity: <div className="profile-tile profile-activity-tile" id="personal-activity" tabIndex={-1}><ProfileHud showLevel={false} xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} watches={new Set(watched.map(watch => watch.movieId)).size} minutes={minutes} achieved={achieved} days={new Set(data.watches.map(w => new Date(w.watchedAt).toISOString().slice(0, 10))).size} progress={data.achievementProgress} go={go} /></div>,
     stats: (
       <div className="profile-tile">
-        <div className="tile-heading"><span><BarChart3 size={18} /> Детальная статистика</span>{editing && <GripVertical size={18} />}</div>
+        <div className="tile-heading"><span><BarChart3 size={18} /> Детальная статистика</span></div>
         <div className="stats-tabs" role="group" aria-label="Категория статистики">
           <button type="button" aria-pressed={statTab === 'all'} className={statTab === 'all' ? 'active' : ''} onClick={() => setStatTab('all')}>Общая</button>
           <button type="button" aria-pressed={statTab === 'movie'} className={statTab === 'movie' ? 'active' : ''} onClick={() => setStatTab('movie')}>Фильмы</button>
@@ -2295,7 +2301,7 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
     ),
     genres: (
       <div className="profile-tile">
-        <div className="tile-heading"><span><Layers3 size={18} /> По категориям</span>{editing && <GripVertical size={18} />}</div>
+        <div className="tile-heading"><span><Layers3 size={18} /> По категориям</span></div>
         <div className="category-bars">
           {categoryCounts.map((c, i) => (
             <div className="category-bar" key={c.name}>
@@ -2313,7 +2319,7 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
     ),
     achievements: (
       <div className="profile-tile">
-        <div className="tile-heading"><span><Trophy size={18} /> Достижения</span>{editing && <GripVertical size={18} />}</div>
+        <div className="tile-heading"><span><Trophy size={18} /> Достижения</span></div>
         <div className="profile-badges">
           {achievementDefs.slice(0, 4).map(a => (
             <div key={a.id} role="button" tabIndex={0} aria-label={`Подробнее: ${a.name}`} onClick={() => go('/achievements')} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); go('/achievements'); } }} className={(data.achievementProgress[a.id] ?? 0) >= a.targets[0] ? 'earned' : ''}>
@@ -2328,7 +2334,7 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
     ),
     friends: (
       <div className="profile-tile">
-        <div className="tile-heading"><span><Users size={18} /> Друзья</span>{editing && <GripVertical size={18} />}</div>
+        <div className="tile-heading"><span><Users size={18} /> Друзья</span></div>
         {data.friendsActivity.length ? (
           <>
             <div className="friends-stats-summary">
@@ -2352,9 +2358,9 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
     )
   };
 
-  const savedFilms = data.films.filter(film=>data.bookmarks.some(bookmark=>bookmark.movieId===film.id));
   return (
     <div className="personal-profile">
+      {studioOpen && <React.Suspense fallback={<p role="status">Готовим студию оформления…</p>}><ProfileAppearanceStudio user={u} save={save} close={() => setStudioOpen(false)} /></React.Suspense>}
       <PersonalShelves active="profile" savedCount={savedFilms.length} favoriteCount={data.films.filter(film=>data.favoriteIds.includes(film.id)).length} go={go} en={en}/>
       <div className="personal-profile-stage">
       <div className={`profile-cover hud-profile-cover header-style- effect-${u.profileEffect || 'none'} ${u.headerImage && u.headerStyle === 5 ? 'custom-header' : ''}`} style={u.headerImage && u.headerStyle === 5 ? { backgroundImage: `linear-gradient(120deg,rgba(10,12,18,.55),rgba(10,12,18,.2)),url(${u.headerImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} data-style={u.headerStyle || 1} data-frame={u.headerFrame || 'none'}>
@@ -2379,15 +2385,13 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
             <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => handleUpload(e.target.files?.[0])} />
             <div className="cover-actions-bar">
               <button className="cover-edit" onClick={() => go("/wrapped")}><Sparkles size={16} /> Итоги года</button>
-              <button className="cover-edit" onClick={() => { setEditing(!editing); setProfileSection('diary'); }}>{editing ? <><Check size={16} /> Готово</> : <><Pencil size={16} /> Настроить профиль</>}</button>
+              <button className="cover-edit" onClick={() => { if (editing) setEditing(false); else setStudioOpen(true); setProfileSection('diary'); }}>{editing ? <><Check size={16} /> Готово</> : <><Pencil size={16} /> Настроить профиль</>}</button>
             </div>
           </div>
         </div>
       </div>
 
-      <PersonalNextEvening films={savedFilms} go={go} en={en} compact/>
       </div>
-      <div className="passport-level-banner"><ProfileLevel xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} /></div>
 
       <nav className="profile-section-tabs" aria-label="Разделы профиля">{[
         ['diary', 'Кинодневник', BookOpen], ['pet', 'Кинопитомец и попкорн', Sparkles], ['card', 'Киновизитка', Clapperboard], ['titles', 'Титулы', Crown],
@@ -2396,80 +2400,8 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
       {profileSection === 'card' && <CinemaCardStudio user={u} films={data.films} watches={data.watches} progress={data.achievementProgress} ownership={data.achievementStats} hiddenAchievements={data.hiddenAchievements} go={go} />}
       {profileSection === 'titles' && <UserTitleStudio collection={data.titles} username={u.username} action={action} />}
       {profileSection === 'diary' && <>
-      <nav className="personal-diary-chapters" aria-label={en ? 'In your diary' : 'В кинодневнике'}><a href="#personal-atlas"><span>01</span>{en ? 'Your cinema map' : 'Твой киномир'}</a><a href="#personal-activity"><span>02</span>{en ? 'Your journey' : 'Твой путь'}</a><a href="#personal-journal"><span>03</span>{en ? 'Diary entries' : 'Записи дневника'}</a></nav>
-      <div id="personal-atlas" tabIndex={-1}><CinemaPassport films={data.films} watches={data.watches} go={go} onTitles={() => setProfileSection('titles')} /></div>
+      <ProfileTileBoard saved={u.tileOrder} editing={editing} tiles={tiles} save={tileOrder => save({ tileOrder })} onCustomize={() => setEditing(true)} />
 
-      <div id="personal-activity" tabIndex={-1}><ProfileHud showLevel={false} xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} watches={new Set(watched.map(watch => watch.movieId)).size} minutes={minutes} achieved={achieved} days={new Set(data.watches.map(w => new Date(w.watchedAt).toISOString().slice(0, 10))).size} progress={data.achievementProgress} go={go} /></div>
-
-      {editing && (
-        <div className="customize-panel">
-          <div className="tile-heading"><span><Settings2 size={18} /> Твоя студия оформления</span><small>Создай профиль под своё настроение</small></div>
-          <div className="custom-grid">
-            <div>
-              <label>Имя и описание</label>
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="Имя" />
-              <textarea maxLength={100} value={bio} onChange={e => setBio(e.target.value.slice(0, 100))} placeholder="Расскажи о себе" />
-              <small className="field-counter">{bio.length}/100</small>
-              <button className="primary-btn small" onClick={() => save({ username: name, bio })}>Сохранить текст</button>
-            </div>
-            <div>
-              <label>Шапка профиля · 5 стилей</label>
-              <div className="style-picks">
-                {[1, 2, 3, 4, 5].map(n => <button key={n} className={`style-pick style-${n} ${u.headerStyle === n ? 'picked' : ''}`} title={n === 4 ? 'Откроется за 1000 XP' : n === 5 ? 'Откроется за 2000 XP' : 'Доступно'} disabled={(n === 4 && (u.xp || 0) < 1000) || (n === 5 && (u.xp || 0) < 2000)} onClick={() => save({ headerStyle: n })}><span>0{n}</span>{u.headerStyle === n && <Check size={14} />}</button>)}
-              </div>
-              <label>Рамка аватара · 16 стилей</label>
-              <div className="frame-picks">
-                {([['none', 'Нет', 0], ['gold', 'Золото', 500], ['neon', 'Неон', 1500], ['violet', 'Аметист', 2500], ['sakura', 'Сакура', 800], ['fire', 'Огонь', 1200], ['ice', 'Лёд', 1800], ['rainbow', 'Радуга', 3000], ['cyberpunk', 'Киберпанк', 2000], ['blood', 'Кровь', 1600], ['emerald', 'Изумруд', 900], ['sunset', 'Закат', 1100], ['diamond', 'Алмаз', 3500], ['galaxy', 'Галактика', 2800], ['glitch', 'Глитч', 2200], ['anime', 'Аниме', 1400]] as [string, string, number][]).map(([f, label, cost]) => <button key={f} className={`frame-btn frame-preview-${f} ${u.avatarFrame === f ? 'picked' : ''}`} disabled={(u.xp || 0) < cost} title={cost ? cost + ' XP' : 'Бесплатно'} onClick={() => save({ avatarFrame: f })}>{label}{cost > 0 && <small>{cost}</small>}</button>)}
-              </div>
-              <label>Рамка шапки</label>
-              <div className="frame-picks">
-                {([['none', 'Нет', 0], ['gold', 'Золото', 500], ['neon', 'Неон', 1500], ['violet', 'Люкс', 2500], ['sakura', 'Сакура', 800], ['fire', 'Огонь', 1200], ['ice', 'Лёд', 1800], ['rainbow', 'Радуга', 3000], ['cyberpunk', 'Киберпанк', 2000], ['diamond', 'Алмаз', 3500]] as [string, string, number][]).map(([f, label, cost]) => <button key={f} className={`frame-btn frame-preview-${f} ${u.headerFrame === f ? 'picked' : ''}`} disabled={(u.xp || 0) < cost} title={cost ? cost + ' XP' : 'Бесплатно'} onClick={() => save({ headerFrame: f })}>{label}{cost > 0 && <small>{cost}</small>}</button>)}
-              </div>
-              {u.headerStyle === 5 && (
-                <>
-                  <label>Свой фон для шапки</label>
-                  <div className="upload-input header-upload-row">
-                    <input value={u.headerImage || ''} readOnly placeholder="Загрузи фон для стиля 05" />
-                    <label className="upload-button"><Upload size={17} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async e => { const file = e.target.files?.[0]; if (!file) return; const fd = new FormData(); fd.append('file', file); fd.append('kind', 'header'); const r = await fetch('/api/upload', { method: 'POST', body: fd }); const v = await r.json(); if (r.ok) save({ headerImage: v.url }); else notify(v.error || 'Ошибка загрузки фона'); }} /></label>
-                  </div>
-                </>
-              )}
-              <label>Эффект шапки · анимации</label>
-              <div className="frame-picks">
-                {([['none', 'Нет', 0], ['particles', 'Частицы', 600], ['rain', 'Дождь', 800], ['fireflies', 'Светлячки', 1000], ['snow', 'Снег', 700], ['stars', 'Звёзды', 900], ['aurora', 'Северное сияние', 1500], ['matrix', 'Матрица', 2000], ['cinema', 'Кинолента', 1200], ['spotlight', 'Прожектор', 1400]] as [string, string, number][]).map(([f, label, cost]) => <button key={f} className={`frame-btn ${u.profileEffect === f ? 'picked' : ''}`} disabled={(u.xp || 0) < cost} title={cost ? cost + ' XP' : 'Бесплатно'} onClick={() => save({ profileEffect: f })}>{label}{cost > 0 && <small>{cost}</small>}</button>)}
-              </div>
-              <label>Эффект имени</label>
-              <div className="frame-picks">
-                {([['none', 'Обычное', 0], ['glow', 'Свечение', 300], ['typewriter', 'Печатная машинка', 400], ['gradient', 'Градиент', 500], ['shake', 'Тряска', 600], ['rainbow', 'Радужное', 1000], ['neon-flicker', 'Неоновое мерцание', 800], ['fire-text', 'Огненный текст', 1200], ['ice-text', 'Ледяной текст', 1100], ['glitch-text', 'Глитч текст', 1500]] as [string, string, number][]).map(([f, label, cost]) => <button key={f} className={`frame-btn ${u.nameEffect === f ? 'picked' : ''}`} disabled={(u.xp || 0) < cost} title={cost ? cost + ' XP' : 'Бесплатно'} onClick={() => save({ nameEffect: f })}>{label}{cost > 0 && <small>{cost}</small>}</button>)}
-              </div>
-              <label>Цвет имени</label>
-              <div className="frame-picks">
-                {([['default', 'Стандартный', 0], ['gold', 'Золотой', 200], ['rose', 'Розовый', 200], ['cyan', 'Голубой', 300], ['lime', 'Зелёный', 300], ['orange', 'Оранжевый', 400], ['purple-pink', 'Фиолетово-розовый', 600], ['fire-gradient', 'Огненный градиент', 800], ['ocean-gradient', 'Океанский градиент', 900], ['aurora-gradient', 'Северное сияние', 1200]] as [string, string, number][]).map(([f, label, cost]) => <button key={f} className={`frame-btn name-color-${f} ${u.nameColor === f ? 'picked' : ''}`} disabled={(u.xp || 0) < cost} title={cost ? cost + ' XP' : 'Бесплатно'} onClick={() => save({ nameColor: f })}>{label}{cost > 0 && <small>{cost}</small>}</button>)}
-              </div>
-              <div className="widget-manager-section">
-                <label>Управление блоками (Визуализация профиля)</label>
-                <div className="widget-toggles">
-                  {[{ id: 'stats', label: 'Статистика' }, { id: 'genres', label: 'Категории' }, { id: 'history', label: 'История' }, { id: 'achievements', label: 'Достижения' }, { id: 'friends', label: 'Друзья' }].map(w => <button key={w.id} className={`widget-toggle ${order.includes(w.id) ? 'active' : ''}`} onClick={() => { const next = order.includes(w.id) ? order.filter(x => x !== w.id) : [...order, w.id]; setOrder(next); save({ tileOrder: next.join(',') }); }}>{order.includes(w.id) ? <CheckCircle2 size={14} /> : <Plus size={14} />} {w.label}</button>)}
-                </div>
-              </div>
-            </div>
-          </div>
-          <p className="custom-hint"><GripVertical size={14} /> Перетаскивай блоки ниже, чтобы изменить их порядок. Новые украшения открываются за достижения.</p>
-        </div>
-      )}
-
-      <div className="profile-section-heading" id="personal-journal" tabIndex={-1}>
-        <div><span className="eyebrow">ЗАПИСИ И ДОСТИЖЕНИЯ</span><h2>Мой кинодневник</h2></div>
-        {editing && <span className="drag-hint"><GripVertical size={16} /> Перетащи, чтобы изменить порядок</span>}
-      </div>
-
-      <div className="profile-tiles hud-bento">
-        {order.filter(id => tiles[id]).map(id => (
-          <div key={id} data-hud-tile={id} draggable={editing} onDragStart={() => setDragged(id)} onDragOver={e => e.preventDefault()} onDrop={() => { if (!dragged || dragged === id) return; const next = [...order]; next.splice(next.indexOf(dragged), 1); next.splice(next.indexOf(id), 0, dragged); setOrder(next); save({ tileOrder: next.join(',') }); setDragged(''); }} className={editing ? 'draggable-tile' : ''}>
-            {tiles[id]}
-          </div>
-        ))}
-      </div>
       </>}
     </div>
   );
@@ -3717,110 +3649,112 @@ function ViewUserProfile({ userId, data, go, action, openChat, auth }: { userId:
       <aside className="community-profile-connection">
           {data.user && !profile.isSelf && (
             <div className="profile-tile common-films-tile">
-              <span className="eyebrow">МЕЖДУ ВАМИ</span><div className="tile-heading"><span><Heart size={18} /> Кино-связь</span></div>
+              <span className="eyebrow">МЕЖДУ ВАМИ</span><h3 className="tile-heading"><span><Heart size={18} /> Кино-связь</span></h3>
               <div className="common-films-visual">
                 <Avatar name={data.user.username} src={data.user.avatar} size={50} />
                 <div className="common-heart"><Heart size={20} fill="var(--accent)" /></div>
                 <Avatar name={p.username} src={p.avatar} size={50} />
               </div>
               <p className="common-count">У вас <b>{commonFilms}</b> {commonFilmForm === 'one' ? 'общий фильм' : commonFilmForm === 'few' ? 'общих фильма' : 'общих фильмов'}.</p>
-              <p className="muted" style={{ fontSize: 11 }}>Индекс сходства по текущим данным: {profile.compatibility}%</p>
+              <p className="public-compatibility-label">Индекс сходства по текущим данным: <b>{profile.compatibility}%</b></p><div className="public-compatibility-track" aria-hidden="true"><i style={{width:`${Math.min(100, Math.max(0, profile.compatibility || 0))}%`}} /></div>
               {profile.friendship.status==='accepted' && <button type="button" className="outline-btn" onClick={()=>go('/compare/'+p.id)}>Сравнить вкусы <ArrowUpRight size={16}/></button>}
             </div>
           )}
       {(!data.user || profile.isSelf) && <div className="profile-tile"><span className="eyebrow">ЗРИТЕЛЬСКИЙ ПОЧЕРК</span><h2>Кино оставляет след.</h2><p>Истории, оценки и жанры — личный маршрут зрителя, а не соревнование вкусов.</p><button type="button" className="outline-btn" onClick={()=>go(profile.isSelf?'/profile':'/friends')}>{profile.isSelf?'Мой кинодневник':'Найти своих людей'} <ArrowUpRight size={16}/></button></div>}
       </aside>
       </div>
+      <nav className="public-profile-jump-links" aria-label="В профиле участника"><a href="#friend-overview">Обзор <ChevronDown size={13}/></a><a href="#friend-cinema">Киновкусы <ChevronDown size={13}/></a><a href="#friend-history">Последние просмотры <ChevronDown size={13}/></a></nav>
       <div className="community-public-chapters"><span className="eyebrow">ЗРИТЕЛЬ КРУПНЫМ ПЛАНОМ</span><h2>Истории и привычки</h2><p>Просмотры, жанры и оценки участника — в одном кадре.</p></div>
-      <React.Suspense fallback={null}><PublicCinemaPet key={p.id} userId={p.id} /></React.Suspense>
-      <div className="profile-level-row">
-        <div className="level-card">
-          <div className="level-emblem"><Zap size={23} fill="currentColor" /></div>
-          <div>
-            <span>УРОВЕНЬ {level} · {progressionTitle(s.uniqueFilms)}</span>
-            <div className="level-track" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin={0} aria-valuemax={500} aria-valuenow={(p.xp || 0) % 500}><i style={{ width: `${((p.xp || 0) % 500) / 5}%` }} /></div>
-            <small>{fmt(p.xp || 0)} XP</small>
-          </div>
-        </div>
-        <div className="profile-mini-stat"><Trophy size={21} /><b>{s.totalRatings}</b><small>оценок</small></div>
-        <div className="profile-mini-stat"><Flame size={21} /><b>{s.activeDays}</b><small>активных дней</small></div>
-      </div>
-
-      <div className="profile-columns">
-        <div className="profile-column">
-          <div className="profile-tile community-public-statistics">
-            <div className="tile-heading"><span><BarChart3 size={18} /> Развернутая статистика</span></div>
-            <div className="profile-stats-grid expanded-stats">
-              <div><span className="stat-icon"><Clapperboard size={18} /></span><b>{s.totalWatches}</b><small>просмотров</small></div>
-              <div><span className="stat-icon amber"><Clock3 size={18} /></span><b>{Math.floor(s.totalMinutes / 60)}ч {s.totalMinutes % 60}м</b><small>времени</small></div>
-              <div><span className="stat-icon pink-icon"><Star size={18} /></span><b>{s.totalRatings}</b><small>оценок</small></div>
-              <div><span className="stat-icon green"><MessageCircle size={18} /></span><b>{s.totalComments}</b><small>отзывов</small></div>
-              <div><span className="stat-icon"><Bookmark size={18} /></span><b>{s.totalBookmarks}</b><small>в списке</small></div>
-              <div><span className="stat-icon amber"><TrendingUp size={18} /></span><b>{s.totalWatches > 0 ? Math.round(s.totalMinutes / s.totalWatches) : 0}м</b><small>ср. время</small></div>
-              <div><span className="stat-icon green"><Zap size={18} /></span><b>{p.xp}</b><small>опыт XP</small></div>
-              <div><span className="stat-icon pink-icon"><Flame size={18} /></span><b>{s.activeDays}</b><small>активных дней</small></div>
+      <div className="public-profile-diary" id="friend-overview" tabIndex={-1}>
+        <PublicCinemaPet key={p.id} userId={p.id} />
+        <div className="profile-level-row">
+          <div className="level-card">
+            <div className="level-emblem"><Zap size={23} fill="currentColor" /></div>
+            <div>
+              <span>УРОВЕНЬ {level} · {progressionTitle(s.uniqueFilms)}</span>
+              <div className="level-track" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin={0} aria-valuemax={500} aria-valuenow={(p.xp || 0) % 500}><i style={{ width: `${((p.xp || 0) % 500) / 5}%` }} /></div>
+              <small>{fmt(p.xp || 0)} XP</small>
             </div>
           </div>
-
-          <div className="profile-tile">
-            <div className="tile-heading"><span><Sparkles size={18} /> Жанровые предпочтения</span></div>
-            <div className="top-genres-list">
-              {!s.topGenres.length && <div className="tile-empty">Пока нет просмотров для определения жанров.</div>}
-              {s.topGenres.map(g => (
-                <div className="top-genre-item" key={g.genre}>
-                  <span>{g.genre}</span>
-                  <div className="bar-track"><i style={{ width: `${Math.max(5, g.count / Math.max(1, s.topGenres[0].count) * 100)}%` }} /></div>
-                  <b>{Math.round(g.count / Math.max(1, s.totalWatches) * 100)}%</b>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="profile-tile">
-            <div className="tile-heading"><span><TrendingUp size={18} /> Лучшее из просмотренного</span></div>
-            <div className="history-list">
-              {[...profile.ratings].sort((a, b) => b.value - a.value).slice(0, 5).map((r, i) => (
-                <button key={i} onClick={() => go('/movie/' + r.movieId)}>
-                  <PosterThumb movieId={r.movieId} src={data.films.find(f => f.id === r.movieId)?.poster} alt="" />
-                  <span><b>{r.title}</b><small>Оценка: {r.value.toFixed(1)} / 10</small></span>
-                  <Star size={14} fill="var(--gold)" color="var(--gold)" />
-                </button>
-              ))}
-              {!profile.ratings.length && <div className="tile-empty">Нет оценок.</div>}
-            </div>
-          </div>
+          <div className="profile-mini-stat"><Trophy size={21} /><b>{s.totalRatings}</b><small>оценок</small></div>
+          <div className="profile-mini-stat"><Flame size={21} /><b>{s.activeDays}</b><small>активных дней</small></div>
         </div>
 
-        <div className="profile-column">
-          <div className="profile-tile">
-            <div className="tile-heading"><span><Layers3 size={18} /> Распределение по категориям</span></div>
-            <div className="category-bars">
-              {s.categories.map((c, i) => (
-                <div className="category-bar" key={c.name}>
-                  <div><span>{c.name}</span><b>{c.count} ({Math.floor(c.minutes / 60)}ч)</b></div>
-                  <div className="bar-track"><i style={{ width: `${s.totalWatches ? Math.max(2, c.count / s.totalWatches * 100) : 0}%`, background: ['#a78bfa', '#67d8c7', '#f8b687', '#f490bc', '#88acff', '#f9d37d'][i] }} /></div>
-                </div>
-              ))}
+        <div className="profile-columns" id="friend-cinema" tabIndex={-1}>
+          <div className="profile-column" data-public-column="numbers">
+            <div className="profile-tile community-public-statistics" data-public-panel="stats">
+              <h3 className="tile-heading"><span><BarChart3 size={18} /> Развернутая статистика</span></h3>
+              <div className="profile-stats-grid expanded-stats">
+                <div><span className="stat-icon"><Clapperboard size={18} /></span><b>{s.totalWatches}</b><small>просмотров</small></div>
+                <div><span className="stat-icon amber"><Clock3 size={18} /></span><b>{Math.floor(s.totalMinutes / 60)}ч {s.totalMinutes % 60}м</b><small>времени</small></div>
+                <div><span className="stat-icon pink-icon"><Star size={18} /></span><b>{s.totalRatings}</b><small>оценок</small></div>
+                <div><span className="stat-icon green"><MessageCircle size={18} /></span><b>{s.totalComments}</b><small>отзывов</small></div>
+                <div><span className="stat-icon"><Bookmark size={18} /></span><b>{s.totalBookmarks}</b><small>в списке</small></div>
+                <div><span className="stat-icon amber"><TrendingUp size={18} /></span><b>{s.totalWatches > 0 ? Math.round(s.totalMinutes / s.totalWatches) : 0}м</b><small>ср. время</small></div>
+                <div><span className="stat-icon green"><Zap size={18} /></span><b>{p.xp}</b><small>опыт XP</small></div>
+                <div><span className="stat-icon pink-icon"><Flame size={18} /></span><b>{s.activeDays}</b><small>активных дней</small></div>
+              </div>
             </div>
-          </div>
 
-          <div className="profile-tile community-public-history">
-            <div className="tile-heading"><span><Clock3 size={18} /> История просмотров</span></div>
-            {profile.recentWatches.length ? (
-              <div className="history-list">
-                {profile.recentWatches.map((w, i) => w.film && (
-                  <button key={i} onClick={() => go('/movie/' + w.film!.id)}>
-                    <PosterThumb film={w.film!} movieId={w.film!.id} src={w.film!.poster} alt="" />
-                    <span><b>{w.film!.title}</b><small>{new Date(w.watchedAt).toLocaleDateString('ru-RU')} · {w.film!.category}</small></span>
-                    <ChevronRight size={16} />
-                  </button>
+            <div className="profile-tile" data-public-panel="categories">
+              <h3 className="tile-heading"><span><Layers3 size={18} /> Распределение по категориям</span></h3>
+              <div className="category-bars">
+                {!s.categories.some(c => c.count > 0) && <div className="tile-empty">Распределение появится после первого просмотра.</div>}
+                {s.categories.filter(c => c.count > 0).map((c, i) => (
+                  <div className="category-bar" key={c.name}>
+                    <div><span>{c.name}</span><b>{c.count} ({Math.floor(c.minutes / 60)}ч)</b></div>
+                    <div className="bar-track"><i style={{ width: `${s.totalWatches ? Math.min(100, c.count / s.totalWatches * 100) : 0}%`, background: ['#a78bfa', '#67d8c7', '#f8b687', '#f490bc', '#88acff', '#f9d37d'][i % 6] }} /></div>
+                  </div>
                 ))}
               </div>
-            ) : <div className="tile-empty">Нет просмотров.</div>}
+            </div>
           </div>
+          <div className="profile-column" data-public-column="stories">
+            <div className="profile-tile public-genres-panel" data-public-panel="genres">
+              <h3 className="tile-heading"><span><Sparkles size={18} /> Жанровые предпочтения</span></h3>
+              <p className="public-panel-caption">Доля просмотров с жанром. У одной истории их может быть несколько.</p>
+              <div className="top-genres-list">
+                {!s.topGenres.length && <div className="tile-empty">Пока нет просмотров для определения жанров.</div>}
+                {s.topGenres.map(g => (
+                  <div className="top-genre-item" key={g.genre}>
+                    <span>{g.genre}</span>
+                    <div className="bar-track"><i style={{ width: `${Math.min(100, g.count / Math.max(1, s.totalWatches) * 100)}%` }} /></div>
+                    <b>{Math.round(g.count / Math.max(1, s.totalWatches) * 100)}%</b>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-
+            <div className="profile-tile public-ratings-panel" data-public-panel="ratings">
+              <h3 className="tile-heading"><span><TrendingUp size={18} /> Лучшее из просмотренного</span></h3>
+              <div className="history-list">
+                {[...profile.ratings].sort((a, b) => b.value - a.value).slice(0, 5).map((r) => (
+                  <button key={r.movieId} onClick={() => go('/movie/' + r.movieId)}>
+                    <PosterThumb movieId={r.movieId} src={data.films.find(f => f.id === r.movieId)?.poster} alt="" />
+                    <span><b>{r.title}</b><small>Личная оценка участника</small></span>
+                    <span className="public-rating-score"><Star size={13} />{r.value.toFixed(1)}</span>
+                  </button>
+                ))}
+                {!profile.ratings.length && <div className="tile-empty">Здесь появятся любимые истории, когда участник поставит первые оценки.</div>}
+              </div>
+            </div>
+          </div>
         </div>
+        <div className="profile-tile community-public-history" id="friend-history" tabIndex={-1} data-public-panel="history">
+          <h3 className="tile-heading"><span><Clock3 size={18} /> История просмотров</span></h3>
+          {profile.recentWatches.length ? (
+            <div className="history-list">
+              {profile.recentWatches.map((w, i) => w.film && (
+                <button key={i} onClick={() => go('/movie/' + w.film!.id)}>
+                  <PosterThumb film={w.film!} movieId={w.film!.id} src={w.film!.poster} alt="" />
+                  <span><b>{w.film!.title}</b><small>{new Date(w.watchedAt).toLocaleDateString('ru-RU')} · {w.film!.category}</small></span>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+            </div>
+          ) : <div className="tile-empty">Дневник пока чист. Первые отмеченные просмотры появятся здесь.</div>}
+        </div>
+
       </div>
     </section>
   );

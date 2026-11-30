@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
+import { waitForAppReady } from './browser-audit-support.mjs';
 const deps = createRequire(
   process.env.UI_TEST_DEPS
     ? resolve(process.env.UI_TEST_DEPS, 'package.json')
@@ -32,6 +33,8 @@ const browser = await pw.launch({
   headless: true,
 });
 const ids = [];
+const capture = process.env.PLAYBACK_SCREENSHOTS === '1';
+if (capture) fs.mkdirSync('/tmp/mm-playback-screenshots', { recursive: true });
 let userId;
 try {
   const context = await browser.newContext({
@@ -75,7 +78,7 @@ try {
     duration: 90,
     poster: '/brand/moviemovie-logo.png',
     watchUrl: 'https://example.org/watch',
-    trailerUrl: '',
+    trailerUrl: 'https://media.moviemovie-demo.org/trailer.mp4',
     playbackUrl: 'https://vkvideo.ru/video-12_34',
   };
   async function action(body, status = 200) {
@@ -109,6 +112,7 @@ try {
     ),
   );
   await page.goto(base + '/movie/' + ids[0]);
+  await waitForAppReady(page);
   const watch = page.locator('.material-watch-button').first();
   await watch.waitFor();
   assert.equal(
@@ -136,16 +140,72 @@ try {
     exact: true,
   });
   await dialog.waitFor();
+  // The global * margin:0 reset overrides native dialog's UA auto margins.
+  // Assert both axes, not just overflow: an upper-left dialog can still fit.
+  const centered = async (modal) => {
+    try {
+      await page.waitForFunction(
+        (selector) => {
+          const node = document.querySelector(selector);
+          if (!node?.open) return false;
+          const r = node.getBoundingClientRect();
+          return (
+            Math.abs(r.left + r.width / 2 - innerWidth / 2) <= 2 &&
+            Math.abs(r.top + r.height / 2 - innerHeight / 2) <= 2 &&
+            r.left >= -1 &&
+            r.top >= -1 &&
+            r.right <= innerWidth + 1 &&
+            r.bottom <= innerHeight + 1
+          );
+        },
+        modal === dialog ? '.material-player' : '.trailer-dialog',
+        // Video/headless resizing can suspend rAF; poll layout directly instead.
+        { timeout: 5000, polling: 100 },
+      );
+    } catch (error) {
+      console.error(
+        'Dialog positioning failure',
+        await modal.evaluate((node) => ({
+          viewport: [innerWidth, innerHeight],
+          rect: node.getBoundingClientRect().toJSON(),
+          position: getComputedStyle(node).position,
+          margin: getComputedStyle(node).margin,
+          maxHeight: getComputedStyle(node).maxHeight,
+          scroll: [node.scrollWidth, node.scrollHeight],
+          media: node
+            .querySelector('video,iframe')
+            ?.getBoundingClientRect()
+            .toJSON(),
+        })),
+      );
+      throw error;
+    }
+    assert(
+      await modal.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+    );
+  };
+  await centered(dialog);
+  for (const [width, height] of [
+    [320, 480],
+    [390, 844],
+    [768, 900],
+    [1280, 900],
+    [1440, 1000],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await centered(dialog);
+    if (capture && [390, 1280].includes(width))
+      await page.screenshot({
+        path: `/tmp/mm-playback-screenshots/consent-${width}.png`,
+      });
+  }
   assert.equal(await dialog.locator('iframe,video').count(), 0);
-  assert.equal(
-    remote.length,
-    0,
-    'Consent screen must not contact a provider',
-  );
+  assert.equal(remote.length, 0, 'Consent screen must not contact a provider');
   await dialog
     .getByRole('button', { name: 'Подключить VK Видео', exact: true })
     .click();
   await dialog.locator('iframe').waitFor();
+  await centered(dialog);
   await page.waitForFunction(() =>
     document
       .querySelector('.material-player iframe')
@@ -176,10 +236,9 @@ try {
     'Focus returns to watch trigger',
   );
   const viewsBefore = (
-    await db.query(
-      'select count(*)::int n from mg_watches where user_id=$1',
-      [userId],
-    )
+    await db.query('select count(*)::int n from mg_watches where user_id=$1', [
+      userId,
+    ])
   ).rows[0].n;
   assert.equal(viewsBefore, 0, 'Playback does not mark watched');
   // MP4 errors, retry, manual external fallback, mobile and a fresh consent screen on every open.
@@ -189,6 +248,7 @@ try {
     playbackUrl: 'https://media.moviemovie-demo.org/movie.mp4',
   });
   await page.reload();
+  await waitForAppReady(page);
   await watch.click();
   await dialog
     .getByRole('button', { name: 'Подключить MP4', exact: true })
@@ -212,9 +272,9 @@ try {
   fs.mkdirSync('/tmp/mm-playback-screenshots', { recursive: true });
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    assert(
-      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-    );
+    await page.waitForTimeout(100);
+    await centered(dialog);
+    assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -228,6 +288,46 @@ try {
   await watch.click();
   assert.equal(await dialog.locator('video,iframe').count(), 0);
   await page.keyboard.press('Escape');
+  // The full-card trailer uses a different dialog stylesheet; cover it too,
+  // from a scrolled background and for both direct media and iframe sources.
+  const trailerButton = page.getByRole('button', {
+    name: 'Трейлер',
+    exact: true,
+  });
+  const trailer = page.locator('.trailer-dialog');
+  for (const source of [
+    form.trailerUrl,
+    'https://rutube.ru/video/0123456789abcdef0123456789abcdef/',
+  ]) {
+    await action({ ...form, id: ids[0], trailerUrl: source });
+    await page.reload();
+    await waitForAppReady(page);
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await trailerButton.click();
+    await trailer.waitFor();
+    assert.equal(await trailer.locator('video,iframe').count(), 1);
+    for (const [width, height] of [
+      [320, 480],
+      [390, 844],
+      [768, 900],
+      [1280, 900],
+      [1440, 1000],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await centered(trailer);
+      if (capture && [390, 1280].includes(width))
+        await page.screenshot({
+          path: `/tmp/mm-playback-screenshots/trailer-${source.endsWith('.mp4') ? 'video' : 'iframe'}-${width}.png`,
+        });
+    }
+    assert.equal(await trailer.locator('[autoplay]').count(), 0);
+    await page.keyboard.press('Escape');
+    await trailer.waitFor({ state: 'detached' });
+    assert(
+      await trailerButton.evaluate((node) => node === document.activeElement),
+    );
+    assert.equal(await page.evaluate(() => document.body.style.overflow), '');
+  }
   // Full episode source roundtrip, moderator-only write and public read.
   const serial = await action({
     ...form,
@@ -382,7 +482,7 @@ try {
   await guest.close();
   await context.close();
   console.log(
-    'Passed external playback: canonical movie/episode persistence, validation/permissions, no provider requests before consent, iframe isolation/teardown/focus, no autoplay, MP4 error/retry/fallback, 4 widths, no automatic watch tracking, rolling-schema read compatibility and explicit write failures. Provider fixtures intercepted; real provider availability not tested.',
+    'Passed external playback: canonical movie/episode persistence, validation/permissions, no provider requests before consent, iframe isolation/teardown/focus, no autoplay, MP4 error/retry/fallback, centered consent/player/trailer dialogs on both axes (including 320×480 and scrolled backgrounds), no automatic watch tracking, rolling-schema read compatibility and explicit write failures. Provider fixtures intercepted; real provider availability not tested.',
   );
 } finally {
   if (ids.length)
