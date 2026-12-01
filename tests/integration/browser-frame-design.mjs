@@ -236,6 +236,14 @@ try {
       await page.waitForTimeout(140);
       await fit(`home ${t}/${width}`);
       assert(await panel.isVisible());
+      const composition = await panel.evaluate(root => {
+        const card = root.querySelector('.evening-film');
+        const poster = root.querySelector('.evening-poster').getBoundingClientRect();
+        const copy = root.querySelector('.evening-film-copy').getBoundingClientRect();
+        return { sideBySide: poster.right <= copy.left, withinCard:card.scrollWidth <= card.clientWidth + 1, scoreCount:card.querySelectorAll('.cover-score').length, duplicateScore:card.querySelectorAll('.evening-film-score').length };
+      });
+      assert(composition.sideBySide && composition.withinCard, `composed evening card ${t}/${width}`);
+      assert.equal(composition.scoreCount,1); assert.equal(composition.duplicateScore,0);
       const ps = await panel.boundingBox(),
         hero = await page.locator(".spotlight-stage").boundingBox();
       assert(

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   catalogTokens,
+  catalogQuery,
   filterCatalog,
   parseCatalogOptions,
   catalogGenreCounts,
@@ -171,4 +172,144 @@ test('genre facets count each title once, case-insensitively and by exact token'
   assert.equal(counts.counts.get('мелодрама'), 1);
   assert.equal(counts.counts.get('детектив'), 1);
   assert.equal(counts.counts.size, 3);
+});
+
+test('runtime lenses include boundaries but never treat an episode as a whole series', () => {
+  const pool = [90, 91, 150, 151, 0, NaN].map((duration, i) => ({
+    ...films[0],
+    id: i + 1,
+    duration,
+  }));
+  pool.push(
+    { ...pool[0], id: 7, category: 'Сериал' },
+    { ...pool[0], id: 8, category: 'Аниме-сериал' },
+    { ...pool[0], id: 9, category: 'Аниме-фильм' },
+  );
+  const select = (runtime: typeof defaults.runtime) =>
+    filterCatalog(pool, { ...defaults, runtime }, watched).map((f) => f.id);
+  assert.deepEqual(select('short'), [1, 9]);
+  assert.deepEqual(select('standard'), [2, 3]);
+  assert.deepEqual(select('long'), [4]);
+  assert.equal(select('all').length, 9);
+});
+test('era lenses respect decade boundaries and exclude unknown years', () => {
+  const pool = [
+    0, 1887, 1888, 1989, 1990, 1999, 2000, 2009, 2010, 2019, 2020, 2029, 2030,
+  ].map((year, i) => ({ ...films[0], id: i, year }));
+  for (const [era, expected] of [
+    ['before1990', [2, 3]],
+    ['1990s', [4, 5]],
+    ['2000s', [6, 7]],
+    ['2010s', [8, 9]],
+    ['2020s', [10, 11]],
+  ] as const)
+    assert.deepEqual(
+      filterCatalog(pool, { ...defaults, era }, watched).map((f) => f.id),
+      expected,
+    );
+});
+test('country uses exact comma-separated tokens and trailer lenses reject unsafe sources', () => {
+  const pool = [
+    {
+      ...films[0],
+      country: ' Япония, США ',
+      trailerUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    },
+    { ...films[1], country: 'США', trailerUrl: 'javascript:alert(1)' },
+    { ...films[2], country: 'Япония', trailerUrl: null },
+  ];
+  assert.deepEqual(
+    filterCatalog(pool, { ...defaults, country: 'сша' }, watched).map(
+      (f) => f.id,
+    ),
+    [2, 1],
+  );
+  assert.equal(
+    filterCatalog(pool, { ...defaults, country: 'СШ' }, watched).length,
+    0,
+  );
+  assert.deepEqual(
+    filterCatalog(
+      pool,
+      { ...defaults, country: 'Япония', trailer: 'yes' },
+      watched,
+    ).map((f) => f.id),
+    [1],
+  );
+});
+test('new lenses intersect existing search, ratings, watch state and genre counts', () => {
+  const pool = films.map((f) => ({ ...f, duration: 90, country: 'Россия' }));
+  const state = {
+    ...defaults,
+    runtime: 'short' as const,
+    era: 'before1990' as const,
+    country: 'Россия',
+    minRating: '8',
+    watchFilter: 'watched',
+    query: 'Автор',
+  };
+  assert.deepEqual(
+    filterCatalog(pool, state, watched).map((f) => f.id),
+    [1],
+  );
+  assert.equal(catalogGenreCounts(pool, state, watched).counts.get('драма'), 1);
+  assert.equal(
+    filterCatalog(pool, { ...state, era: '2020s' }, watched).length,
+    0,
+  );
+  assert.equal(
+    filterCatalog([{ ...pool[0], ratingCount: 0 }], state, watched).length,
+    0,
+  );
+});
+test('title and feature-runtime sorts are deterministic, unknown and episodic lengths sort last', () => {
+  const pool = [
+    { ...films[2], duration: 151 },
+    { ...films[1], duration: 10 },
+    { ...films[0], duration: 90 },
+    { ...films[0], id: 4, duration: 0 },
+    { ...films[0], id: 5, duration: 90 },
+  ];
+  assert.deepEqual(
+    filterCatalog(pool, { ...defaults, sort: 'duration' }, watched).map(
+      (f) => f.id,
+    ),
+    [1, 5, 3, 2, 4],
+  );
+  assert.deepEqual(
+    filterCatalog(pool, { ...defaults, sort: 'title' }, watched).map(
+      (f) => f.id,
+    ),
+    [1, 4, 5, 2, 3],
+  );
+});
+
+test('share URLs round-trip all filters and omit defaults without losing unicode or punctuation', () => {
+  const state = {
+    ...defaults,
+    query: 'Кино & я?',
+    category: 'Фильм',
+    genre: 'Драма',
+    studio: 'A & B',
+    year: '1989',
+    sort: 'duration',
+    minRating: '8',
+    watchFilter: 'unwatched',
+    mood: 'tears' as const,
+    runtime: 'short' as const,
+    era: 'before1990' as const,
+    country: 'США',
+    trailer: 'yes' as const,
+  };
+  assert.equal(catalogQuery(defaults), '');
+  assert.deepEqual(
+    parseCatalogOptions(new URLSearchParams(catalogQuery(state))),
+    state,
+  );
+  assert.deepEqual(
+    parseCatalogOptions(
+      new URLSearchParams('runtime=bad&era=bad&trailer=no&country=+'),
+    ),
+    defaults,
+  );
 });

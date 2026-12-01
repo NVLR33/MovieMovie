@@ -26,7 +26,7 @@ export async function assertMaterialCovers(page, scope = 'body') {
         Math.abs(poster.offsetHeight - cover.clientHeight) > 1
       )
         issues.push(`${name}: artwork does not fill the cover`);
-      if (border !== (cover.closest('.film-card') ? 0 : 2))
+      if (border !== (cover.closest('.film-card, .weekly-pulse-card') ? 0 : 2))
         issues.push(`${name}: wrong border ownership`);
       if (cover.querySelector('a'))
         issues.push(`${name}: cover introduced nested navigation`);

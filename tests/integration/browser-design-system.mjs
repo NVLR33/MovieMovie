@@ -141,10 +141,10 @@ try {
     await chooseTheme(page, theme === 'dark' ? 'Тёмная' : 'Светлая');
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
-      for (const mode of ['cards', 'compact', 'list']) {
+      for (const mode of ['cards', 'compact', 'list', 'editorial', 'shelf']) {
         await page
           .locator('.material-view-control button')
-          .nth(['cards', 'compact', 'list'].indexOf(mode))
+          .nth(['cards', 'compact', 'list', 'editorial', 'shelf'].indexOf(mode))
           .click();
         await page.locator('.material-view-' + mode).waitFor();
         const issues = await card(0).evaluate((el) => {
@@ -183,7 +183,7 @@ try {
     }
   }
   await page.reload();
-  await page.locator('.material-view-list').waitFor();
+  await page.locator('.material-view-shelf').waitFor();
   await page.locator('.material-view-control button').first().click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await card(0).locator('.poster-wrap').hover();
@@ -292,7 +292,7 @@ try {
   await touch.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 3 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted hover with teardown; accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
+    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted hover with teardown; accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
   );
 } finally {
   await browser.close();

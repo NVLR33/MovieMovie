@@ -1,5 +1,5 @@
-"use client";
-import { useId, useMemo, useState, type MouseEvent } from "react";
+'use client';
+import { useId, useMemo, useState, type MouseEvent } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -9,17 +9,15 @@ import {
   Popcorn,
   RefreshCw,
   Sparkles,
-  Star,
-} from "lucide-react";
-import type { Film } from "@/lib/data";
-import { matchesCatalogMood, type CatalogMood } from "@/lib/catalog-moods";
+} from 'lucide-react';
+import type { Film } from '@/lib/data';
+import { matchesCatalogMood, type CatalogMood } from '@/lib/catalog-moods';
 import {
   EVENING_MOODS,
   eveningCandidates,
   eveningCatalogUrl,
-} from "@/lib/evening-discovery";
-import { formatFilmRating } from "@/lib/rating-display";
-import MaterialCover from "./material-cover";
+} from '@/lib/evening-discovery';
+import MaterialCover from './material-cover';
 
 const icons = { popcorn: Popcorn, mind: Brain, tears: Heart, grip: AudioLines };
 export default function EveningDiscovery({
@@ -31,7 +29,7 @@ export default function EveningDiscovery({
   go: (url: string) => void;
   en?: boolean;
 }) {
-  const [mood, setMood] = useState<CatalogMood>("all");
+  const [mood, setMood] = useState<CatalogMood>('all');
   const [cursor, setCursor] = useState(0);
   const heading = useId();
   const candidates = useMemo(
@@ -72,7 +70,7 @@ export default function EveningDiscovery({
       <header className="evening-heading">
         <span className="eyebrow">
           <Sparkles size={13} />
-          {en ? "TUNE INTO A STORY" : "НАСТРОЙСЯ НА ИСТОРИЮ"}
+          {en ? 'TUNE INTO A STORY' : 'НАСТРОЙСЯ НА ИСТОРИЮ'}
         </span>
         <span className="evening-orbit" aria-hidden="true">
           ✳
@@ -96,14 +94,14 @@ export default function EveningDiscovery({
         </h2>
         <p>
           {en
-            ? "Pick a feeling. Find a story in the catalog."
-            : "Выбери ощущение — найдём историю в каталоге."}
+            ? 'Pick a feeling. Find a story in the catalog.'
+            : 'Выбери ощущение — найдём историю в каталоге.'}
         </p>
       </div>
       <div
         className="evening-moods"
         role="group"
-        aria-label={en ? "Choose a mood" : "Выбрать настроение"}
+        aria-label={en ? 'Choose a mood' : 'Выбрать настроение'}
       >
         {EVENING_MOODS.map((item) => {
           const Icon = icons[item.id];
@@ -112,7 +110,7 @@ export default function EveningDiscovery({
               type="button"
               key={item.id}
               aria-pressed={mood === item.id}
-              onClick={() => select(mood === item.id ? "all" : item.id)}
+              onClick={() => select(mood === item.id ? 'all' : item.id)}
               title={en ? item.noteEn : item.note}
             >
               <Icon size={17} aria-hidden="true" />
@@ -125,12 +123,12 @@ export default function EveningDiscovery({
       <div className="evening-result-heading">
         <span role="status" aria-live="polite" aria-atomic="true">
           {en
-            ? `${candidates.length} titles · ${mood === "all" ? "any mood" : "your selection"}`
-            : `${candidates.length} в каталоге · ${mood === "all" ? "любое настроение" : "по настроению"}`}
+            ? `${candidates.length} titles · ${mood === 'all' ? 'any mood' : 'your selection'}`
+            : `${candidates.length} в каталоге · ${mood === 'all' ? 'любое настроение' : 'по настроению'}`}
         </span>
-        {mood !== "all" && (
-          <button type="button" onClick={() => select("all")}>
-            {en ? "Reset" : "Сбросить"}
+        {mood !== 'all' && (
+          <button type="button" onClick={() => select('all')}>
+            {en ? 'Reset' : 'Сбросить'}
           </button>
         )}
       </div>
@@ -146,42 +144,61 @@ export default function EveningDiscovery({
           >
             <MaterialCover film={film} className="evening-poster" />
             <div className="evening-film-copy" key={film.id}>
+              <span className="evening-story-label">
+                {en ? 'YOUR EVENING PICK' : 'ИСТОРИЯ НА ВЕЧЕР'}
+              </span>
               <small>
-                {film.year} · {film.category}
+                {film.year || '—'} · {film.category}
               </small>
               <h3>{film.title}</h3>
-              <span className="evening-film-score">
-                <Star size={12} aria-hidden="true" />
-                {formatFilmRating(film)}
-              </span>
-              <span className="evening-film-open">
-                {en ? "Discover the story" : "Открыть историю"}
-                <ArrowUpRight size={14} />
+              <span className="evening-film-genre">
+                {film.genre.split(',').slice(0, 2).join(' ·')}
+                {film.duration > 0 &&
+                ['Фильм', 'Мультфильм', 'Аниме-фильм'].includes(film.category)
+                  ? ` · ${film.duration} ${en ? 'min' : 'мин'}`
+                  : ''}
               </span>
             </div>
+            {film.description && (
+              <p className="evening-synopsis">{film.description}</p>
+            )}
+            <span className="evening-film-open">
+              {en ? 'Discover the story' : 'Открыть историю'}
+              <ArrowUpRight size={15} />
+            </span>
           </a>
-          <button
-            type="button"
-            className="evening-next"
-            disabled={candidates.length < 2}
-            onClick={() =>
-              setCursor((value) => (value + 1) % candidates.length)
-            }
-          >
-            <RefreshCw size={13} />
-            {en ? "Another story" : "Ещё вариант"}
-          </button>
+          <div className="evening-result-controls">
+            <span
+              className="evening-position"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <b>{String((cursor % candidates.length) + 1).padStart(2, '0')}</b>
+              <span> / {candidates.length}</span>
+            </span>
+            <button
+              type="button"
+              className="evening-next"
+              disabled={candidates.length < 2}
+              onClick={() =>
+                setCursor((value) => (value + 1) % candidates.length)
+              }
+            >
+              <RefreshCw size={13} />
+              {en ? 'Another story' : 'Ещё вариант'}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="evening-empty">
           <Sparkles size={22} />
           <p>
             {en
-              ? "No titles for this mood yet. Try another feeling."
-              : "Для этого настроения пока нет историй. Попробуй другое."}
+              ? 'No titles for this mood yet. Try another feeling.'
+              : 'Для этого настроения пока нет историй. Попробуй другое.'}
           </p>
-          <button type="button" onClick={() => select("all")}>
-            {en ? "Show all titles" : "Показать всё"}
+          <button type="button" onClick={() => select('all')}>
+            {en ? 'Show all titles' : 'Показать всё'}
           </button>
         </div>
       )}
@@ -190,7 +207,7 @@ export default function EveningDiscovery({
         href={eveningCatalogUrl(mood)}
         onClick={(event) => navigate(event, eveningCatalogUrl(mood))}
       >
-        {en ? "Explore the catalog" : "Продолжить в каталоге"}
+        {en ? 'Explore the catalog' : 'Продолжить в каталоге'}
         <ArrowRight size={16} />
       </a>
     </section>

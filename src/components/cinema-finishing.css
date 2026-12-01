@@ -1,0 +1,477 @@
+/* A composed evening pick: artwork + editorial copy, not a thumbnail floating in a box. */
+.cinema-mood-section .evening-result {
+  padding: 18px;
+  justify-content: flex-start;
+  align-self: start;
+  gap: 0;
+  background:
+    linear-gradient(145deg, var(--accent-glow), transparent 52%), var(--surface);
+  border-color: var(--border-hi);
+  border-radius: 17px;
+}
+.cinema-mood-section .evening-film {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  color: var(--text);
+  min-width: 0;
+}
+:root .cinema-mood-section .evening-poster.material-cover {
+  width: 104px;
+  align-self: start;
+  border-radius: 10px;
+}
+.cinema-mood-section .evening-film-copy {
+  padding: 0;
+  min-width: 0;
+}
+.evening-story-label {
+  display: block;
+  color: var(--accent);
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: 1.2px;
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+.cinema-mood-section .evening-film h3 {
+  font-size: clamp(16px, 1.4vw, 22px);
+  line-height: 1.25;
+  margin: 7px 0 10px;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.evening-film-genre {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.evening-synopsis {
+  grid-column: 1/-1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.85;
+  color: var(--muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cinema-mood-section .evening-film-open {
+  grid-column: 1/-1;
+  margin: 0;
+  min-height: 36px;
+  font-size: 11px;
+  gap: 9px;
+}
+.cinema-mood-section .evening-film-open svg {
+  transition: transform 0.2s;
+}
+.cinema-mood-section .evening-film:hover .evening-film-open svg {
+  transform: translate(2px, -2px);
+}
+.evening-result-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  margin-top: auto;
+}
+.evening-position {
+  font:
+    10px ui-monospace,
+    monospace;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.evening-position b {
+  color: var(--text);
+  font-weight: 500;
+}
+.cinema-mood-section .evening-next {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-hi);
+  border-radius: 9px;
+  margin: 0;
+  background: var(--surface2);
+  font-size: 10px;
+  color: var(--text);
+  gap: 7px;
+}
+.cinema-mood-section .evening-next:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+.cinema-mood-section .evening-next:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.cinema-mood-section :is(.evening-film, .evening-next):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* Weekly cards own the single perimeter; the artwork inside must not add a second frame. */
+:root .weekly-pulse-card .material-cover,
+:root .weekly-pulse-card .material-cover:is(:hover, :focus-within) {
+  border: 0;
+  box-shadow: none;
+}
+.weekly-pulse-small .weekly-pulse-poster,
+:root .weekly-pulse-small .material-cover {
+  border-radius: 0;
+}
+
+/* Compact footer: shorter brand area, dense but comfortable navigation and one real action. */
+.cinema-experience.shell-navigation .shell-footer {
+  padding: 24px 28px 16px;
+  border-radius: 20px;
+}
+.shell-footer .shell-footer-brand {
+  grid-column: auto;
+}
+.shell-footer .shell-footer-main {
+  grid-template-columns: minmax(200px, 1.1fr) repeat(2, minmax(160px, 1fr));
+  gap: 28px;
+  padding-bottom: 18px;
+}
+.cinema-experience .shell-footer .footer-logo {
+  margin-bottom: 5px;
+}
+.cinema-experience .shell-footer .footer-logo .brand-logo {
+  width: 112px;
+}
+.cinema-experience .shell-footer-brand p {
+  font-size: 11px;
+  margin: 0 0 6px;
+  max-width: 230px;
+  line-height: 1.7;
+}
+.cinema-experience .shell-footer .shell-welcome-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin: 0;
+  font-size: 10px;
+}
+.cinema-experience .shell-footer-links {
+  gap: 0;
+}
+.cinema-experience .shell-footer-links h2 {
+  margin: 0 0 7px;
+  font-size: 11px;
+}
+.cinema-experience .shell-footer-links a {
+  min-height: 32px;
+  padding: 3px 9px;
+  margin-left: -9px;
+  border-radius: 7px;
+  font-size: 11px;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.cinema-experience .shell-footer-links a:hover,
+.cinema-experience .shell-footer-links a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+.cinema-experience .shell-footer-links a svg {
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
+}
+.cinema-experience .shell-footer-links a:hover svg {
+  transform: translateX(2px);
+}
+.shell-footer .shell-footer-bottom {
+  padding-right: 64px;
+  padding-top: 12px;
+  gap: 10px 20px;
+}
+.footer-next-story {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  margin-left: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border-hi);
+  border-radius: 10px;
+  color: var(--accent);
+  font-size: 11px;
+  background: var(--surface2);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.footer-next-story:hover {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+}
+.footer-next-story:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Rewind reel: progress is tied to scrolling, never an idle spinner. */
+.cinema-back-top {
+  --reel-progress: 0;
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  width: 60px;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 30px 30px 14px 14px;
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: 0 5px 24px var(--shadow);
+  isolation: isolate;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.cinema-back-top[hidden] {
+  display: none;
+}
+.back-top-reel {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 60px;
+  height: 60px;
+  fill: color-mix(in srgb, var(--accent) 45%, var(--muted));
+  pointer-events: none;
+}
+.back-top-track {
+  fill: var(--surface2);
+  stroke: var(--border-hi);
+  stroke-width: 1.5;
+}
+.back-top-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--reel-progress));
+  transform: rotate(-90deg);
+  transform-origin: center;
+  stroke-linecap: round;
+}
+.back-top-arrow {
+  position: relative;
+  top: -8px;
+  transition: transform 0.2s;
+}
+.back-top-caption {
+  position: absolute;
+  bottom: 7px;
+  font-size: 6px;
+  letter-spacing: 1px;
+  font-weight: 650;
+}
+.back-top-tooltip {
+  pointer-events: none;
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 15px;
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s;
+}
+.cinema-back-top:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.cinema-back-top:focus-visible .back-top-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cinema-back-top:hover {
+    background: var(--surface2);
+    box-shadow: 0 5px 28px var(--accent-glow);
+  }
+  .cinema-back-top:hover .back-top-arrow {
+    transform: translateY(-3px);
+  }
+  .cinema-back-top:hover .back-top-tooltip {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+body:has(
+    dialog[open],
+    [role='dialog'],
+    .modal-backdrop,
+    .chat-drawer,
+    .cinema-studio-backdrop,
+    .toast
+  )
+  .cinema-back-top,
+:root[data-mobile-keyboard='open'] .cinema-back-top {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 1050px) {
+  .cinema-mood-section .evening-result {
+    display: flex;
+  }
+  .cinema-mood-section .evening-film {
+    grid-template-columns: 94px minmax(0, 1fr);
+  }
+  :root .cinema-mood-section .evening-poster.material-cover {
+    width: 94px;
+  }
+}
+@media (max-width: 760px) {
+  .cinema-mood-section .evening-result {
+    padding: 14px;
+  }
+  .cinema-mood-section .evening-film {
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 12px;
+  }
+  :root .cinema-mood-section .evening-poster.material-cover {
+    width: 90px;
+  }
+  .cinema-mood-section .evening-film h3 {
+    font-size: 17px;
+  }
+  .evening-story-label {
+    font-size: 7px;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+  .cinema-experience.shell-navigation .shell-footer {
+    padding: 18px 18px 14px;
+    margin-bottom: 18px;
+    border-radius: 17px;
+  }
+  .shell-footer .shell-footer-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px 14px;
+    padding-bottom: 14px;
+  }
+  .shell-footer .shell-footer-brand {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 12px;
+  }
+  .cinema-experience .shell-footer .footer-logo {
+    grid-column: 1;
+    grid-row: 1/3;
+    margin: 0;
+  }
+  .cinema-experience .shell-footer .footer-logo .brand-logo {
+    width: 100px;
+  }
+  .cinema-experience .shell-footer-brand p {
+    grid-column: 2;
+    margin: 0;
+    font-size: 10px;
+  }
+  .cinema-experience .shell-footer .shell-welcome-link {
+    grid-column: 2;
+    font-size: 10px;
+  }
+  .cinema-experience .shell-footer-links a {
+    min-height: 40px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .shell-footer .shell-footer-bottom {
+    gap: 8px 12px;
+  }
+  .shell-footer .shell-footer-bottom > span {
+    display: none;
+  }
+  .footer-next-story > span,
+  .footer-next-story > svg:last-child { display: none; }
+  .footer-next-story {
+    min-width: 44px;
+    justify-content: center;
+    margin-left: auto;
+    font-size: 10px;
+    padding-inline: 9px;
+  }
+  .cinema-back-top {
+    right: 12px;
+    bottom: calc(
+      var(--mobile-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + 12px
+    );
+    width: 52px;
+    height: 62px;
+  }
+  .back-top-reel {
+    width: 52px;
+    height: 52px;
+  }
+  .back-top-caption {
+    font-size: 5.5px;
+    bottom: 7px;
+  }
+  body:has(.mobile-movie-actions) .cinema-back-top {
+    bottom: calc(
+      var(--mobile-nav-height, 64px) + var(--mobile-actions-height, 64px) +
+        env(safe-area-inset-bottom, 0px) + 12px
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-back-top,
+  .cinema-back-top *,
+  .footer-next-story,
+  .cinema-experience .shell-footer-links a,
+  .cinema-experience .shell-footer-links a svg,
+  .cinema-mood-section .evening-film-open svg {
+    transition: none;
+  }
+  .cinema-back-top:hover .back-top-arrow,
+  .cinema-mood-section .evening-film:hover .evening-film-open svg {
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .cinema-back-top {
+    border: 1px solid ButtonText;
+    background: Canvas;
+    color: ButtonText;
+  }
+  .back-top-track {
+    fill: Canvas;
+    stroke: ButtonText;
+  }
+  .back-top-progress {
+    stroke: Highlight;
+  }
+  .back-top-reel rect {
+    fill: ButtonText;
+  }
+  .footer-next-story {
+    border-color: ButtonText;
+  }
+}
