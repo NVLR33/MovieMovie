@@ -90,6 +90,16 @@ try {
       [userId, id, views],
     );
   }
+  for (let n = 0; n < ids.length; n++)
+    await db.query(
+      'update mg_movies set duration=$1,country=$2,trailer_url=$3 where id=$4',
+      [
+        [90, 45, 24, 151, 120, 0, 50][n],
+        n % 2 ? 'Япония, США' : 'Россия',
+        n === 0 ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' : '',
+        ids[n],
+      ],
+    );
   await db.query('insert into mg_watches(user_id,movie_id)values($1,$2)', [
     userId,
     ids[0],
@@ -123,7 +133,12 @@ try {
         'Spotlight belongs to the current filtered results',
       );
       assert.equal(
-        await preview.getByRole('button').isDisabled(),
+        await preview
+          .getByRole('button', {
+            name: 'Следующая история в выборке',
+            exact: true,
+          })
+          .isDisabled(),
         expected.length < 2,
       );
     } else
@@ -446,6 +461,130 @@ try {
       .getAttribute('aria-pressed'),
     'true',
   );
+  // New catalog lenses and routes preserve the unrelated studio selection.
+  await load();
+  const route = (id) => page.locator(`.catalog-route[data-route="${id}"]`);
+  assert.match(await route('short').innerText(), /1 в выборке/);
+  await route('short').click();
+  await expectTitles(['Драма']);
+  assert.equal(await route('short').getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Шаг назад', exact: true }).click();
+  await expectTitles(defs.map((d) => d[0]));
+  await route('long').click();
+  await expectTitles(['Аниме-фильм']);
+  await route('long').click();
+  await route('trailer').click();
+  await expectTitles(['Драма']);
+  await route('trailer').click();
+  await page
+    .getByRole('combobox', { name: 'Страна производства', exact: true })
+    .selectOption('Япония');
+  await expectTitles(['Комедия', 'Аниме-фильм', 'Мелодрама']);
+  await page
+    .getByRole('combobox', { name: 'Длительность фильма', exact: true })
+    .selectOption('long');
+  await expectTitles(['Аниме-фильм']);
+  await page
+    .getByRole('combobox', { name: 'Эпоха кино', exact: true })
+    .selectOption('before1990');
+  await expectTitles([]);
+  await page.getByRole('button', { name: 'Шаг назад', exact: true }).click();
+  await expectTitles(['Аниме-фильм']);
+  await load(
+    fixtureUrl +
+      '&runtime=short&era=before1990&country=' +
+      encodeURIComponent('Россия') +
+      '&trailer=yes',
+  );
+  await expectTitles(['Драма']);
+  await page.reload();
+  await expectTitles(['Драма']);
+  await page.evaluate(() => {
+    window.__copied = '';
+    navigator.clipboard.writeText = async (text) => {
+      window.__copied = text;
+    };
+  });
+  await page
+    .getByRole('button', { name: 'Ссылка на выборку', exact: true })
+    .click();
+  await page
+    .getByText('Ссылка на выборку скопирована', { exact: true })
+    .waitFor();
+  const shared = new URL(await page.evaluate(() => window.__copied));
+  assert.equal(shared.searchParams.get('runtime'), 'short');
+  assert.equal(shared.searchParams.get('studio'), studio);
+  await load(shared.href);
+  await expectTitles(['Драма']);
+  await load();
+  const spotlight = page.locator('.catalog-screening h2'),
+    beforeRandom = await spotlight.innerText();
+  await page
+    .getByRole('button', { name: 'Случайная история из выборки', exact: true })
+    .click();
+  assert.notEqual(await spotlight.innerText(), beforeRandom);
+  assert((await titles()).includes(await spotlight.innerText()));
+  // Catalog-only preferences: a journal or shelf never replaces personal library layouts.
+  const views = page.getByRole('group', { name: 'Вид каталога', exact: true });
+  await page.evaluate(() => localStorage.setItem('mg_material_view', 'list'));
+  for (const theme of ['Тёмная', 'Светлая']) {
+    await chooseTheme(page, theme);
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.waitForFunction((w) => innerWidth === w, width);
+      for (const [mode, label] of [
+        ['editorial', 'Журнал'],
+        ['shelf', 'Кинополка'],
+      ]) {
+        await views.getByRole('button', { name: label, exact: true }).click();
+        const grid = page.locator('.material-view-' + mode);
+        await grid.waitFor();
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          `overflow ${theme}/${width}/${mode}`,
+        );
+        if (mode === 'editorial')
+          assert.equal(
+            await grid.locator('.card-list-description').first().isVisible(),
+            true,
+          );
+        if (mode === 'shelf') {
+          await grid.focus();
+          await page.keyboard.press('ArrowRight');
+          await page.waitForFunction(
+            () => document.querySelector('.material-view-shelf').scrollLeft > 0,
+          );
+          await page
+            .getByRole('button', {
+              name: 'Листать кинополку назад',
+              exact: true,
+            })
+            .click();
+          await page.waitForFunction(
+            () =>
+              document.querySelector('.material-view-shelf').scrollLeft <= 2,
+          );
+        }
+        if (width === 390 || width === 1440)
+          await page.locator('.catalog-canvas').screenshot({
+            path: `/tmp/mm-catalog-screenshots/${mode}-${theme}-${width}.png`,
+            ...capture,
+          });
+      }
+    }
+  }
+  await page.reload();
+  await page.locator('.material-view-shelf').waitFor();
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('mg_material_view')),
+    'list',
+  );
+  await views.getByRole('button', { name: 'Карточки', exact: true }).click();
+  await load(
+    fixtureUrl + '&genre=' + encodeURIComponent('Драма') + '&sort=rating',
+  );
   const settings = await openSettings(page);
   await settings.getByRole('radio', { name: 'English', exact: true }).check();
   await settings.getByText('Settings applied.', { exact: true }).waitFor();
@@ -480,7 +619,7 @@ try {
   await guest.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed production catalog discovery: exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, keyboard/rail controls, deep links/reload, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
+    'Passed production catalog discovery: exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, runtime/era/country/trailer routes, undo/share/reload, matched random title, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
   );
 } finally {
   if (ids.length) {

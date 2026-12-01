@@ -1,0 +1,502 @@
+/* Catalog-only expansion: shared card, library and profile layouts remain untouched. */
+.catalog-routes {
+  margin: 4px 0 28px;
+}
+.catalog-routes-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 12px;
+}
+.catalog-routes-intro > .eyebrow {
+  font-size: 8px;
+  letter-spacing: 1.6px;
+}
+.catalog-routes-intro > span:last-child {
+  font-size: 10px;
+  color: var(--muted);
+}
+.catalog-route-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.catalog-route {
+  --route-ink: var(--accent);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 164px;
+  padding: 18px;
+  border: 1px solid var(--border-hi);
+  border-radius: 17px;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.catalog-route[data-route='short'] {
+  --route-ink: #91c8ae;
+}
+.catalog-route[data-route='long'] {
+  --route-ink: #b6afe5;
+}
+.catalog-route[data-route='classic'] {
+  --route-ink: #d4b581;
+}
+.catalog-route[data-route='trailer'] {
+  --route-ink: #8dbad5;
+}
+.catalog-route::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 100% 0,
+    color-mix(in srgb, var(--route-ink) 12%, transparent),
+    transparent 75%
+  );
+}
+.catalog-route[data-route='long']::before {
+  background:
+    repeating-linear-gradient(
+      125deg,
+      transparent 0 21px,
+      color-mix(in srgb, var(--route-ink) 5%, transparent) 22px 23px
+    ),
+    radial-gradient(
+      ellipse at 100% 0,
+      color-mix(in srgb, var(--route-ink) 9%, transparent),
+      transparent 75%
+    );
+}
+.catalog-route[data-route='classic']::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px dashed color-mix(in srgb, var(--route-ink) 16%, transparent);
+  pointer-events: none;
+  border-radius: 11px;
+}
+.catalog-route[data-route='trailer']::after {
+  content: '▶';
+  position: absolute;
+  right: -5px;
+  top: 29px;
+  font-size: 74px;
+  color: color-mix(in srgb, var(--route-ink) 5%, transparent);
+  pointer-events: none;
+}
+.catalog-route-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--route-ink);
+  margin-bottom: 18px;
+}
+.catalog-route-top > span {
+  font:
+    9px ui-monospace,
+    monospace;
+  opacity: 0.8;
+}
+.catalog-route > strong {
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.45px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.catalog-route > small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+  margin-top: 7px;
+}
+.catalog-route-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 16px;
+  margin-top: auto;
+  font-size: 9px;
+  color: var(--muted);
+}
+.catalog-route[aria-pressed='true'] {
+  border-color: var(--route-ink);
+  background: color-mix(in srgb, var(--route-ink) 8%, var(--surface));
+  box-shadow: inset 0 -2px var(--route-ink);
+}
+.catalog-route[aria-pressed='true'] .catalog-route-bottom {
+  color: var(--text);
+}
+.catalog-route:hover {
+  border-color: var(--route-ink);
+}
+.catalog-field-hint {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.catalog-workspace .catalog-filter-fields {
+  align-items: start;
+}
+.catalog-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+  margin-top: 16px;
+}
+.catalog-selection-actions > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  border-radius: 9px;
+  font-size: 10px;
+  color: var(--text);
+}
+.catalog-selection-actions > button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.catalog-selection-actions > span {
+  width: 100%;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--accent);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.catalog-selection-actions > span:empty {
+  display: none;
+}
+.catalog-workspace .catalog-deck-heading {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.catalog-workspace .catalog-deck-heading .catalog-view-control {
+  justify-content: flex-start;
+  max-width: 100%;
+}
+.catalog-view-control button {
+  min-height: 40px;
+  position: relative;
+}
+.catalog-view-control button > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.catalog-view-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 0 0 15px;
+}
+.catalog-view-note > svg {
+  flex: none;
+}
+.catalog-workspace .catalog-moods button {
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.catalog-workspace
+  :is(
+    .catalog-route,
+    .catalog-selection-actions button,
+    .catalog-view-control button,
+    .catalog-shelf-controls button
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.catalog-workspace .catalog-screening-step {
+  gap: 7px;
+}
+
+/* Journal: cinematic split spreads, with a lead story and real synopses. */
+.catalog-workspace .film-grid.material-view-editorial {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.catalog-workspace .material-view-editorial .film-card {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  min-height: 202px;
+  background: var(--surface);
+}
+.catalog-workspace .material-view-editorial .film-card:first-child {
+  grid-column: 1/-1;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: 276px;
+  background:
+    linear-gradient(115deg, var(--accent-glow), transparent 85%), var(--surface);
+}
+.catalog-workspace .material-view-editorial .film-card .poster-wrap {
+  width: 100%;
+  height: auto;
+  align-self: stretch;
+  min-height: 200px;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.catalog-workspace .material-view-editorial .film-card .card-info {
+  min-width: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.catalog-workspace .material-view-editorial .film-card .card-info h3 {
+  font-size: 20px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.catalog-workspace .material-view-editorial .film-card:first-child .card-info {
+  padding: 25px;
+}
+.catalog-workspace
+  .material-view-editorial
+  .film-card:first-child
+  .card-info
+  h3 {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.catalog-workspace .material-view-editorial .card-list-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.9;
+  margin-top: 13px;
+  font-size: 11px;
+}
+.catalog-workspace
+  .material-view-editorial
+  .film-card:first-child
+  .card-list-description {
+  -webkit-line-clamp: 5;
+  max-width: 75ch;
+  font-size: 13px;
+}
+.catalog-workspace .material-view-editorial .film-card .card-tags {
+  margin-top: 13px;
+}
+
+/* Film shelf: an intentional, keyboard-accessible horizontal browsing surface. */
+.catalog-shelf-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px;
+}
+.catalog-shelf-controls > span {
+  font-size: 10px;
+  color: var(--muted);
+  margin-right: auto;
+}
+.catalog-shelf-controls > button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hi);
+  color: var(--text);
+  background: var(--surface);
+}
+.catalog-shelf-controls > button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.catalog-workspace .film-grid.material-view-shelf {
+  display: flex;
+  gap: 18px;
+  width: 100%;
+  max-width: 100%;
+  padding: 12px 5px 32px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hi) transparent;
+  border-bottom: 3px solid var(--border-hi);
+  background: linear-gradient(0deg, var(--surface2), transparent 12%);
+}
+.catalog-workspace .material-view-shelf .film-card {
+  flex: 0 0 186px;
+  width: 186px;
+  align-self: flex-start;
+  scroll-snap-align: start;
+  background: var(--surface);
+  box-shadow:
+    3px 5px 0 var(--surface3),
+    5px 7px 0 var(--border);
+}
+.catalog-workspace .material-view-shelf .film-card .poster-wrap {
+  aspect-ratio: 2/3;
+  width: 100%;
+}
+.catalog-workspace .material-view-shelf .film-card .card-info {
+  padding: 13px;
+}
+.catalog-workspace .material-view-shelf .film-card .card-info h3 {
+  font-size: 14px;
+}
+.catalog-workspace .material-view-shelf:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (max-width: 1200px) {
+  .catalog-workspace .film-grid.material-view-editorial {
+    grid-template-columns: 1fr;
+  }
+  .catalog-workspace .material-view-editorial .film-card:first-child {
+    grid-template-columns: 150px minmax(0, 1fr);
+    min-height: 235px;
+  }
+  .catalog-workspace
+    .material-view-editorial
+    .film-card:first-child
+    .card-info
+    h3 {
+    font-size: 25px;
+  }
+}
+@media (max-width: 760px) {
+  .catalog-route-track {
+    display: flex;
+    overflow-x: auto;
+    gap: 10px;
+    padding: 3px 2px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .catalog-route {
+    flex: 0 0 min(220px, 77%);
+    scroll-snap-align: start;
+    min-height: 164px;
+  }
+  .catalog-routes-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .catalog-routes {
+    margin-bottom: 20px;
+  }
+  .catalog-workspace .material-view-editorial .film-card,
+  .catalog-workspace .material-view-editorial .film-card:first-child {
+    grid-template-columns: 112px minmax(0, 1fr);
+    min-height: 190px;
+  }
+  .catalog-workspace .material-view-editorial .film-card .poster-wrap {
+    min-height: 190px;
+  }
+  .catalog-workspace .material-view-editorial .film-card .card-info,
+  .catalog-workspace
+    .material-view-editorial
+    .film-card:first-child
+    .card-info {
+    padding: 12px;
+  }
+  .catalog-workspace .material-view-editorial .film-card .card-info h3,
+  .catalog-workspace
+    .material-view-editorial
+    .film-card:first-child
+    .card-info
+    h3 {
+    font-size: 17px;
+    letter-spacing: -0.35px;
+  }
+  .catalog-workspace .material-view-editorial .card-list-description,
+  .catalog-workspace
+    .material-view-editorial
+    .film-card:first-child
+    .card-list-description {
+    font-size: 10px;
+    line-height: 1.7;
+    -webkit-line-clamp: 3;
+    margin-top: 8px;
+  }
+  .catalog-workspace .material-view-editorial .film-card .card-tags {
+    margin-top: 8px;
+  }
+  .catalog-workspace .material-view-shelf .film-card {
+    flex-basis: 160px;
+    width: 160px;
+  }
+  .catalog-workspace .catalog-view-control {
+    width: 100%;
+  }
+  .catalog-workspace .catalog-view-control button {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 8px;
+    font-size: 10px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .catalog-workspace .material-view-shelf .film-card:hover {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-workspace .catalog-route,
+  .catalog-workspace .material-view-shelf .film-card {
+    transition: none;
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .catalog-route {
+    --route-ink: ButtonText !important;
+  }
+  .catalog-route[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+  .catalog-route::before,
+  .catalog-route::after {
+    display: none;
+  }
+}
+:root[data-theme='light'] .catalog-route[data-route='short'] {
+  --route-ink: #39705a;
+}
+:root[data-theme='light'] .catalog-route[data-route='long'] {
+  --route-ink: #74609f;
+}
+:root[data-theme='light'] .catalog-route[data-route='classic'] {
+  --route-ink: #86632c;
+}
+:root[data-theme='light'] .catalog-route[data-route='trailer'] {
+  --route-ink: #3c6e8c;
+}
+.catalog-workspace .film-grid.material-view-shelf {
+  scroll-padding-inline: 5px;
+}

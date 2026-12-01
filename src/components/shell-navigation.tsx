@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useSyncExternalStore, type MouseEvent } from "react";
 import {
-  ArrowUp,
   ArrowUpRight,
   ChevronRight,
   PanelLeftClose,
@@ -260,11 +259,11 @@ function localClick(
 export function SiteFooter({
   go,
   en = false,
-  onTop,
+  onDiscover,
 }: {
   go: (href: string) => void;
   en?: boolean;
-  onTop: () => void;
+  onDiscover: () => void;
 }) {
   const groups = [
     {
@@ -304,7 +303,7 @@ export function SiteFooter({
             onClick={() => go("/")}
             aria-label="moviemovie — на главную"
           >
-            <BrandLogo sizes="168px" />
+            <BrandLogo sizes="112px" />
           </button>
           <p>
             {en
@@ -312,11 +311,7 @@ export function SiteFooter({
               : "Твоя история. Твоё кино. Твоя вселенная."}
           </p>
           <Link className="shell-welcome-link" href="/welcome" onClick={e => localClick(e, "/welcome", go)}>{en ? "Meet moviemovie" : "Знакомство с сайтом"} <ArrowUpRight size={13}/></Link>
-          <span>
-            {en
-              ? "Discover, save and share the stories you love."
-              : "Открывай новое, сохраняй любимое и делись впечатлениями."}
-          </span>
+
         </div>
         {groups.map((group) => (
           <nav
@@ -343,9 +338,10 @@ export function SiteFooter({
         <span>
           {en ? "Made with love for cinema" : "Сделано с любовью к кино"}
         </span>
-        <button type="button" className="shell-back-top" onClick={onTop}>
-          {en ? "Back to top" : "Наверх"}
-          <ArrowUp size={15} />
+        <button type="button" className="footer-next-story" aria-label={en ? "A story for tonight?" : "Историю на вечер?"} title={en ? "Pick a story for tonight" : "Подобрать историю на вечер"} onClick={onDiscover}>
+          <Shuffle size={15} aria-hidden="true"/>
+          <span>{en ? "A story for tonight?" : "Историю на вечер?"}</span>
+          <ArrowUpRight size={15} aria-hidden="true"/>
         </button>
       </div>
     </footer>

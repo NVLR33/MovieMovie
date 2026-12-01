@@ -119,6 +119,7 @@ try {
   );
   assert.equal(await pulse.locator('.weekly-pulse-lead').count(), 3);
   await assertMaterialCovers(page, '.weekly-cinema-pulse');
+  assert(await pulse.locator('.weekly-pulse-card').evaluateAll(cards => cards.every(card => parseFloat(getComputedStyle(card).borderTopWidth) === 1 && parseFloat(getComputedStyle(card.querySelector('.material-cover')).borderTopWidth) === 0)), 'Exactly one weekly card frame; no nested poster border');
   assert.equal(await pulse.locator('.weekly-pulse-small').count(), 7);
   assert.deepEqual(
     await pulse.locator('.weekly-pulse-place').allTextContents(),

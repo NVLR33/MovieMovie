@@ -139,13 +139,22 @@ try {
   await footer.getByRole("link", { name: "Каталог", exact: true }).click();
   await page.waitForURL("**/catalog");
   await footer.scrollIntoViewIfNeeded();
-  await footer.getByRole("button", { name: "Наверх", exact: true }).click();
+  assert.equal(await footer.getByRole('button', { name: 'Наверх', exact: true }).count(), 0);
+  const backTop = page.getByRole('button', { name: 'Наверх', exact: true });
+  await backTop.waitFor({state:'visible'});
+  assert.equal(await backTop.evaluate(el => getComputedStyle(el).position), 'fixed');
+  await backTop.click();
   await page.waitForFunction(() => scrollY < 5);
   assert(
     await page
       .locator("#main-content")
       .evaluate((e) => e === document.activeElement),
   );
+  assert.equal(await page.locator('.cinema-back-top').isVisible(),false);
+  await footer.getByRole('button', {name:'Историю на вечер?',exact:true}).click();
+  await page.locator('dialog.cinema-roulette[open]').waitFor();
+  assert.equal(await page.locator('.cinema-back-top').isVisible(),false);
+  await page.keyboard.press('Escape');
   await page.locator(".header-discover-button").click();
   await page.locator("dialog.cinema-roulette[open]").waitFor();
   await page.keyboard.press("Escape");
@@ -180,6 +189,15 @@ try {
         nav.x + nav.width <= actions.x + 1,
         `${theme}/${width} navigation/actions overlap`,
       );
+      await footer.scrollIntoViewIfNeeded();
+      await backTop.waitFor({state:'visible'});
+      const controlBox = await backTop.boundingBox();
+      assert(controlBox.x >= 0 && controlBox.x + controlBox.width <= width && controlBox.y + controlBox.height <= 900, `back top fits ${theme}/${width}`);
+      const dock = page.locator('.mobile-bottom-nav');
+      if (await dock.isVisible()) { const d = await dock.boundingBox(); assert(controlBox.y + controlBox.height <= d.y, `back top clears dock ${width}`); }
+      if (width >= 1024) assert((await footer.boundingBox()).height < 290, `compact footer ${width}`);
+      await backTop.focus(); await page.keyboard.press('Enter');
+      await page.waitForFunction(() => scrollY < 5);
       await menu.click();
       await dialog.waitFor();
       const box = await dialog.boundingBox();
@@ -216,7 +234,7 @@ try {
   await blocked.close();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS spaces shell: full-width layout, all destinations/guest gating, navigation modal focus/Escape/restore, search, footer, roulette, 14 widths × 2 themes, restricted storage and retired sidebar preferences.",
+    "PASS spaces shell: full-width layout, all destinations/guest gating, navigation modal focus/Escape/restore, search, compact footer/roulette shortcut, site-wide rewind control/focus/reduced motion/mobile dock clearance, roulette, 14 widths × 2 themes, restricted storage and retired sidebar preferences.",
   );
 } finally {
   await browser.close();

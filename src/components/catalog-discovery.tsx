@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { CATALOG_MOODS } from '@/lib/catalog-moods';
 import type { CatalogOptions } from '@/lib/catalog-filter';
+import { CATALOG_RUNTIME, CATALOG_ERAS } from '@/lib/catalog-lenses';
 
 const quickGenres = [
   { value: 'Все жанры', ru: 'Все жанры', en: 'All genres', icon: Layers3 },
@@ -331,12 +332,16 @@ export function CatalogActiveFilters({
             ? 'Unwatched'
             : 'Непросмотренные',
     });
+  if (options.runtime !== 'all') filters.push({key:'runtime', label:en ? 'Runtime' : 'Длительность', value:CATALOG_RUNTIME.find(item=>item.id===options.runtime)?.[en?'en':'ru'] || options.runtime});
+  if (options.era !== 'all') filters.push({key:'era', label:en ? 'Era' : 'Эпоха', value:CATALOG_ERAS.find(item=>item.id===options.era)?.[en?'en':'ru'] || options.era});
+  if (options.country !== 'all') filters.push({key:'country', label:en ? 'Country' : 'Страна', value:options.country});
+  if (options.trailer !== 'all') filters.push({key:'trailer', label:en ? 'Trailer' : 'Трейлер', value:en ? 'Available' : 'Есть трейлер'});
   if (options.sort !== 'popular')
     filters.push({
       key: 'sort',
       label: en ? 'Sort' : 'Порядок',
       value:
-        options.sort === 'rating'
+        options.sort === 'title' ? (en ? 'By title' : 'По названию') : options.sort === 'duration' ? (en ? 'Shorter features first' : 'Сначала короткий полный метр') : options.sort === 'rating'
           ? en
             ? 'By rating'
             : 'По рейтингу'

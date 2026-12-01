@@ -13,9 +13,12 @@ import { HeaderLocation } from './city-cinema';
 import ShowtimesPage from './showtimes-page';
 import HeaderAccount from './header-account';
 import { SiteFooter } from './shell-navigation';
+import CinemaBackTop from './cinema-back-top';
 import CinemaNavigation from './cinema-navigation';
 import CinemaHomeStage from './cinema-home-stage';
 import CatalogScreening from './catalog-screening';
+import { CatalogRoutes, CatalogLensFields, CatalogSelectionActions, CatalogViewControls, CatalogViewNote, useCatalogView } from './catalog-explorer';
+import type { CatalogView } from '@/lib/catalog-lenses';
 import { CommunityDirectory, CommunityNavigation } from './community-cinema';
 import CinemaChat, { CinemaChatDrawer } from './cinema-chat';
 import CinemaComparison from './cinema-comparison';
@@ -31,7 +34,7 @@ import MaterialPlayer from './material-player';
 import { playbackSource } from '@/lib/playback-source';
 import MaterialCover, {type CoverFilm} from './material-cover';
 import {TrailerDialog} from './trailer-preview';
-import {MaterialViewControls,useMaterialView} from './material-view';
+import {useMaterialView} from './material-view';
 import {materialTone,trailerSource,MAX_TRAILER_BYTES} from '@/lib/trailers';
 /* eslint-disable @next/next/no-img-element */
 /* eslint-disable react-hooks/exhaustive-deps */
@@ -864,12 +867,10 @@ return (
             }
           </main>
 
-          <SiteFooter go={go} en={en} onTop={() => {
-            document.getElementById('main-content')?.focus({ preventScroll: true });
-            window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-          }} />
+          <SiteFooter go={go} en={en} onDiscover={startRoulette} />
         </div>
 
+        <CinemaBackTop en={en} />
         <MobileNavigation key={path} page={active} go={go} auth={() => setAuthOpen(true)} signedIn={!!data.user} en={en} destinations={[
           { id: 'showtimes', label: en ? 'Cinema showtimes' : 'Афиша и сеансы', url: '/showtimes', icon: Clapperboard },
           ...nav.map(item => ({ ...item, count: item.id === 'watchlist' ? data.bookmarks.length : undefined })),
@@ -1079,6 +1080,7 @@ function FilmCard({ film, go, rank, watched, clean = false }: { film: FilmType; 
   return (
     <div
       className={`film-card tone-${materialTone(film)}`}
+      data-movie-id={film.id}
       role="button"
       tabIndex={0}
       onClick={() => go('/movie/' + film.id)}
@@ -1137,12 +1139,27 @@ function FilmCard({ film, go, rank, watched, clean = false }: { film: FilmType; 
   );
 }
 
-function FilmGrid({ films, go, watchedIds, clean = false, selectable = false }: { films: FilmType[]; go: (url: string) => void; watchedIds?: Set<number>; clean?: boolean; selectable?: boolean; }) {
-  const [view] = useMaterialView();
+function FilmGrid({ films, go, watchedIds, clean = false, selectable = false, layout, en = false }: { films: FilmType[]; go: (url: string) => void; watchedIds?: Set<number>; clean?: boolean; selectable?: boolean; layout?: CatalogView; en?: boolean }) {
+  const [sharedView] = useMaterialView();
+  const view = layout || sharedView;
+  const track = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({start:true,end:false});
+  useEffect(() => {
+    const element = track.current;
+    if (layout !== 'shelf' || !element) return;
+    const measure = () => setEdges({start:element.scrollLeft <= 2,end:element.scrollLeft + element.clientWidth >= element.scrollWidth - 2});
+    const observer = new ResizeObserver(measure); observer.observe(element);
+    element.addEventListener('scroll',measure,{passive:true});
+    return () => {observer.disconnect();element.removeEventListener('scroll',measure);};
+  },[layout,films]);
+  const move = (direction: number) => track.current?.scrollBy({ left: direction * track.current.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   return (
-    <div className={`film-grid material-view-${selectable ? view : 'cards'}`}>
+    <>
+    {layout === 'shelf' && <div className="catalog-shelf-controls"><span>{films.length} · {en ? 'stories on the shelf' : 'историй на полке'}</span><button type="button" disabled={edges.start} aria-label={en ? 'Previous shelf titles' : 'Листать кинополку назад'} onClick={() => move(-1)}><ChevronRight size={18} style={{transform:'rotate(180deg)'}}/></button><button type="button" disabled={edges.end} aria-label={en ? 'Next shelf titles' : 'Листать кинополку вперёд'} onClick={() => move(1)}><ChevronRight size={18}/></button></div>}
+    <div ref={track} className={`film-grid material-view-${selectable ? view : 'cards'}`} tabIndex={layout === 'shelf' ? 0 : undefined} role={layout === 'shelf' ? 'region' : undefined} aria-label={layout === 'shelf' ? (en ? 'Film shelf' : 'Кинополка') : undefined} onKeyDown={layout === 'shelf' ? event => { if(event.target === event.currentTarget && ['ArrowLeft','ArrowRight'].includes(event.key)) {event.preventDefault(); move(event.key === 'ArrowLeft' ? -1 : 1);} } : undefined}>
       {films.map(f => <FilmCard key={f.id} film={f} go={go} clean={clean} watched={watchedIds?.has(f.id)} />)}
     </div>
+    </>
   );
 }
 
@@ -1488,14 +1505,18 @@ function Catalog({
   const searchParams = useSearchParams();
   const [options, setOptions] = useState(() => parseCatalogOptions(searchParams, searchValue));
   const {query, category, genre, studio, year, sort, minRating, watchFilter, mood} = options;
+  const [catalogView] = useCatalogView();
+  const [history, setHistory] = useState<CatalogOptions[]>([]);
+  const change = (next: CatalogOptions) => { if (JSON.stringify(next) === JSON.stringify(options)) return; setHistory(previous => [...previous, options].slice(-20)); setOptions(next); };
+  const undo = () => { const previous = history.at(-1); if (previous) { setHistory(history.slice(0,-1)); setOptions(previous); } };
   const defaults = parseCatalogOptions({get: () => null});
-  const update = <K extends keyof CatalogOptions,>(key: K, value: CatalogOptions[K]) => setOptions(current => ({...current, [key]: value}));
-  const reset = () => setOptions(defaults);
-  const [filtersOpen, setFiltersOpen] = useState(() => ['genre', 'studio', 'year', 'minRating', 'watch', 'sort'].some(key => !!searchParams.get(key)));
-  const preciseCount = Number(genre !== 'Все жанры') + Number(studio !== 'Все студии') + Number(year !== 'Любой год') + Number(minRating !== '0') + Number(watchFilter !== 'all');
+  const update = <K extends keyof CatalogOptions,>(key: K, value: CatalogOptions[K]) => change({...options, [key]: value});
+  const reset = () => change(defaults);
+  const [filtersOpen, setFiltersOpen] = useState(() => ['genre', 'studio', 'year', 'minRating', 'watch', 'sort', 'runtime', 'era', 'country', 'trailer'].some(key => !!searchParams.get(key)));
+  const preciseCount = Number(genre !== 'Все жанры') + Number(studio !== 'Все студии') + Number(year !== 'Любой год') + Number(minRating !== '0') + Number(watchFilter !== 'all') + Number(options.runtime !== 'all') + Number(options.era !== 'all') + Number(options.country !== 'all') + Number(options.trailer !== 'all');
   const catalogGenres = useMemo(() => [...new Set([...genres, ...films.flatMap(f => catalogTokens(f.genre)), genre])], [films, genre]);
   const catalogStudios = useMemo(() => [...new Set([...films.flatMap(f => catalogTokens(f.studio)), ...(studio !== 'Все студии' ? [studio] : [])])].sort(), [films, studio]);
-  const filtered = useMemo(() => filterCatalog(films, { query, category, genre, studio, year, sort, minRating, watchFilter, mood }, watchedIds), [films, query, category, genre, studio, year, sort, minRating, watchFilter, watchedIds, mood]);
+  const filtered = useMemo(() => filterCatalog(films, options, watchedIds), [films, options, watchedIds]);
 
   const facets = useMemo(() => catalogGenreCounts(films, options, watchedIds), [films, options, watchedIds]);
 
@@ -1529,6 +1550,7 @@ function Catalog({
       <button type="button" className="catalog-top-entry" onClick={() => go('/top')}><Crown size={18} /><span>{en ? 'Looking for the best? Explore the top 10, 50 and 100.' : 'Ищешь лучшее? Открой топ-10, 50 и 100 материалов.'}</span><ArrowRight size={16} /></button>
 
       </div>
+      <CatalogRoutes films={films} options={options} watchedIds={watchedIds} en={en} onChange={change}/>
       <div className="catalog-workbench">
       <aside className="catalog-console" aria-label={en ? 'Selection console' : 'Пульт подбора'}>
       <header className="catalog-console-heading"><span className="eyebrow">{en ? 'YOUR SELECTION' : 'ТВОЯ ВЫБОРКА'}</span><h2>{en ? 'Set your course' : 'Настроить курс'}</h2><a className="catalog-jump-results" href="#catalog-results">{en ? 'Jump to results' : 'К результатам'} <ArrowRight size={15}/></a></header>
@@ -1563,6 +1585,7 @@ function Catalog({
           <label><span>{en ? 'Minimum rating' : 'Минимальный рейтинг'}</span><select aria-label={en ? 'Minimum rating' : 'Минимальный рейтинг'} value={minRating} onChange={e => update('minRating', e.target.value)}>
             <option value="0">{en ? 'Any rating' : 'Любой рейтинг'}</option>{['7','8','9'].map(score => <option key={score} value={score}>{en ? 'From' : 'От'} {score}.0</option>)}
           </select></label>
+          <CatalogLensFields films={films} options={options} en={en} onChange={patch => change({...options,...patch})}/>
           <label><span>{en ? 'Watch status' : 'Статус просмотра'}</span><select aria-label={en ? 'Watch status' : 'Статус просмотра'} value={watchFilter} onChange={e => update('watchFilter', e.target.value)}>
             <option value="all">{en ? 'All titles' : 'Все материалы'}</option><option value="watched">{en ? 'Watched' : '✓ Просмотренные'}</option><option value="unwatched">{en ? 'Unwatched' : '○ Непросмотренные'}</option>
           </select></label>
@@ -1570,20 +1593,22 @@ function Catalog({
       </div>
 
       <CatalogActiveFilters options={options} en={en} onRemove={key => update(key, defaults[key])} onReset={reset} />
+      <CatalogSelectionActions options={options} en={en} undo={history.length > 0} onUndo={undo}/>
       </aside>
       <section className="catalog-canvas" aria-label={en ? 'Catalog results' : 'Результаты каталога'}>
       <CatalogDiscovery genre={genre} category={category} counts={facets.counts} total={facets.total} en={en} onGenre={value => update('genre', value)} onCategory={value => update('category', value)} />
       <div className="catalog-result-deck" id="catalog-results" tabIndex={-1}>
-      <div className="catalog-deck-heading"><div><span className="eyebrow">{en ? 'THE BIG SCREEN' : 'БОЛЬШОЙ ЭКРАН'}</span><h2>{en ? 'Your next discovery' : 'Твоё следующее открытие'}</h2></div><MaterialViewControls en={en} /></div>
+      <div className="catalog-deck-heading"><div><span className="eyebrow">{en ? 'THE BIG SCREEN' : 'БОЛЬШОЙ ЭКРАН'}</span><h2>{en ? 'Your next discovery' : 'Твоё следующее открытие'}</h2></div><CatalogViewControls en={en} /></div>
+      <CatalogViewNote view={catalogView} en={en}/>
       <div className="catalog-results-toolbar">
         <p className="catalog-result-summary" role="status" aria-live="polite">{en ? 'Found' : 'Найдено'}: <strong>{filtered.length}</strong><span>{en ? 'titles in your selection' : 'историй по твоему выбору'}</span></p>
         <label className="catalog-sort"><span>{en ? 'Sort order' : 'Сортировка'}</span><select aria-label={en ? 'Sort order' : 'Сортировка'} value={sort} onChange={e => update('sort', e.target.value)}>
-          <option value="popular">{en ? 'Popular' : 'Популярные'}</option><option value="rating">{en ? 'By rating' : 'По рейтингу'}</option><option value="new">{en ? 'Newest first' : 'Сначала новые'}</option><option value="old">{en ? 'Oldest first' : 'Сначала старые'}</option>
+          <option value="popular">{en ? 'Popular' : 'Популярные'}</option><option value="rating">{en ? 'By rating' : 'По рейтингу'}</option><option value="new">{en ? 'Newest first' : 'Сначала новые'}</option><option value="old">{en ? 'Oldest first' : 'Сначала старые'}</option><option value="title">{en ? 'By title' : 'По названию'}</option><option value="duration">{en ? 'Shorter features first' : 'Сначала короткий полный метр'}</option>
         </select></label>
       </div>
       <CatalogScreening key={JSON.stringify(options)} films={filtered} open={go} en={en} />
       {filtered.length ? (
-        <FilmGrid films={filtered} go={go} watchedIds={watchedIds} selectable />
+        <FilmGrid films={filtered} go={go} watchedIds={watchedIds} selectable layout={catalogView} en={en} />
       ) : (
         <div className="empty-state">
           <Search size={36} />

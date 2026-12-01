@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { ArrowUpRight, ChevronRight, Film } from "lucide-react";
-import type { Film as Material } from "@/lib/data";
-import MaterialCover from "./material-cover";
+import { useState } from 'react';
+import { ArrowUpRight, ChevronRight, Film, Shuffle } from 'lucide-react';
+import type { Film as Material } from '@/lib/data';
+import MaterialCover from './material-cover';
 
 /** A manual entry into the current result set, never an unrelated recommendation. */
 export default function CatalogScreening({
@@ -23,7 +23,7 @@ export default function CatalogScreening({
     <section
       className="catalog-screening"
       aria-label={
-        en ? "A title from your selection" : "История из твоей выборки"
+        en ? 'A title from your selection' : 'История из твоей выборки'
       }
     >
       <MaterialCover
@@ -34,9 +34,11 @@ export default function CatalogScreening({
       <div className="catalog-screening-copy">
         <span className="eyebrow">
           <Film size={13} />
-          {en ? "A WAY INTO YOUR SELECTION" : "ТОЧКА ВХОДА В ТВОЮ ВЫБОРКУ"}
+          {en ? 'A WAY INTO YOUR SELECTION' : 'ТОЧКА ВХОДА В ТВОЮ ВЫБОРКУ'}
         </span>
-        <h2>{film.title}</h2>
+        <h2 aria-live="polite" aria-atomic="true">
+          {film.title}
+        </h2>
         <p>
           {film.year}
           <span> / </span>
@@ -59,20 +61,36 @@ export default function CatalogScreening({
             open(`/movie/${film.id}`);
           }}
         >
-          {en ? "Take a closer look" : "Быстрый взгляд"}
+          {en ? 'Take a closer look' : 'Быстрый взгляд'}
           <ArrowUpRight size={16} />
         </a>
       </div>
       <div className="catalog-screening-step">
         <span aria-live="polite" aria-atomic="true">
-          {String(index + 1).padStart(2, "0")}
+          {String(index + 1).padStart(2, '0')}
           <small> / {films.length}</small>
         </span>
         <button
           type="button"
           disabled={films.length < 2}
           aria-label={
-            en ? "Next title in selection" : "Следующая история в выборке"
+            en ? 'Random title from selection' : 'Случайная история из выборки'
+          }
+          title={
+            en ? 'Random title from selection' : 'Случайная история из выборки'
+          }
+          onClick={() => {
+            const step = 1 + Math.floor(Math.random() * (films.length - 1));
+            setCursor((value) => value + step);
+          }}
+        >
+          <Shuffle size={16} />
+        </button>
+        <button
+          type="button"
+          disabled={films.length < 2}
+          aria-label={
+            en ? 'Next title in selection' : 'Следующая история в выборке'
           }
           onClick={() => setCursor((value) => value + 1)}
         >
