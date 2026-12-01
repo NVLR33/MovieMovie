@@ -33,7 +33,14 @@ import {
   type RouletteFilters,
   type RouletteMode,
 } from '@/lib/roulette';
-import { ROULETTE_ANIMATION_MS, rouletteDisplay } from '@/lib/roulette-presentation';
+import {
+  DEFAULT_ROULETTE_STYLES,
+  ROULETTE_STYLES,
+  ROULETTE_STYLE_THEMES,
+  type RouletteStyle,
+  ROULETTE_ANIMATION_MS,
+  rouletteDisplay,
+} from '@/lib/roulette-presentation';
 import RouletteMachine, { type RouletteDraw } from './roulette-machines';
 import { MediaRating } from './media-poster';
 import MaterialCover from './material-cover';
@@ -43,41 +50,26 @@ const modes = {
     icon: CircleDot,
     ru: 'Удиви меня',
     en: 'Surprise me',
-    sub: 'Колесо историй',
-    subEn: 'The story wheel',
-    title: 'Большое колесо историй',
-    titleEn: 'The grand story wheel',
-    action: 'Вращать колесо', actionEn: 'Spin the wheel',
-    again: 'Ещё один оборот', againEn: 'One more turn',
-    reveal: 'Колесо выбрало', revealEn: 'The wheel has chosen',
-    note: 'Равные шансы для каждой истории из выборки.',
-    noteEn: 'Every matching title has the same chance.',
+    sub: 'Весь каталог',
+    subEn: 'Entire catalog',
+    note: 'Все истории, подходящие под твои фильтры.',
+    noteEn: 'All titles matching your filters.',
   },
   unwatched: {
     icon: Sparkles,
     ru: 'Ещё не смотрел',
     en: 'Something new',
-    sub: 'Оракул открытий',
-    subEn: 'The unseen oracle',
-    title: 'Оракул непросмотренного',
-    titleEn: 'The unseen oracle',
-    action: 'Спросить оракула', actionEn: 'Ask the oracle',
-    again: 'Ещё одно предсказание', againEn: 'Another prediction',
-    reveal: 'Предсказание оракула', revealEn: 'The oracle has spoken',
+    sub: 'Без просмотренного',
+    subEn: 'Exclude watched',
     note: 'Без материалов, отмеченных тобой как просмотренные.',
     noteEn: 'Excludes titles you marked as watched.',
   },
   watchlist: {
-    icon: Ticket,
+    icon: Bookmark,
     ru: 'Из «Буду смотреть»',
     en: 'From my watchlist',
-    sub: 'Кино-джекпот',
-    subEn: 'Watchlist jackpot',
-    title: 'Джекпот из твоих планов',
-    titleEn: 'The watchlist jackpot',
-    action: 'Запустить барабаны', actionEn: 'Roll the reels',
-    again: 'Ещё один джекпот', againEn: 'Another jackpot',
-    reveal: 'Твой кино-джекпот', revealEn: 'Your cinema jackpot',
+    sub: 'Твои планы',
+    subEn: 'Your saved plans',
     note: 'Выбираем только из твоего списка «Буду смотреть».',
     noteEn: 'Only titles from your Watch later list.',
   },
@@ -85,16 +77,64 @@ const modes = {
     icon: Projector,
     ru: 'На один вечер',
     en: 'One evening',
-    sub: 'Полуночный сеанс',
-    subEn: 'The midnight screening',
+    sub: 'В пределах времени',
+    subEn: 'Within your time limit',
+    note: 'Только полнометражное кино с известной длительностью в пределах лимита. Без сериалов.',
+    noteEn: 'Feature films with a known runtime within your limit. No series.',
+  },
+};
+const machines = {
+  wheel: {
+    icon: CircleDot,
+    ru: 'Колесо',
+    en: 'Wheel',
+    title: 'Большое колесо историй',
+    titleEn: 'The grand story wheel',
+    action: 'Вращать колесо',
+    actionEn: 'Spin the wheel',
+    again: 'Ещё один оборот',
+    againEn: 'One more turn',
+    reveal: 'Колесо выбрало',
+    revealEn: 'The wheel has chosen',
+  },
+  oracle: {
+    icon: Sparkles,
+    ru: 'Оракул',
+    en: 'Oracle',
+    title: 'Оракул историй',
+    titleEn: 'The story oracle',
+    action: 'Спросить оракула',
+    actionEn: 'Ask the oracle',
+    again: 'Ещё одно предсказание',
+    againEn: 'Another prediction',
+    reveal: 'Предсказание оракула',
+    revealEn: 'The oracle has spoken',
+  },
+  slots: {
+    icon: Ticket,
+    ru: 'Джекпот',
+    en: 'Jackpot',
+    title: 'Твой кино-джекпот',
+    titleEn: 'Your cinema jackpot',
+    action: 'Запустить барабаны',
+    actionEn: 'Roll the reels',
+    again: 'Ещё один джекпот',
+    againEn: 'Another jackpot',
+    reveal: 'Твой кино-джекпот',
+    revealEn: 'Your cinema jackpot',
+  },
+  projector: {
+    icon: Projector,
+    ru: 'Проектор',
+    en: 'Projector',
     title: 'Твой полуночный сеанс',
     titleEn: 'Your midnight screening',
-    action: 'Включить проектор', actionEn: 'Start the projector',
-    again: 'Другой сеанс', againEn: 'Another screening',
-    reveal: 'Твой сеанс найден', revealEn: 'Your screening is ready',
-    note: 'Только полнометражное кино с известной длительностью в пределах лимита. Без сериалов.',
-    noteEn:
-      'Feature films with a known runtime within your limit. No series.',
+    action: 'Включить проектор',
+    actionEn: 'Start the projector',
+    again: 'Другой сеанс',
+    againEn: 'Another screening',
+    reveal: 'Твой сеанс найден',
+    revealEn: 'Your screening is ready',
   },
 };
 type Props = {
@@ -111,7 +151,7 @@ type Props = {
 
 function SpinStage({
   pool,
-  mode,
+  style,
   getHistory,
   remember,
   savedIds,
@@ -122,7 +162,7 @@ function SpinStage({
   bookmark,
 }: {
   pool: Film[];
-  mode: RouletteMode;
+  style: RouletteStyle;
   getHistory: () => number[];
   remember: (id: number) => void;
   savedIds: ReadonlySet<number>;
@@ -148,16 +188,15 @@ function SpinStage({
     const changed = () => {
       if (media.matches) finish();
     };
-    const timer = setTimeout(finish, ROULETTE_ANIMATION_MS[mode] + 100);
+    const timer = setTimeout(finish, ROULETTE_ANIMATION_MS[style] + 100);
     media.addEventListener('change', changed);
     return () => {
       clearTimeout(timer);
       media.removeEventListener('change', changed);
     };
-  }, [spinning, draw?.serial, mode]);
+  }, [spinning, draw?.serial, style]);
   useEffect(() => {
-    if (draw?.phase === 'done')
-      result.current?.focus({ preventScroll: true });
+    if (draw?.phase === 'done') result.current?.focus({ preventScroll: true });
   }, [draw?.phase, draw?.serial]);
   const spin = () => {
     if (spinLock.current) return;
@@ -175,17 +214,24 @@ function SpinStage({
       serial: (current?.serial || 0) + 1,
     }));
   };
-  const theme = modes[mode],
+  const theme = machines[style],
     ModeIcon = theme.icon,
     winner = draw?.winner;
   return (
     <div className="rr-stage">
       <div
         className="rr-theatre"
-        data-mode={mode}
+        data-mode={ROULETTE_STYLE_THEMES[style]}
         data-phase={draw?.phase || 'idle'}
       >
-        <RouletteMachine pool={pool} mode={mode} draw={draw} en={en} onSpin={spin} disabled={!!spinning || saving || !pool.length}/>
+        <RouletteMachine
+          pool={pool}
+          style={style}
+          draw={draw}
+          en={en}
+          onSpin={spin}
+          disabled={!!spinning || saving || !pool.length}
+        />
         {spinning && (
           <button type="button" className="rr-skip" onClick={finish}>
             {en ? 'Skip animation' : 'Пропустить анимацию'}
@@ -207,7 +253,7 @@ function SpinStage({
       {winner && !spinning ? (
         <article
           className="rr-result"
-          data-mode={mode}
+          data-mode={ROULETTE_STYLE_THEMES[style]}
           data-winner-id={winner.id}
           style={
             {
@@ -321,8 +367,12 @@ function SpinStage({
             ? 'Choosing…'
             : 'Выбираем…'
           : draw
-            ? en ? theme.againEn : theme.again
-            : en ? theme.actionEn : theme.action}
+            ? en
+              ? theme.againEn
+              : theme.again
+            : en
+              ? theme.actionEn
+              : theme.action}
       </button>
     </div>
   );
@@ -342,6 +392,7 @@ export default function CinemaRoulette({
   const dialog = useRef<HTMLDialogElement>(null),
     id = useId(),
     history = useRef<Partial<Record<RouletteMode, number[]>>>({});
+  const [styles, setStyles] = useState({ ...DEFAULT_ROULETTE_STYLES });
   const [mode, setMode] = useState<RouletteMode>('surprise'),
     [filters, setFilters] = useState<RouletteFilters>({
       ...DEFAULT_ROULETTE_FILTERS,
@@ -371,9 +422,10 @@ export default function CinemaRoulette({
     () => [...new Set(films.map((f) => f.category))].sort(),
     [films],
   );
-  const personal =
-      !signedIn && (mode === 'unwatched' || mode === 'watchlist'),
-    theme = modes[mode];
+  const personal = !signedIn && (mode === 'unwatched' || mode === 'watchlist'),
+    style = styles[mode],
+    scene = ROULETTE_STYLE_THEMES[style],
+    theme = machines[style];
   const update = <K extends keyof RouletteFilters>(
     key: K,
     value: RouletteFilters[K],
@@ -381,6 +433,7 @@ export default function CinemaRoulette({
   // A catalog/user/filter change invalidates the draw and cleans up its animation timer.
   const stageKey = JSON.stringify([
     mode,
+    style,
     filters,
     pool.map((f) => [f.id, f.poster, f.title, f.rating]),
     signedIn,
@@ -389,7 +442,9 @@ export default function CinemaRoulette({
     <dialog
       ref={dialog}
       className="cinema-roulette"
-      data-mode={mode}
+      data-mode={scene}
+      data-source={mode}
+      data-style={style}
       aria-labelledby={id}
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
@@ -436,7 +491,8 @@ export default function CinemaRoulette({
     >
       <header className="rr-header">
         <span className="rr-kicker">
-          <span className="brand-name">moviemovie</span> / {en ? 'CINEMA CHANCE' : 'КИНОСЛУЧАЙ'}
+          <span className="brand-name">moviemovie</span> /{' '}
+          {en ? 'CINEMA CHANCE' : 'КИНОСЛУЧАЙ'}
         </span>
         <button
           type="button"
@@ -447,12 +503,15 @@ export default function CinemaRoulette({
           <X size={20} />
         </button>
         <h2 id={id}>{en ? theme.titleEn : theme.title}</h2>
-        <p>{en ? theme.noteEn : theme.note}</p>
+        <p>{en ? modes[mode].noteEn : modes[mode].note}</p>
       </header>
+      <h3 className="rr-choice-heading">
+        {en ? '01 / Choose a source' : '01 / Откуда выбираем'}
+      </h3>
       <div
         className="rr-modes"
         role="group"
-        aria-label={en ? 'Roulette mode' : 'Режим рулетки'}
+        aria-label={en ? 'Title source' : 'Источник историй'}
       >
         {ROULETTE_MODES.map((value) => (
           <button
@@ -473,6 +532,47 @@ export default function CinemaRoulette({
           </button>
         ))}
       </div>
+      <section className="rr-style-picker" aria-labelledby={`${id}-styles`}>
+        <div className="rr-style-heading">
+          <h3 className="rr-choice-heading" id={`${id}-styles`}>
+            {en ? '02 / Choose a roulette look' : '02 / Как выбираем'}
+          </h3>
+          <span>
+            {en ? 'Any look · same selection' : 'Любой вид · та же выборка'}
+          </span>
+        </div>
+        <div
+          className="rr-styles"
+          role="group"
+          aria-label={en ? 'Roulette look' : 'Вид рулетки'}
+        >
+          {ROULETTE_STYLES.map((value) => {
+            const item = machines[value],
+              Icon = item.icon;
+            return (
+              <button
+                type="button"
+                key={value}
+                data-style={value}
+                data-mode={ROULETTE_STYLE_THEMES[value]}
+                aria-pressed={style === value}
+                onClick={() =>
+                  setStyles((current) => ({ ...current, [mode]: value }))
+                }
+              >
+                <Icon size={17} aria-hidden="true" />
+                <span>{en ? item.en : item.ru}</span>
+                {style === value && <Check size={13} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        <p>
+          {en
+            ? 'Changes the scene, not the eligible titles. Each source keeps its look while this window is open.'
+            : 'Меняется оформление, а не состав выборки. Пока окно открыто, каждая категория помнит свой вид.'}
+        </p>
+      </section>
       <details className="rr-filters">
         <summary>
           <SlidersHorizontal size={14} />
@@ -490,9 +590,7 @@ export default function CinemaRoulette({
               value={filters.category}
               onChange={(e) => update('category', e.target.value)}
             >
-              <option value="all">
-                {en ? 'All formats' : 'Все форматы'}
-              </option>
+              <option value="all">{en ? 'All formats' : 'Все форматы'}</option>
               {categories.map((value) => (
                 <option key={value}>{value}</option>
               ))}
@@ -555,9 +653,13 @@ export default function CinemaRoulette({
       )}
       {(personal || !pool.length) && (
         <div className="rr-preview">
-          <span className="rr-preview-note">{en ? 'A look inside · choose a mode to explore its world' : 'Загляни внутрь · у каждого режима своя история'}</span>
-          <div className="rr-theatre" data-mode={mode} data-phase="idle">
-            <RouletteMachine pool={[]} mode={mode} draw={null} en={en}/>
+          <span className="rr-preview-note">
+            {en
+              ? 'Preview · this look works with any source'
+              : 'Превью · этот вид доступен в каждой категории'}
+          </span>
+          <div className="rr-theatre" data-mode={scene} data-phase="idle">
+            <RouletteMachine pool={[]} style={style} draw={null} en={en} />
           </div>
         </div>
       )}
@@ -607,7 +709,7 @@ export default function CinemaRoulette({
         <SpinStage
           key={stageKey}
           pool={pool}
-          mode={mode}
+          style={style}
           getHistory={() => history.current[mode] || []}
           remember={(id) => {
             history.current = {
@@ -630,8 +732,8 @@ export default function CinemaRoulette({
       )}
       <footer className="rr-footnote">
         {en
-          ? 'Four ways to let go of the choice. No bets, spending, autoplay or sound.'
-          : 'Четыре способа отпустить выбор. Без ставок, трат, автовоспроизведения и звука.'}
+          ? 'Four sources, four looks. No bets, spending, autoplay or sound.'
+          : 'Четыре источника, четыре вида рулетки. Без ставок, трат, автовоспроизведения и звука.'}
       </footer>
     </dialog>,
     document.body,
