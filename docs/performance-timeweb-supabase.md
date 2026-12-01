@@ -2,6 +2,19 @@
 
 This phase keeps the existing providers and data. No new paid service, Redis, schema migration, production credential access or production deployment is required. It addresses application-side amplification of the connection timeouts found in the supplied logs; it cannot repair unreachable networks or an unavailable/paused database.
 
+## TLS incident: `SELF_SIGNED_CERT_IN_CHAIN`
+
+The subsequent production logs confirmed certificate-chain rejection, including digest `176005965`. Strict TLS was enabled during optimization without first verifying the production CA trust configuration. Local non-TLS database tests could not validate that deployment requirement. Increasing the pool or running migrations does not fix certificate trust.
+
+Recovery with certificate validation enabled:
+
+1. Obtain the database CA certificate from the authenticated Supabase project's connection/database SSL settings. Use the provider's certificate, not a certificate copied from an unverified network connection.
+2. Set `DB_SSL_CA` in the Timeweb **runtime** environment to the full PEM contents, including `-----BEGIN CERTIFICATE-----` and `-----END CERTIFICATE-----`. Both actual line breaks and literal `\n` sequences are accepted. This is certificate content, not a filename. Do not share the database URL or password.
+3. Deploy/restart the app so its pool picks up the environment. A correct CA may solve the incident with the already deployed code if its URL has no TLS query options. With `sslmode=require`/`verify-full`, use the accompanying configuration fix: pg otherwise reparses the URL and silently replaces the custom CA. The fix removes only the redundant URL `sslmode`/`ssl` flags when an explicit CA is configured and enforces verified TLS. URL file-based certificates must be configured separately, not mixed with `DB_SSL_CA`.
+4. Check `/api/health`, `/catalog`, a real movie and account login. If validation still fails, inspect the fresh cause (CA chain/hostname/expiry) rather than disabling verification.
+
+No automatic retry with `rejectUnauthorized=false`, global `NODE_TLS_REJECT_UNAUTHORIZED=0`, or certificate download at runtime is introduced. An urgent rollback may restore the previous deployment's behavior but also restores its old connection limitations. No production certificate or credentials were accessed from this workspace.
+
 ## What changed
 
 ### Connection budget

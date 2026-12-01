@@ -108,9 +108,9 @@ test("database pool is bounded and supports direct/pooler TLS without leaking UR
   );
   assert.deepEqual(
     databasePoolConfig("postgresql://user:secret@db.project.supabase.co/db", {
-      DB_SSL_CA: "first\\nsecond",
+      DB_SSL_CA: "-----BEGIN CERTIFICATE-----\\nexample\\n-----END CERTIFICATE-----",
     }).ssl,
-    { rejectUnauthorized: true, ca: "first\nsecond" },
+    { rejectUnauthorized: true, ca: "-----BEGIN CERTIFICATE-----\nexample\n-----END CERTIFICATE-----" },
   );
   assert.equal(
     databasePoolConfig("postgresql://user:secret@localhost/db", {
