@@ -466,3 +466,28 @@
 .rr-rating[data-tone='red'] {
   --rr-rating-color: #ed6a79;
 }
+
+/* Eligibility and presentation are two separate choices. */
+.rr-choice-heading { font-size:10px; font-weight:600; letter-spacing:.7px; color:var(--muted); margin:20px 0 9px; }
+.cinema-roulette .rr-modes { margin-top:0; }
+.rr-style-picker { padding:14px; margin:0 0 16px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.rr-style-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin-bottom:10px; }
+.rr-style-heading .rr-choice-heading { margin:0; color:var(--text); }
+.rr-style-heading>span { font-size:9px; color:var(--muted); }
+.rr-styles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.rr-styles button { display:flex; align-items:center; justify-content:center; gap:7px; min-width:0; min-height:44px; padding:9px 10px; border:1px solid var(--border-hi); border-radius:9px; background:var(--bg); color:var(--muted); font-size:11px; transition:background .2s,border-color .2s; }
+.rr-styles button>span { overflow-wrap:anywhere; }
+.rr-styles button>svg { flex:none; }
+.rr-styles button[aria-pressed='true'] { color:var(--text); border-color:var(--rr-color); background:color-mix(in srgb,var(--rr-color) 12%,var(--bg)); }
+.rr-styles button[aria-pressed='true']>svg { color:var(--rr-color); }
+.rr-styles button:hover { border-color:var(--rr-color); }
+.rr-styles button:focus-visible { outline:2px solid var(--rr-color); outline-offset:3px; }
+.rr-style-picker>p { font-size:10px; line-height:1.7; color:var(--muted); margin:10px 0 0; }
+@media(max-width:600px) {
+  .rr-style-picker { padding:12px; }
+  .rr-styles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rr-styles button { justify-content:flex-start; }
+  .rr-styles button>svg:last-child:not(:first-child) { margin-left:auto; }
+}
+@media(prefers-reduced-motion:reduce) { .rr-styles button { transition:none; } }
+@media(forced-colors:active) { .rr-styles button[aria-pressed='true'] { outline:2px solid Highlight; outline-offset:-3px; border-color:Highlight; } }
