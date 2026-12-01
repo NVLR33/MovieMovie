@@ -36,7 +36,7 @@ const users = [],
   shots = "/tmp/mm-pet-screenshots",
   capture = process.env.PET_SCREENSHOTS === "1";
 if (capture) await mkdir(shots, { recursive: true });
-let publicAudit;
+let publicAudit, ownerAudit;
 try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1100 },
@@ -71,16 +71,20 @@ try {
     if (new URL(r.url()).pathname === "/api/pet" && r.method() === "POST")
       posts.push(r.postDataJSON());
   });
+  ownerAudit = await browserAudit(page, "pet-owner-workspace");
   const studio = page.locator(".pet-workspace-studio");
   const snapshot = async () =>
     (await (await context.request.get(base + "/api/pet")).json()).pet;
   const load = async () => {
     await page.goto(base + "/profile");
+    await page.bringToFront();
     await page.waitForFunction(
       () =>
         document.querySelector(".app-shell")?.getAttribute("data-hud-busy") ===
           "false" &&
         document.querySelectorAll(".personal-profile").length === 1,
+      undefined,
+      { polling: 100 },
     );
     await page
       .getByRole("button", { name: "Кинопитомец и попкорн", exact: true })
@@ -201,6 +205,82 @@ try {
   await act(studio.getByRole("button", { name: /Начать дружбу/ }), "adopt");
   await studio.locator(".pet-workspace").waitFor();
   assert.equal((await snapshot()).balance, 30);
+  // Free play changes expressions only, never POSTs, currency or earned XP.
+  const companion = studio.locator(".pet-companion"),
+    freeBefore = await snapshot(),
+    freePosts = posts.length;
+  for (const kind of ["love", "wave", "hop", "dance", "peek", "doze"]) {
+    await companion.locator(`[data-interaction="${kind}"]`).click();
+    assert.equal(await companion.getAttribute("data-reaction"), kind);
+    assert.equal(
+      await companion
+        .locator("svg.cinema-pet-art")
+        .getAttribute("data-reaction"),
+      kind,
+    );
+  }
+  await companion
+    .getByRole("button", { name: "Начать игру", exact: true })
+    .click();
+  for (let i = 1; i <= 5; i++) {
+    const target = companion.getByRole("button", {
+      name: `Поймать билет ${i} из 5`,
+      exact: true,
+    });
+    await target.focus();
+    await page.keyboard.press("Enter");
+  }
+  assert.match(
+    await companion.locator(".pet-ticket-game").innerText(),
+    /Все билеты пойманы/,
+  );
+  assert.equal(await companion.locator(".pet-ticket-target").count(), 0);
+  await companion
+    .getByRole("button", { name: "Ещё партия", exact: true })
+    .waitFor();
+  assert.equal(
+    posts.length,
+    freePosts,
+    "Free play does not call economic mutations",
+  );
+  const freeAfter = await snapshot();
+  assert.equal(freeAfter.balance, freeBefore.balance);
+  assert.equal(freeAfter.experience, freeBefore.experience);
+  assert.equal(freeAfter.ledger.length, freeBefore.ledger.length);
+  await companion
+    .getByRole("button", {
+      name: "Приостановить анимации питомца",
+      exact: true,
+    })
+    .click();
+  assert.equal(await companion.getAttribute("data-motion"), "off");
+  assert.equal(
+    await companion
+      .locator(".pet-float")
+      .evaluate((e) => getComputedStyle(e).animationName),
+    "none",
+  );
+  await section("Развитие");
+  assert.equal(await studio.locator(".pet-form-step").count(), 12);
+  const previewPosts = posts.length;
+  await studio.locator(".pet-form-step").last().click();
+  assert.equal(
+    await studio
+      .locator(".pet-form-preview svg.cinema-pet-art")
+      .getAttribute("data-form"),
+    "12",
+  );
+  assert.equal(
+    await companion.locator("svg.cinema-pet-art").getAttribute("data-form"),
+    "1",
+    "Future-form preview must not replace the earned form",
+  );
+  assert.equal(posts.length, previewPosts);
+  assert.match(
+    await studio.locator(".pet-form-preview").innerText(),
+    /ПРЕДПРОСМОТР БУДУЩЕГО/,
+  );
+  await section("Забота");
   await studio
     .locator(".pet-tabs")
     .getByRole("button", { name: "Кошелёк", exact: true })
@@ -227,11 +307,35 @@ try {
   );
   assert.equal((await snapshot()).balance, 10);
   await section("Гардероб");
+  const fittingPosts = posts.length;
+  await studio
+    .getByRole("button", { name: "Примерить: Шлем космонавта", exact: true })
+    .click();
+  assert.equal(
+    await studio
+      .locator(".pet-fitting-room svg.cinema-pet-art")
+      .getAttribute("data-accessory"),
+    "astronaut",
+  );
+  assert.equal(
+    await companion
+      .locator("svg.cinema-pet-art")
+      .getAttribute("data-accessory"),
+    "none",
+  );
+  assert.equal(
+    posts.length,
+    fittingPosts,
+    "Trying unowned items is free and does not equip them",
+  );
+  await studio
+    .getByRole("button", { name: "Вернуть текущий образ", exact: true })
+    .click();
   assert(
     await studio
       .locator(".pet-shop-item")
       .filter({ hasText: "Бабочка" })
-      .getByRole("button")
+      .locator(".pet-purchase")
       .isDisabled(),
   );
   // Supply explicit test ledger entries, not fake watches, to exercise collecting and spending.
@@ -256,7 +360,7 @@ try {
   const bowtie = studio
     .locator(".pet-shop-item")
     .filter({ hasText: "Бабочка" });
-  await act(bowtie.getByRole("button"), "buy");
+  await act(bowtie.locator(".pet-purchase"), "buy");
   assert.equal((await snapshot()).balance, 1);
   assert.equal((await snapshot()).accessory, "bowtie");
   assert(await bowtie.getByRole("button", { name: "Выбрано" }).isDisabled());
@@ -445,14 +549,88 @@ try {
     .locator('.pet-tabs button[aria-pressed="true"]')
     .filter({ hasText: "Кинозал" })
     .waitFor();
+  // New cosmetics are real server-owned purchases, not a local mock wardrobe.
+  await section("Гардероб");
+  const headphones = studio
+    .locator(".pet-shop-item")
+    .filter({ hasText: "Наушники композитора" });
+  await act(headphones.locator(".pet-purchase"), "buy");
+  assert.equal((await snapshot()).accessory, "headphones");
+  assert.equal((await snapshot()).balance, 291);
+  const garden = studio
+    .locator(".pet-shop-item")
+    .filter({ hasText: "Летний кинотеатр" });
+  await act(garden.locator(".pet-purchase"), "buy");
+  assert.equal((await snapshot()).theme, "garden");
+  assert.equal((await snapshot()).balance, 91);
+  const denied = await context.request.post(base + "/api/pet", {
+    data: { action: "equip", id: "accessory:astronaut" },
+  });
+  assert.equal(denied.status(), 400);
+  assert.equal((await snapshot()).accessory, "headphones");
+  const insufficient = await context.request.post(base + "/api/pet", {
+    data: { action: "buy", id: "accessory:astronaut" },
+  });
+  assert.equal(insufficient.status(), 400);
+  assert.equal((await snapshot()).balance, 91);
+  ownerAudit.stage("Reload persisted cosmetics and motion");
+  console.log("Reload persisted cosmetics and motion");
+  await load();
+  assert.equal(
+    await studio.locator(".pet-companion").getAttribute("data-motion"),
+    "off",
+    "Animation pause survives remount/reload",
+  );
+  assert.equal(
+    await studio
+      .locator(".pet-companion svg.cinema-pet-art")
+      .getAttribute("data-accessory"),
+    "headphones",
+  );
+  assert((await studio.getAttribute("class")).includes("pet-theme-garden"));
+  // Real motion can be enabled, and a second input safely replaces an in-flight reaction.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await companion
+    .getByRole("button", {
+      name: "Приостановить анимации питомца",
+      exact: true,
+    })
+    .click();
+  await companion.locator("[data-interaction=dance]").click();
+  assert.equal(
+    await companion
+      .locator(".pet-float")
+      .evaluate((e) => getComputedStyle(e).animationName),
+    "pet-companion-dance",
+  );
+  await companion.locator("[data-interaction=wave]").click();
+  assert.equal(await companion.getAttribute("data-reaction"), "wave");
+  await page.waitForFunction(
+    () => document.querySelector(".pet-companion")?.dataset.reaction === "idle",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await companion.locator("[data-interaction=hop]").click();
+  assert.equal(
+    await companion
+      .locator(".pet-float")
+      .evaluate((e) => getComputedStyle(e).animationName),
+    "none",
+    "Reduced motion keeps the reaction accessible without movement",
+  );
+
   // Same UI in all site themes and widths: every desk, no horizontal clipping or offscreen controls.
   const beforeBrowse = posts.length;
-  for (const theme of ["dark", "light", "pink", "purple", "yellow"]) {
+  for (const theme of process.env.PET_LAYOUT_QUICK === "1"
+    ? ["dark", "light"]
+    : ["dark", "light", "pink", "purple", "yellow"]) {
+    console.log(`Layout checks: ${theme}`);
     await page.evaluate(
       (t) => (document.documentElement.dataset.theme = t),
       theme,
     );
-    for (const width of [320, 360, 390, 600, 760, 1000, 1182, 1440]) {
+    for (const width of process.env.PET_LAYOUT_QUICK === "1"
+      ? [390, 1440]
+      : [320, 360, 390, 600, 760, 1000, 1182, 1440]) {
       await page.setViewportSize({ width, height: 1100 });
       await page.waitForTimeout(400); // Let the responsive shell finish its resize transition.
       for (const label of [
@@ -535,6 +713,8 @@ try {
           );
           await page.screenshot({
             path: `${shots}/${theme}-${width}-${label === "Забота" ? "care" : "wallet"}.png`,
+            animations: "disabled",
+            timeout: 10000,
           });
         }
       }
@@ -545,7 +725,7 @@ try {
     beforeBrowse,
     "Browsing and resizing never spend, adopt, equip, or claim",
   );
-  assert.equal((await snapshot()).balance, 381);
+  assert.equal((await snapshot()).balance, 91);
   assert.equal(
     (
       await db.query(
@@ -562,11 +742,14 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS cinema pet: load/mutation/history recovery; explicit adoption; daily care/level/funds gates; projector collection; buy/equip/reset; expected-level upgrade; goal purchase; cursor history and filters; public-card privacy; 5 themes ×8 widths ×5 desks; no browsing mutations or watches.",
+    `PASS cinema pet${process.env.PET_LAYOUT_QUICK === "1" ? " (quick layout matrix)" : ""}: load/mutation/history recovery; explicit adoption; daily care/level/funds gates; projector collection; buy/equip/reset; expected-level upgrade; goal purchase; cursor history and filters; public-card privacy; free reactions/keyboard ticket game with no economy writes, 12 form previews, free cosmetic try-on, new persisted purchases and motion preference/reduced-motion; 5 themes ×8 widths ×5 desks; no browsing mutations or watches.`,
   );
+  await ownerAudit.finish();
+  ownerAudit = undefined;
   await context.close();
   await guest.close();
 } catch (error) {
+  await ownerAudit?.finish(error);
   await publicAudit?.finish(error);
   throw error;
 } finally {

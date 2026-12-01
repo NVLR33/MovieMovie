@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PET_ACTIVITY, PET_CARE, PET_LEVEL_XP, PET_STAGE_LEVELS, PET_ITEMS, PET_UPGRADES, parseOwnedItems, petDay, petProduction, petProgress, petStageName } from '../src/lib/cinema-pet';
 
-test('pet has twelve levels, six forms and no negative or reset progression', () => {
-  assert.equal(PET_LEVEL_XP.length, 12); assert.equal(PET_STAGE_LEVELS.length, 6);
+test('pet has twelve levels, twelve forms and no negative or reset progression', () => {
+  assert.equal(PET_LEVEL_XP.length, 12); assert.equal(PET_STAGE_LEVELS.length, 12);
   assert(PET_LEVEL_XP.every((xp, i) => !i || xp > PET_LEVEL_XP[i - 1]));
   for (let i = 0; i < PET_LEVEL_XP.length; i++) assert.equal(petProgress(PET_LEVEL_XP[i]).level, i + 1);
   assert.equal(petProgress(-20).level, 1); assert.equal(petProgress(Number.NaN).percentage, 0);
