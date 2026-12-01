@@ -1077,16 +1077,14 @@
     padding-right: 72px;
   }
   .cinema-experience .hud-xp-chip {
+    /* The hidden context slot still mounts its portal after scrolling.
+       Anchor to the search row even when that portal is present. */
     right: 18px;
     bottom: 10px;
     background: var(--surface2);
   }
   .cinema-experience #movie-context-slot {
     grid-row: 3;
-  }
-  .cinema-experience .topbar:has(.movie-context-bar) .hud-xp-chip {
-    bottom: auto;
-    top: 64px;
   }
   .cinema-navigation-dialog {
     width: calc(100vw - 20px);

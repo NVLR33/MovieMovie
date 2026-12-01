@@ -126,6 +126,7 @@ try {
       .locator("a")
       .evaluateAll((es) => es.map((e) => e.getAttribute("href"))),
     [
+      "/welcome",
       "/catalog",
       "/top",
       "/showtimes",
