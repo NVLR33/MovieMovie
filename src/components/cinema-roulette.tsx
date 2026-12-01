@@ -11,13 +11,12 @@ import {
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
-  Dice5,
+  CircleDot,
   Sparkles,
-  Popcorn,
-  MoonStar,
+  Ticket,
+  Projector,
   Bookmark,
   Check,
-  ChevronDown,
   RotateCcw,
   Shuffle,
   SlidersHorizontal,
@@ -29,25 +28,28 @@ import { catalogTokens } from '@/lib/catalog-filter';
 import {
   DEFAULT_ROULETTE_FILTERS,
   ROULETTE_MODES,
-  ROULETTE_WINNER_INDEX,
   pickRoulette,
   roulettePool,
-  rouletteStrip,
   type RouletteFilters,
   type RouletteMode,
 } from '@/lib/roulette';
+import { ROULETTE_ANIMATION_MS, rouletteDisplay } from '@/lib/roulette-presentation';
+import RouletteMachine, { type RouletteDraw } from './roulette-machines';
 import { MediaRating } from './media-poster';
 import MaterialCover from './material-cover';
 
 const modes = {
   surprise: {
-    icon: Dice5,
+    icon: CircleDot,
     ru: 'Удиви меня',
     en: 'Surprise me',
-    sub: 'Вся киновселенная',
-    subEn: 'The whole cinematic universe',
-    title: 'Доверься случаю',
-    titleEn: 'Let chance choose',
+    sub: 'Колесо историй',
+    subEn: 'The story wheel',
+    title: 'Большое колесо историй',
+    titleEn: 'The grand story wheel',
+    action: 'Вращать колесо', actionEn: 'Spin the wheel',
+    again: 'Ещё один оборот', againEn: 'One more turn',
+    reveal: 'Колесо выбрало', revealEn: 'The wheel has chosen',
     note: 'Равные шансы для каждой истории из выборки.',
     noteEn: 'Every matching title has the same chance.',
   },
@@ -55,32 +57,41 @@ const modes = {
     icon: Sparkles,
     ru: 'Ещё не смотрел',
     en: 'Something new',
-    sub: 'Радар открытий',
-    subEn: 'Discovery radar',
-    title: 'Открой неизведанное',
-    titleEn: 'Explore the unknown',
+    sub: 'Оракул открытий',
+    subEn: 'The unseen oracle',
+    title: 'Оракул непросмотренного',
+    titleEn: 'The unseen oracle',
+    action: 'Спросить оракула', actionEn: 'Ask the oracle',
+    again: 'Ещё одно предсказание', againEn: 'Another prediction',
+    reveal: 'Предсказание оракула', revealEn: 'The oracle has spoken',
     note: 'Без материалов, отмеченных тобой как просмотренные.',
     noteEn: 'Excludes titles you marked as watched.',
   },
   watchlist: {
-    icon: Popcorn,
+    icon: Ticket,
     ru: 'Из «Буду смотреть»',
     en: 'From my watchlist',
-    sub: 'Твой счастливый билет',
-    subEn: 'Your lucky ticket',
-    title: 'Отложенное — на сегодня',
-    titleEn: 'Saved for tonight',
+    sub: 'Кино-джекпот',
+    subEn: 'Watchlist jackpot',
+    title: 'Джекпот из твоих планов',
+    titleEn: 'The watchlist jackpot',
+    action: 'Запустить барабаны', actionEn: 'Roll the reels',
+    again: 'Ещё один джекпот', againEn: 'Another jackpot',
+    reveal: 'Твой кино-джекпот', revealEn: 'Your cinema jackpot',
     note: 'Выбираем только из твоего списка «Буду смотреть».',
     noteEn: 'Only titles from your Watch later list.',
   },
   evening: {
-    icon: MoonStar,
+    icon: Projector,
     ru: 'На один вечер',
     en: 'One evening',
-    sub: 'Ночной кинозал',
-    subEn: 'After-hours cinema',
-    title: 'Вечер для хорошего кино',
-    titleEn: 'Make a night of it',
+    sub: 'Полуночный сеанс',
+    subEn: 'The midnight screening',
+    title: 'Твой полуночный сеанс',
+    titleEn: 'Your midnight screening',
+    action: 'Включить проектор', actionEn: 'Start the projector',
+    again: 'Другой сеанс', againEn: 'Another screening',
+    reveal: 'Твой сеанс найден', revealEn: 'Your screening is ready',
     note: 'Только полнометражное кино с известной длительностью в пределах лимита. Без сериалов.',
     noteEn:
       'Feature films with a known runtime within your limit. No series.',
@@ -96,12 +107,6 @@ type Props = {
   open: (id: number) => void;
   auth: () => void;
   bookmark: (id: number) => Promise<boolean>;
-};
-type Draw = {
-  items: Film[];
-  winner: Film;
-  phase: 'spinning' | 'done';
-  serial: number;
 };
 
 function SpinStage({
@@ -127,7 +132,7 @@ function SpinStage({
   auth: () => void;
   bookmark: (id: number) => Promise<boolean>;
 }) {
-  const [draw, setDraw] = useState<Draw | null>(null),
+  const [draw, setDraw] = useState<RouletteDraw | null>(null),
     [saving, setSaving] = useState(false),
     [saveError, setSaveError] = useState(false);
   const result = useRef<HTMLHeadingElement>(null),
@@ -143,13 +148,13 @@ function SpinStage({
     const changed = () => {
       if (media.matches) finish();
     };
-    const timer = setTimeout(finish, 3300);
+    const timer = setTimeout(finish, ROULETTE_ANIMATION_MS[mode] + 100);
     media.addEventListener('change', changed);
     return () => {
       clearTimeout(timer);
       media.removeEventListener('change', changed);
     };
-  }, [spinning, draw?.serial]);
+  }, [spinning, draw?.serial, mode]);
   useEffect(() => {
     if (draw?.phase === 'done')
       result.current?.focus({ preventScroll: true });
@@ -164,7 +169,7 @@ function SpinStage({
     spinLock.current = !reduced;
     setSaveError(false);
     setDraw((current) => ({
-      items: rouletteStrip(pool, winner),
+      items: rouletteDisplay(pool, winner),
       winner,
       phase: reduced ? 'done' : 'spinning',
       serial: (current?.serial || 0) + 1,
@@ -180,61 +185,12 @@ function SpinStage({
         data-mode={mode}
         data-phase={draw?.phase || 'idle'}
       >
-        <div className="rr-scenery" aria-hidden="true">
-          <span>
-            <ModeIcon size={74} />
-          </span>
-          <i />
-          <i />
-          <i />
-        </div>
-        {!draw ? (
-          <div className="rr-invitation">
-            <span>{en ? theme.subEn : theme.sub}</span>
-            <b>
-              {en ? 'What will you discover?' : 'Какая история ждёт тебя?'}
-            </b>
-            <small>
-              {en
-                ? 'Choose a mode. We will handle the choice.'
-                : 'Выбирай настроение. Выбор истории — за нами.'}
-            </small>
-          </div>
-        ) : (
-          <>
-            <div className="rr-window" aria-hidden="true">
-              <div
-                key={draw.serial}
-                className="rr-strip"
-                data-phase={draw.phase}
-                onAnimationEnd={(event) => {
-                  if (event.target === event.currentTarget) finish();
-                }}
-              >
-                {draw.items.map((film, index) => (
-                  <div
-                    className={`rr-slot ${index === ROULETTE_WINNER_INDEX && !spinning ? 'is-winner' : ''}`}
-                    key={index}
-                  >
-                    <MaterialCover
-                      film={film}
-                      preview={false}
-                      badges={false}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="rr-selector">
-                <ChevronDown size={22} />
-              </div>
-            </div>
-            {spinning && (
-              <button type="button" className="rr-skip" onClick={finish}>
-                {en ? 'Skip animation' : 'Пропустить анимацию'}
-                <ArrowRight size={14} />
-              </button>
-            )}
-          </>
+        <RouletteMachine pool={pool} mode={mode} draw={draw} en={en} onSpin={spin} disabled={!!spinning || saving || !pool.length}/>
+        {spinning && (
+          <button type="button" className="rr-skip" onClick={finish}>
+            {en ? 'Skip animation' : 'Пропустить анимацию'}
+            <ArrowRight size={14} />
+          </button>
         )}
       </div>
       <div className="rr-status" role="status" aria-live="polite">
@@ -242,13 +198,16 @@ function SpinStage({
           ? en
             ? 'Choosing your next story…'
             : 'Выбираем твою следующую историю…'
-          : en
-            ? `${pool.length} matching titles · equal chances`
-            : `В розыгрыше: ${pool.length} · равные шансы`}
+          : winner
+            ? `${en ? 'Your story' : 'Твоя история'}: ${winner.title}`
+            : en
+              ? `${pool.length} matching titles · equal chances`
+              : `В розыгрыше: ${pool.length} · равные шансы`}
       </div>
       {winner && !spinning ? (
         <article
           className="rr-result"
+          data-mode={mode}
           data-winner-id={winner.id}
           style={
             {
@@ -263,10 +222,11 @@ function SpinStage({
             film={winner}
             alt={winner.title}
             className="rr-result-poster"
+            preview={false}
           />
           <div className="rr-result-copy">
             <span className="rr-kicker">
-              <ModeIcon size={12} /> {en ? theme.en : theme.ru}
+              <ModeIcon size={12} /> {en ? theme.revealEn : theme.reveal}
             </span>
             <h3 ref={result} tabIndex={-1}>
               {winner.title}
@@ -361,12 +321,8 @@ function SpinStage({
             ? 'Choosing…'
             : 'Выбираем…'
           : draw
-            ? en
-              ? 'Another story'
-              : 'Другой вариант'
-            : en
-              ? 'Spin the roulette'
-              : 'Крутить рулетку'}
+            ? en ? theme.againEn : theme.again
+            : en ? theme.actionEn : theme.action}
       </button>
     </div>
   );
@@ -597,6 +553,14 @@ export default function CinemaRoulette({
           </select>
         </label>
       )}
+      {(personal || !pool.length) && (
+        <div className="rr-preview">
+          <span className="rr-preview-note">{en ? 'A look inside · choose a mode to explore its world' : 'Загляни внутрь · у каждого режима своя история'}</span>
+          <div className="rr-theatre" data-mode={mode} data-phase="idle">
+            <RouletteMachine pool={[]} mode={mode} draw={null} en={en}/>
+          </div>
+        </div>
+      )}
       {personal ? (
         <div className="rr-empty" role="status">
           <b>{en ? 'Your personal cinema' : 'Твоя личная подборка'}</b>
@@ -666,8 +630,8 @@ export default function CinemaRoulette({
       )}
       <footer className="rr-footnote">
         {en
-          ? 'No immediate repeats when alternatives exist. No autoplay or sound.'
-          : 'Без повторов подряд, если есть выбор. Без автовоспроизведения и звука.'}
+          ? 'Four ways to let go of the choice. No bets, spending, autoplay or sound.'
+          : 'Четыре способа отпустить выбор. Без ставок, трат, автовоспроизведения и звука.'}
       </footer>
     </dialog>,
     document.body,
