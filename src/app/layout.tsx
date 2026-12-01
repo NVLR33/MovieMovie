@@ -20,6 +20,7 @@ import '../components/material-cards.css';
 import '../components/responsive-repairs.css';
 import '../components/cinema-roulette.css';
 import '../components/material-cover.css';
+import '../components/roulette-machines.css';
 import '../components/material-player.css';
 import '../components/material-detail.css';
 import '../components/location-showtimes.css';

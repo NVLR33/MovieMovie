@@ -1,36 +1,45 @@
-# Four-mode cinema roulette
+# Four cinema machines
 
-## Behavior
+The four existing selection modes now have **different physical models**, not recoloured versions of one poster strip. Eligibility and uniform selection remain in `src/lib/roulette.ts`; visuals never pick a second winner.
 
-All existing roulette entry points now open a mode chooser rather than immediately starting a draw. The old inline roulette state/timers/markup and unused scoped CSS are replaced by `cinema-roulette.tsx`, `cinema-roulette.css` and pure eligibility/selection helpers in `roulette.ts`. Other page structures remain unchanged.
+## The four experiences
 
-- **Surprise:** all currently loaded catalog titles, subject to explicit filters; violet orbital/star scene.
-- **Unwatched:** signed-in user's actual watch markers exclude watched titles; emerald radar/grid scene.
-- **Watchlist:** current user's actual bookmarks only; amber perforated-ticket/filmstrip scene.
-- **One evening:** only Фильм/Мультфильм/Аниме-фильм with finite positive runtime within 90/120/150/180 minutes (default 120); indigo moon/night auditorium scene. Unknown runtimes and serial categories never silently enter the pool.
+| Mode | Model | Interaction and reveal |
+| --- | --- | --- |
+| Surprise / Удиви меня | The story wheel / Колесо историй | Brass rim, lights, engraved title sectors, stationary pointer, weighted base. A multi-turn rotation lands the selected sector precisely under the pointer. |
+| Unwatched / Ещё не смотрел | The unseen oracle / Оракул непросмотренного | Glass sphere with reflections, moving mist, orbital markings and a carved pedestal. Mist clears to reveal the selected poster. Actual watched markers are excluded. |
+| Watchlist / Из «Буду смотреть» | The watchlist jackpot / Кино-джекпот | Retro cabinet, marquee, three vertical reels with staggered stops and a moving lever. All three resolve to the **same** saved title. No coins, bets, popcorn or XP costs. |
+| One evening / На один вечер | The midnight picture house / Полуночный сеанс | A miniature 35 mm projector, spinning mechanical reels, a beam and a framed screen. A moving filmstrip reveals a feature within the selected runtime. No series or unknown runtimes. |
 
-Personal modes show an authentication explanation for guests, not a substituted general catalog. Mode choices, format/genre/minimum-rating filters and runtime changes immediately affect the pool count. Genre matching uses exact comma-separated tokens; unrated titles do not meet a positive rating minimum. Empty pools explain how to relax the choice; no filter is silently ignored.
+Each has its own palette, explanatory copy, first/repeat action and result caption. Users can activate the model itself or the main button. The primary action stays sticky in the scrollable dialog on short screens. Guests/empty pools can inspect a non-interactive model preview, but cannot silently draw from a different pool.
 
-The draw is uniform over eligible candidates not already drawn in the current recent history. Once exhausted, a new choice avoids the immediately previous result when alternatives exist. Histories are bounded by pool size, stored only in memory per mode for the open dialog, and reset on close. A one-title pool remains usable. The winner is fixed before animation and inserted at the center slot; no external API, autoplay video, audio or currency mechanics are used.
+## Selection and truthfulness
 
-The result includes poster fallback, score tone, format/year/runtime, real mode context, an Open action and real optimistic Watch later addition. Saved materials cannot be accidentally toggled out by this button. The shared action layer handles authentication/persistence and rollback; failed saves can be retried.
+- Existing format, exact genre-token, minimum rating and evening-runtime filters intersect as before. Unrated titles fail a positive minimum-rating constraint.
+- Personal modes require authentication and use actual watches/bookmarks. Empty states explain what is missing; no fabricated candidates or external recommendation calls.
+- Select a winner once from the complete eligible pool, avoiding earlier draws until the initial pool is exhausted and avoiding an immediate repeat when alternatives exist. Session histories are bounded and scoped per mode; closing resets them.
+- Only after selection does `rouletteDisplay` create a sample of up to eight distinct titles for the mechanism. It includes the actual winner exactly once; the UI explicitly says that the wheel is a sample and the whole filtered pool participates.
+- Wheel rotation is calculated from the actual sector index. All three slot tapes and the projector finish on the same chosen material. A one-title pool also works.
+- Result actions use the existing Open and Watch later flows, including save errors/retry. Already-saved titles cannot accidentally be removed by the result button.
 
-## Lifecycle and accessibility
+## Lifecycle, performance and accessibility
 
-Native modal dialog in a body portal; named dialog, explicit close, Escape/backdrop close, visible focus styles, cycling Tab focus, scroll lock/restoration and trigger focus restoration. Closing is allowed during the draw. The reel is decorative/aria-hidden; an aria-live status announces progress/counts and completion focuses the result title.
+`roulette-machines.tsx` and its scoped CSS implement the four miniatures using SVG, gradients and DOM. There are no new image assets, libraries, canvas render loops, network requests, sounds or idle animation loops. Existing poster components retain broken/missing-image fallbacks; video previews are disabled, including on the result poster.
 
-Three-second CSS motion centers through responsive CSS slot dimensions, not a guessed viewport width. Skip immediately reveals the same winner. Reduced-motion users get an immediate result; changing the preference during animation completes it. Animation end and a bounded fallback timer complete draws; timers/listeners are removed on unmount. Mode/filter/eligible-catalog/auth changes invalidate the stage and cancel stale draws. Styling is component-scoped with two-column mode cards on mobile and four columns on desktop.
+Motion runs only during a user-initiated draw: wheel 3.6 s, oracle 3 s, slots 3.6 s, projector 3.4 s. A bounded timer completes the draw; skip reveals the same winner immediately. Reduced-motion users get an immediate result, and changing the preference mid-draw finishes it. Closing, switching mode or changing eligibility unmounts the stage and clears its timer/listener. A synchronous lock prevents double starts.
 
-## Daily tag screenshot / release state
+The native portal dialog retains named headings, Escape/backdrop close, focus trapping/restoration and body scroll restoration. Decorative artwork is hidden from assistive technology; its named native activation button remains accessible. The live region announces progress/result, and completion focuses the result heading without forcing a scroll. Forced-colour mode hides decorative artwork but retains copy, controls and accessible results.
 
-The user's screenshot contains the old hard-coded copy «Кино на каждый день / Подборка на каждый день в кинотеатре». That string/template is absent from the current source. The catalog-backed fix is in prior local commit `c19661d`; that turn explicitly did not push or deploy it. This implementation does not deploy either. A stale or still-unpublished build should not be diagnosed as a newly reproduced filtering failure.
+## Verification
 
-Current `CineDayBanner` renders a real genre, exact catalog link, count and optional reroll; it also marks `data-cine-day-version="catalog-v2"` for checking which UI is actually served. Copy explicitly labels it a catalog tag. The production browser suite rechecked visible links and nonempty exact-genre transitions.
+- `npm run typecheck`
+- `npm test` (including `tests/roulette-presentation.test.ts` and the existing eligibility/history tests)
+- ESLint on changed TypeScript and browser tests
+- `npm run build` with the isolated local database
+- `npm run test:roulette:browser` against that production build: actual watched/watchlist filtering and saving; no repeats; single-title, empty and guest states; all four models at 320/390/768/1440 px in light/dark themes; exact wheel pointer, triple-reel and projector result alignment; natural completion of every animation, skip, resize, preference changes, keyboard and close cleanup.
 
-## Validation
+Validated for this redesign: **410/410 unit tests**, typecheck, targeted ESLint, production build, and the complete four-model production-browser suite passed. The browser suite covers 32 mode/theme/width combinations plus natural animations, reduced motion, real saves and guest gating.
 
-258 unit tests pass, including mode eligibility, runtime bounds, exact filtering/unrated handling, histories and reel/winner identity. Typecheck, lint and isolated production build pass; lint has the same three existing image warnings.
+Browser dependencies are supplied through `UI_TEST_DEPS`. The browser suite only accepts localhost and the marker-guarded disposable audit database. Screenshots go to `/tmp/mm-roulette-screenshots`, not Git.
 
-`npm run test:roulette:browser` uses marker-guarded disposable database fixtures and a production server. It checks personal exclusions/bookmarks, no repeats across the initial full pool, actual save persistence, empty and guest states, all four distinct scenes in light/dark at 320/390/768/1440, centered winners, reduced motion, natural animation completion, skip, resize, keyboard focus, Escape and close during motion. Included in the existing isolated quality workflow. Daily tag, mobile, material design and general responsive UI browser suites also pass after the change.
-
-No schema migration, production database access, deployment, push or new commit is performed as part of this task.
+No schema change or production deployment is part of this redesign.

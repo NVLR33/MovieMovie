@@ -164,7 +164,7 @@ try {
   await poolCount(1);
   assert.equal(await draw(), ids[5]);
   assert.equal(
-    await dialog.locator('.rr-strip').getAttribute('data-phase'),
+    await dialog.locator('.rr-machine').getAttribute('data-phase'),
     'done',
   );
   await dialog
@@ -194,6 +194,12 @@ try {
       );
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        // Browser media-query/visual-viewport updates can trail the resize protocol response.
+        await page.waitForFunction(() => {
+          const el = document.querySelector('dialog.cinema-roulette');
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1;
+        }, null, { timeout: 3000 });
         assert(
           await dialog.evaluate((el) => {
             const r = el.getBoundingClientRect();
@@ -209,12 +215,43 @@ try {
         );
         await dialog.locator('.rr-spin').click();
         await dialog.locator('.rr-result').waitFor();
-        const delta = await dialog.locator('.rr-theatre').evaluate((el) => {
-          const a = el.querySelector('.is-winner').getBoundingClientRect(),
-            b = el.querySelector('.rr-selector').getBoundingClientRect();
-          return Math.abs(a.left + a.width / 2 - b.left - b.width / 2);
-        });
-        assert(delta < 1, `${width} reel winner centered: ${delta}`);
+        const winner = await dialog.locator('.rr-result').getAttribute('data-winner-id');
+        const machine = dialog.locator('.rr-machine');
+        assert.equal(await machine.getAttribute('data-displayed-winner'), winner);
+        assert.equal(await machine.getAttribute('data-machine'), {
+          surprise: 'wheel', unwatched: 'oracle', watchlist: 'slots', evening: 'projector',
+        }[mode]);
+        if (mode === 'surprise') {
+          const sector = dialog.locator('.rr-wheel-sector.is-selected');
+          assert.equal(await sector.getAttribute('data-film-id'), winner);
+          const delta = await dialog.locator('.rr-wheel-disc').evaluate((el) => {
+            const matrix = new DOMMatrix(getComputedStyle(el).transform);
+            const rotation = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+            const selected = el.querySelector('.is-selected');
+            const centre = (Number(selected.dataset.index) + .5) * 360 / el.querySelectorAll('.rr-wheel-sector').length;
+            const angle = ((rotation + centre) % 360 + 360) % 360;
+            return Math.min(angle, 360 - angle);
+          });
+          assert(delta < .01, `${width}: wheel pointer matches winner: ${delta}`);
+        } else if (mode === 'watchlist') {
+          assert.deepEqual(await dialog.locator('.rr-reel-final').evaluateAll((els) => els.map((el) => el.dataset.filmId)), [winner, winner, winner]);
+          for (const reel of await dialog.locator('.rr-reel-window').all()) {
+            const delta = await reel.evaluate((el) => {
+              const a = el.querySelector('.rr-reel-final').getBoundingClientRect(), b = el.getBoundingClientRect();
+              return Math.abs(a.top + a.height / 2 - b.top - b.height / 2);
+            });
+            assert(delta < 1, `${width}: slot winner centered: ${delta}`);
+          }
+        } else if (mode === 'evening') {
+          assert.equal(await dialog.locator('.rr-projection-frame:last-child').getAttribute('data-film-id'), winner);
+          const delta = await dialog.locator('.rr-projector-picture').evaluate((el) => {
+            const a = el.querySelector('.rr-projection-frame:last-child').getBoundingClientRect(), b = el.getBoundingClientRect();
+            return Math.abs(a.top + a.height / 2 - b.top - b.height / 2);
+          });
+          assert(delta < 1.5, `${width}: projector winner aligned: ${delta}`);
+        } else {
+          assert.equal(await dialog.locator('.rr-oracle-vision').getAttribute('data-film-id'), winner);
+        }
       }
       await page.setViewportSize({ width: 768, height: 1100 });
       await dialog.screenshot({
@@ -230,12 +267,25 @@ try {
     .getByRole('button', { name: 'Крутить рулетку', exact: true })
     .click();
   await dialog.locator('.rr-spin').click();
-  await dialog.locator('.rr-strip[data-phase=spinning]').waitFor();
+  await dialog.locator('.rr-machine[data-phase=spinning]').waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog.getByRole('button', { name: 'Пропустить анимацию' }).click();
   await dialog.locator('.rr-result').waitFor();
+  // Every physical model must finish naturally, not only via skip or reduced motion.
+  for (const mode of ['surprise', 'unwatched', 'watchlist', 'evening']) {
+    await setMode(mode);
+    await dialog.getByRole('button', { name: 'Запустить этот киномеханизм', exact: true }).click();
+    await dialog.locator('.rr-machine[data-phase=spinning]').waitFor();
+    assert.equal(await dialog.locator('.rr-spin').isDisabled(), true);
+    assert.equal(await dialog.locator('.rr-machine-trigger').isDisabled(), true);
+    await dialog.locator('.rr-result').waitFor({ timeout: 6000 });
+    assert.equal(await dialog.locator('.rr-machine').getAttribute('data-displayed-winner'), await dialog.locator('.rr-result').getAttribute('data-winner-id'));
+  }
+  // Changing preference in-flight reveals the fixed winner without waiting for a timer.
   await dialog.locator('.rr-spin').click();
-  await dialog.locator('.rr-result').waitFor(); // Natural animation completion, not just skip.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dialog.locator('.rr-result').waitFor({ timeout: 1000 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (let i = 0; i < 18; i++) {
     await page.keyboard.press('Tab');
     assert(
@@ -262,20 +312,22 @@ try {
   await guest.addInitScript(() =>
     localStorage.setItem('mg_season_mode', 'off'),
   );
-  await gp.goto(base);
+  // Root is the guest welcome page; Discover is the public cinematic home.
+  await gp.goto(base + '/discover');
   await gp
     .getByRole('button', { name: 'Крутить рулетку', exact: true })
     .click();
   for (const mode of ['unwatched', 'watchlist']) {
     await gp.locator(`.rr-modes button[data-mode=${mode}]`).click();
     await gp.getByText('Твоя личная подборка', { exact: true }).waitFor();
+    assert.equal(await gp.locator('.rr-machine').getAttribute('data-machine'), mode === 'unwatched' ? 'oracle' : 'slots');
     assert.equal(await gp.locator('.rr-spin').count(), 0);
   }
-  await gp.getByRole('button', { name: 'Войти', exact: true }).click();
+  await gp.locator('dialog.cinema-roulette').getByRole('button', { name: 'Войти', exact: true }).click();
   await gp.getByRole('heading', { name: 'С возвращением!' }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed four-mode roulette: actual watched/watchlist data, runtime and exact filters, no repeats, real bookmarking, guest auth/empty states, four distinct scenes × two themes × four widths, centered winners, immediate reduced-motion, animated skip/resize/Escape/close cleanup. Screenshots /tmp/mm-roulette-screenshots',
+    'Passed four-mode roulette: actual watched/watchlist data, runtime and exact filters, no repeats, real bookmarking, guest auth/empty states, four physical models × two themes × four widths, exact wheel/three-reel/projection winners, immediate and mid-spin reduced-motion, all four natural completions, skip/resize/Escape/close cleanup. Screenshots /tmp/mm-roulette-screenshots',
   );
 } finally {
   await browser.close();

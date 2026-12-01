@@ -1,14 +1,14 @@
 /* Isolated cinema roulette. Four visual identities, no global layout overrides. */
 .cinema-roulette {
-  --rr-color: #a78bfa;
+  --rr-color: #dfbb78;
   --rr-glow: color-mix(in srgb, var(--rr-color) 17%, transparent);
   --rr-step: 116px;
   color: var(--text);
   background: var(--bg);
   border: 1px solid color-mix(in srgb, var(--rr-color) 35%, var(--border));
   border-radius: 24px;
-  width: min(790px, calc(100% - 32px));
-  max-width: 790px;
+  width: min(930px, calc(100% - 32px));
+  max-width: 930px;
   max-height: calc(100dvh - 32px);
   padding: 28px;
   margin: auto;
@@ -23,15 +23,15 @@
 }
 .cinema-roulette[data-mode='unwatched'],
 .rr-modes button[data-mode='unwatched'] {
-  --rr-color: #34d399;
+  --rr-color: #6edacb;
 }
 .cinema-roulette[data-mode='watchlist'],
 .rr-modes button[data-mode='watchlist'] {
-  --rr-color: #f5b95f;
+  --rr-color: #ffbd75;
 }
 .cinema-roulette[data-mode='evening'],
 .rr-modes button[data-mode='evening'] {
-  --rr-color: #818cf8;
+  --rr-color: #a5b4fc;
 }
 .rr-header {
   position: relative;
@@ -164,238 +164,28 @@
   align-items: center;
   margin: 12px 0;
 }
+/* Each scene has its own physical model, not a reskinned horizontal reel. */
 .rr-theatre {
-  height: 220px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--rr-color) 35%, transparent);
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 50% 100%, #50338c66, transparent 70%), #0c0d1b;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 25% 60%, #46333880, transparent 70%), #151014;
   color: #f1edff;
 }
-.rr-scenery {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, #cec4ff99 1px, transparent 1.5px),
-    radial-gradient(circle, #8b77d177 1px, transparent 1.5px);
-  background-size:
-    63px 49px,
-    107px 81px;
-  background-position:
-    7px 14px,
-    39px 31px;
-}
-.rr-scenery > span {
-  position: absolute;
-  right: 28px;
-  top: 24px;
-  font-size: 74px;
-  opacity: 0.15;
-  transform: rotate(-15deg);
-}
-.rr-scenery i {
-  position: absolute;
-  width: 180px;
-  height: 180px;
-  border: 1px solid #ad8df629;
-  border-radius: 50%;
-  left: calc(50% - 90px);
-  top: 20px;
-  transform: rotate(-25deg) scaleX(1.8);
-}
-.rr-scenery i:nth-of-type(2) {
-  transform: rotate(30deg) scaleX(1.8);
-}
-.rr-scenery i:nth-of-type(3) {
-  transform: rotate(90deg) scaleX(1.5);
-}
 .rr-theatre[data-mode='unwatched'] {
-  background: radial-gradient(ellipse at 50% 50%, #064e3b, #061a19);
-}
-.rr-theatre[data-mode='unwatched'] .rr-scenery {
-  background-image:
-    linear-gradient(#34d39912 1px, transparent 1px),
-    linear-gradient(90deg, #34d39912 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: center;
-}
-.rr-theatre[data-mode='unwatched'] .rr-scenery i {
-  border-color: #34d39944;
-  transform: scale(1);
-}
-.rr-theatre[data-mode='unwatched'] .rr-scenery i:nth-of-type(2) {
-  transform: scale(0.65);
-}
-.rr-theatre[data-mode='unwatched'] .rr-scenery i:nth-of-type(3) {
-  transform: scale(1.5);
+  background: radial-gradient(ellipse at 27% 65%, #174e4959, transparent 68%), #091b21;
 }
 .rr-theatre[data-mode='watchlist'] {
-  background: radial-gradient(ellipse at 50% 100%, #6e431b, #21160e);
-}
-.rr-theatre[data-mode='watchlist'] .rr-scenery {
-  background-image: repeating-linear-gradient(
-    90deg,
-    transparent 0 14px,
-    #e8a84a44 14px 22px,
-    transparent 22px 36px
-  );
-  background-size: auto 7px;
-  background-repeat: repeat-x;
-  background-position: 0 9px;
-  border-bottom: 7px dashed #e8a84a33;
-}
-.rr-theatre[data-mode='watchlist'] .rr-scenery i {
-  border-radius: 10px;
-  border: 1px dashed #f5b95f44;
-  transform: rotate(-12deg);
-  height: 120px;
-  top: 50px;
-}
-.rr-theatre[data-mode='watchlist'] .rr-scenery i:nth-of-type(2) {
-  transform: rotate(10deg);
-}
-.rr-theatre[data-mode='watchlist'] .rr-scenery i:nth-of-type(3) {
-  display: none;
+  background: radial-gradient(ellipse at 30% 40%, #8d332b4d, transparent 70%), #211116;
 }
 .rr-theatre[data-mode='evening'] {
-  background: radial-gradient(ellipse at 50% 90%, #312e65, #080d20 75%);
-}
-.rr-theatre[data-mode='evening'] .rr-scenery > span {
-  opacity: 0.45;
-  font-size: 56px;
-  right: 24px;
-  top: 18px;
-  transform: none;
-}
-.rr-theatre[data-mode='evening'] .rr-scenery i {
-  border: 0;
-  border-radius: 50% 50% 0 0;
-  background: #818cf80d;
-  transform: none;
-  top: 90px;
-  width: 80%;
-  left: 10%;
-}
-.rr-theatre[data-mode='evening'] .rr-scenery i:nth-of-type(2) {
-  top: 130px;
-  width: 110%;
-  left: -5%;
-  background: #818cf812;
-}
-.rr-theatre[data-mode='evening'] .rr-scenery i:nth-of-type(3) {
-  display: none;
-}
-.rr-invitation {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 20px;
-  text-align: center;
-}
-.rr-invitation > span {
-  text-transform: uppercase;
-  letter-spacing: 3px;
-  font-size: 9px;
-  color: var(--rr-color);
-  font-weight: 800;
-}
-.rr-invitation b {
-  font-size: clamp(19px, 4vw, 28px);
-  line-height: 1.2;
-}
-.rr-invitation small {
-  font-size: 11px;
-  color: #e0dff1aa;
-  max-width: 260px;
-  line-height: 1.5;
-}
-.rr-window {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 9%,
-    #000 91%,
-    transparent
-  );
-}
-.rr-strip {
-  position: relative;
-  left: 50%;
-  display: flex;
-  width: max-content;
-  height: 100%;
-  align-items: center;
-  transform: translateX(calc(var(--rr-step) * -28.5));
-}
-.rr-strip[data-phase='spinning'] {
-  animation: rr-travel 3s cubic-bezier(0.12, 0.74, 0.12, 1) both;
-  will-change: transform;
-}
-@keyframes rr-travel {
-  from {
-    transform: translateX(calc(var(--rr-step) * -0.5));
-  }
-  to {
-    transform: translateX(calc(var(--rr-step) * -28.5));
-  }
-}
-.rr-slot {
-  width: var(--rr-step);
-  flex: 0 0 var(--rr-step);
-  height: 158px;
-  padding: 0 5px;
-  opacity: 0.6;
-  transform: scale(0.92);
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
-}
-.rr-slot .cinema-poster {
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid #ffffff22;
-}
-.rr-slot.is-winner {
-  opacity: 1;
-  transform: scale(1.03);
-}
-.rr-slot.is-winner .cinema-poster {
-  border-color: var(--rr-color);
-  box-shadow: 0 0 20px var(--rr-glow);
-}
-.rr-selector {
-  position: absolute;
-  inset: 14px auto 28px 50%;
-  transform: translateX(-50%);
-  width: calc(var(--rr-step) - 4px);
-  border: 1px solid var(--rr-color);
-  border-radius: 10px;
-  box-shadow: 0 0 22px var(--rr-glow);
-  pointer-events: none;
-}
-.rr-selector svg {
-  position: absolute;
-  top: -18px;
-  left: calc(50% - 11px);
-  color: var(--rr-color);
+  background: radial-gradient(ellipse at 62% 45%, #353d713d, transparent 70%), #0d1222;
 }
 .rr-skip {
   position: absolute;
-  bottom: 7px;
+  bottom: 5px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
@@ -429,6 +219,20 @@
   background: var(--rr-color);
   color: #0e1422;
   margin-top: 4px;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  box-shadow: 0 0 0 5px var(--bg), 0 -8px 20px var(--bg);
+}
+.rr-preview-note {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+  margin-bottom: 9px;
+}
+.rr-status {
+  overflow-wrap: anywhere;
 }
 .rr-result {
   position: relative;
@@ -589,15 +393,6 @@
   .rr-filter-grid {
     grid-template-columns: 1fr 1fr;
   }
-  .rr-theatre {
-    height: 196px;
-  }
-  .rr-slot {
-    height: 132px;
-  }
-  .rr-selector {
-    inset-block: 15px 28px;
-  }
   .rr-result {
     grid-template-columns: 60px minmax(0, 1fr);
     gap: 10px;
@@ -633,23 +428,20 @@
 }
 @media (forced-colors: active) {
   .rr-modes button[aria-pressed='true'],
-  .rr-selector {
+  .rr-wheel-pointer {
     border: 2px solid Highlight;
   }
-  .rr-scenery {
+  .rr-machine [aria-hidden='true'] {
     display: none;
   }
 }
 .rr-modes button[data-mode='surprise'] {
-  --rr-color: #a78bfa;
+  --rr-color: #dfbb78;
 }
 .rr-modes button > span svg {
   color: var(--rr-color);
 }
-.rr-scenery > span svg {
-  width: 1em;
-  height: 1em;
-}
+
 .rr-result .rr-kicker {
   display: inline-flex;
   align-items: center;

@@ -183,6 +183,36 @@ try {
       .getAttribute('aria-current'),
     'page',
   );
+  // The desktop context portal mounts even though its mobile slot is hidden.
+  // It must not pull the level out of the search row after the poster scrolls away.
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+    }, theme);
+    for (const width of [320, 360, 390, 600, 760]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.locator('.movie-context-bar').waitFor({ state: 'attached' });
+      await page.waitForFunction(() => {
+        const poster = document.querySelector('.detail-poster');
+        return poster && poster.getBoundingClientRect().bottom < 0;
+      });
+      const chip = await page.locator('.hud-xp-chip').boundingBox();
+      const searchRow = await page.locator('.top-search').boundingBox();
+      const input = await search.boundingBox();
+      assert(chip && searchRow && input);
+      assert(
+        Math.abs(chip.y - searchRow.y) <= 1 &&
+          chip.y + chip.height <= searchRow.y + searchRow.height + 1,
+        `${theme}/${width}: level must stay in the search row after scroll`,
+      );
+      assert(
+        input.x + input.width <= chip.x,
+        `${theme}/${width}: level must not overlap search input`,
+      );
+    }
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   for (const width of [320, 390, 600, 760]) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(() => scrollTo(0, 700));
