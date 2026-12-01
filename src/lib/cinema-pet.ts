@@ -2,8 +2,17 @@ import { popcornAccrual, type PopcornEconomy, type PopcornEntry } from './popcor
 
 // All prices/rewards are server-owned. Popcorn is a game currency, never money or user XP.
 export const PET_LEVEL_XP = [0, 30, 80, 160, 280, 440, 650, 950, 1350, 1900, 2600, 3500] as const;
-export const PET_STAGE_LEVELS = [1, 3, 5, 7, 9, 12] as const;
-export const PET_STAGE_NAMES = ['Зёрнышко', 'Первый хлопок', 'Попкорныш', 'Киноспутник', 'Звезда сеанса', 'Легенда экрана'] as const;
+// A new visual form at each existing level; earned XP and the level-12 finale do not move.
+export const PET_STAGE_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+export const PET_STAGE_NAMES = ['Зёрнышко', 'Искорка', 'Первый хлопок', 'Пушистик', 'Попкорныш', 'Искатель историй', 'Киноспутник', 'Хранитель плёнки', 'Звезда сеанса', 'Создатель миров', 'Мастер экрана', 'Легенда экрана'] as const;
+export const PET_FORM_DETAILS = [
+  'Тёплое зёрнышко с любопытным взглядом.', 'Скорлупа раскрывается, появляется первый хохолок.',
+  'Первый пушистый силуэт и маленькие лапки.', 'Пышные завитки и выразительные брови.',
+  'Личный попкорн-стаканчик и ручки.', 'Башмачки и значок исследователя.',
+  'Мягкая накидка для больших приключений.', 'Сумка с киноплёнкой: истории всегда рядом.',
+  'Звёздный ореол первой премьеры.', 'Начинают проявляться черты выбранной ветки.',
+  'Режиссёрская эмблема или пушистый хвост и грива.', 'Режиссёрское кресло и хлопушка — или добрый киномонстр.',
+] as const;
 export type PetBranch = 'director' | 'monster';
 export const PET_ACTIVITY = {
   watch: { label: 'Первый просмотр материала', popcorn: 10, xp: 6, dailyLimit: 5 },
@@ -30,6 +39,15 @@ export const PET_ITEMS = [
   { id: 'accessory:glasses', label: '3D-очки', price: 60 },
   { id: 'accessory:cap', label: 'Режиссёрский берет', price: 180 },
   { id: 'accessory:crown', label: 'Корона кинозвезды', price: 250 },
+  { id: 'accessory:scarf', label: 'Шарф киномана', price: 45 },
+  { id: 'accessory:headphones', label: 'Наушники композитора', price: 90 },
+  { id: 'accessory:flower', label: 'Цветок за ушком', price: 55 },
+  { id: 'accessory:wizard', label: 'Шляпа фантазёра', price: 140 },
+  { id: 'accessory:detective', label: 'Шляпа детектива', price: 160 },
+  { id: 'accessory:astronaut', label: 'Шлем космонавта', price: 220 },
+  { id: 'theme:velvet', label: 'Бархатная премьера', price: 160 },
+  { id: 'theme:garden', label: 'Летний кинотеатр', price: 200 },
+  { id: 'theme:noir', label: 'Чёрно-белый сеанс', price: 240 },
 ] as const;
 export const PET_QUESTS = [
   { id: 'watch', label: 'Открой новую историю', target: 1, popcorn: 6, xp: 12 },
@@ -47,7 +65,7 @@ export function petProgress(experience: number) {
 }
 export function petStageName(experience: number, branch: PetBranch) {
   const { stage } = petProgress(experience);
-  return stage === 5 ? (branch === 'director' ? 'Режиссёр легенд' : 'Кино-монстр') : PET_STAGE_NAMES[stage];
+  return stage === PET_STAGE_LEVELS.length - 1 ? (branch === 'director' ? 'Режиссёр легенд' : 'Кино-монстр') : PET_STAGE_NAMES[stage];
 }
 export function petProduction(lastCollectedAt: Date | string | null, projectorLevel: number, now = new Date()) {
   const { rate, pending, capacity } = popcornAccrual(lastCollectedAt, projectorLevel, now);

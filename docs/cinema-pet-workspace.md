@@ -28,3 +28,21 @@ The wallet keeps its savings goal, weekly/lifetime totals, weekly and lifetime r
 - The full pet browser scenario and 200-case layout matrix passed; dark/light mobile and desktop captures were also reviewed. Button-content geometry excludes the shared decorative shimmer pseudo-element, whose intentionally offscreen animation is not text clipping.
 
 No database migrations, merge, or deployment were performed for this phase.
+
+## Detailed companion and evolution
+
+- Twelve visual forms, one per **existing** level. XP thresholds and the level-12 finale remain unchanged; older pets keep their earned progress. The evolution desk offers explicitly labelled previews of locked forms, not a way to equip or unlock them.
+- Layered SVG art includes gradients, facial expressions, curls, hands/feet, badges, cape, film bag, halo and separate director/monster details. Static art is the default for public cards, fitting-room tiles and the evolution gallery.
+- Six unlimited local reactions: petting (also by tapping the character), high-five, hop, dance, peekaboo and rest. Five keyboard-accessible tickets form a repeatable untimed mini-game. **Neither free play nor previews make API mutations, spend currency or grant XP/popcorn.** Daily server care remains separate.
+- Successful server acknowledgements cue feeding, celebration or outfit poses; failed requests never manufacture rewards. Idle breathing, blinking, waving, dancing, hopping, dozing, tail/tuft motion and reaction particles respect reduced motion, a persisted local pause control, page visibility and viewport visibility. Pointer gaze is bounded and animation-frame throttled; touch/reduced-motion users do not need pointer tracking.
+- Six added accessories: scarf (45), headphones (90), flower (55), wizard hat (140), detective hat (160), astronaut helmet (220). Three added themes: velvet (160), garden (200), noir (240). All prices are popcorn; existing generic server ownership and transaction checks validate the expanded shared allowlist. There are now ten accessories and six paid themes in total, with one accessory slot as before.
+- The fitting room previews any item for free before purchase. Previewing never purchases/equips it; owned equipment, sufficient funds and authoritative prices are still checked on the server. Existing names, privacy setting, final branch and classic/no-accessory resets remain available.
+
+### Companion validation
+
+- `npm test`: **422 passing tests**, including all twelve XP boundaries, both branches, all accessory renderings, bounded ticket progress and reward-free reaction policy.
+- `npm run test:wallet`: passed the real API/PGlite transaction, reconciliation, security and migration regression suite.
+- `npm run test:pet:browser`: passed real owner/guest API and UI flows, keyboard ticket game with no economy writes, free fitting/locked-form previews, new purchases and insufficient-funds/unowned-equipment rejection, persistence, motion pause/reduced-motion and the full **5 themes × 8 widths × 5 desks** layout matrix.
+- Dark/light desktop/mobile companion screenshots and a complete forms/accessories render were visually reviewed; scratch renders/screenshots remain outside the tracked source.
+- Optional `PET_LAYOUT_QUICK=1` narrows only the responsive matrix to dark/light at 390/1440 for iterative screenshot work; the default suite always uses the full matrix. Persistence checks precede the matrix because the software-rendered headless browser can stop delivering animation frames after many repeated viewport changes.
+- Typecheck, production build and ESLint passed; the repository retains an unrelated `wrapped-share.tsx` image-optimization warning. No new schema migration is required.

@@ -16,6 +16,9 @@ import {
   Target,
 } from "lucide-react";
 import CinemaPetArt from "./cinema-pet-art";
+import PetCompanion from "./pet-companion";
+import { PetEvolutionRoad, PetFittingRoom } from "./pet-customization";
+import { petMutationReaction, type PetInteraction } from "@/lib/pet-companion";
 import PopcornWallet from "./popcorn-wallet";
 import { petCareState } from "@/lib/cinema-pet-workspace";
 import { popcornAccrual } from "@/lib/popcorn-economy";
@@ -23,10 +26,7 @@ import {
   PET_ACTIVITY,
   PET_CARE,
   PET_ITEMS,
-  PET_LEVEL_XP,
   PET_QUESTS,
-  PET_STAGE_LEVELS,
-  PET_STAGE_NAMES,
   PET_UPGRADES,
   petProgress,
   petStageName,
@@ -40,6 +40,8 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [tab, setTab] = useState("care");
+  const [previewItem, setPreviewItem] = useState<string | null>(null);
+  const [cue, setCue] = useState({ serial: 0, kind: "idle" as PetInteraction });
   const [receivedAt, setReceivedAt] = useState(0);
   const [clock, setClock] = useState(0);
   const pending = useRef(false);
@@ -112,6 +114,8 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не удалось сохранить");
       setPet(data.pet);
+      const kind = petMutationReaction(body);
+      if (kind) setCue((current) => ({ serial: current.serial + 1, kind }));
       setReceivedAt(Date.now());
       setClock(Date.now());
       setMessage(
@@ -175,7 +179,7 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
       label: "Развитие",
       icon: BookOpen,
       title: "У каждой легенды есть начало",
-      note: "Шесть форм, двенадцать уровней и ваша общая история.",
+      note: "Двенадцать форм, две ветки и ваша общая история.",
     },
   ];
   const activeSection = tabs.find((item) => item.id === tab)!;
@@ -232,7 +236,7 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
               помоги ему стать Режиссёром легенд или Кино-монстром.
             </p>
             <ul>
-              <li>12 уровней и 6 форм, два финальных образа.</li>
+              <li>12 уровней и 12 форм, два финальных образа.</li>
               <li>Домашний проектор накапливает попкорн до 24 часов.</li>
               <li>Питомец не голодает, не умирает и не теряет прогресс.</li>
             </ul>
@@ -262,7 +266,11 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                 </span>
                 <b>LVL {progress.level}</b>
               </div>
-              <CinemaPetArt {...pet} />
+              <PetCompanion
+                key={cue.serial}
+                pet={pet}
+                initialAction={cue.kind}
+              />
               <div className="pet-nameplate">
                 <h3>{pet.name}</h3>
                 <p>{petStageName(pet.experience, pet.branch)}</p>
@@ -593,6 +601,11 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
             )}
             {tab === "shop" && (
               <>
+                <PetFittingRoom
+                  pet={pet}
+                  itemId={previewItem}
+                  reset={() => setPreviewItem(null)}
+                />
                 <p className="pet-small-note">
                   Только оформление: предметы не дают преимуществ в общем
                   рейтинге. Покупка сразу примеряет предмет; повторно платить не
@@ -631,7 +644,12 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                         key={item.id}
                         className={`pet-shop-item ${item.id.startsWith("theme:") ? `pet-theme-${item.id.split(":")[1]}` : ""}`}
                       >
-                        <div className="pet-shop-preview">
+                        <button
+                          type="button"
+                          className="pet-shop-preview pet-tryon"
+                          aria-label={`Примерить: ${item.label}`}
+                          onClick={() => setPreviewItem(item.id)}
+                        >
                           {item.id.startsWith("accessory:") ? (
                             <CinemaPetArt
                               experience={pet.experience}
@@ -644,11 +662,11 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                               {item.label}
                             </span>
                           )}
-                        </div>
+                        </button>
                         <h4>{item.label}</h4>
                         <button
                           type="button"
-                          className="outline-btn small"
+                          className="outline-btn small pet-purchase"
                           disabled={
                             busy ||
                             equipped ||
@@ -677,29 +695,7 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
               <div className="pet-journey-layout">
                 <div>
                   <h3>От зёрнышка до большой премьеры</h3>
-                  <div className="pet-evolution-road">
-                    {PET_STAGE_LEVELS.map((level, stage) => (
-                      <div
-                        key={level}
-                        className={progress.stage >= stage ? "is-open" : ""}
-                      >
-                        <CinemaPetArt
-                          experience={PET_LEVEL_XP[level - 1]}
-                          branch={pet.branch}
-                        />
-                        <b>
-                          {stage === 5
-                            ? pet.branch === "director"
-                              ? "Режиссёр легенд"
-                              : "Кино-монстр"
-                            : PET_STAGE_NAMES[stage]}
-                        </b>
-                        <small>
-                          Уровень {level} · {PET_LEVEL_XP[level - 1]} опыта
-                        </small>
-                      </div>
-                    ))}
-                  </div>
+                  <PetEvolutionRoad pet={pet} />
                 </div>
                 <div>
                   <h3>Журнал последних действий</h3>
