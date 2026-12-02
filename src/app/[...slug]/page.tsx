@@ -27,6 +27,10 @@ export async function generateMetadata({
   if (slug?.[0] === 'discover') return { title: 'Открывай кино | moviemovie', description: 'Истории на вечер, подборки и открытия из каталога moviemovie.', alternates: { canonical: `${SITE_URL}/discover` } };
   if (slug?.[0] === 'showtimes') return { title: 'Афиша и сеансы в твоём городе | moviemovie', description: 'Сеансы кинотеатров по выбранному городу. Даты, кинотеатры и данные внешнего источника.', alternates: { canonical: `${SITE_URL}/showtimes` } };
 
+  if (slug?.[0] === 'premiere') return { title: 'День премьеры moviemovie · 30 сентября', description: 'День рождения moviemovie: общая капсула кинорекомендаций, истории участников и встреча каждый год 30 сентября.', alternates: { canonical: `${SITE_URL}/premiere` } };
+
+  if (slug?.[0] === 'birthdays') return { title: 'Именинники месяца | moviemovie', description: 'Созвездие именинников moviemovie и ближайшие дни рождения друзей. Только с согласия участников.', alternates: { canonical: `${SITE_URL}/birthdays` } };
+
   if (slug?.[0] === 'world') return { title: 'Кино-карта мира | moviemovie', description: 'Исследуй кино по странам производства. Цветная карта каталога и личная география просмотров.', alternates: { canonical: `${SITE_URL}/world` } };
 
   if (slug?.[0] === 'top') {

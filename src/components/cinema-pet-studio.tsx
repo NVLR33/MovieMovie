@@ -79,7 +79,11 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
         setRevision((r) => r + 1);
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    window.addEventListener("mg-birthday-updated", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("mg-birthday-updated", refresh);
+    };
   }, []);
   useEffect(() => {
     const timer = setInterval(() => {

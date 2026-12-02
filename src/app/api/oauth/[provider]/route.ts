@@ -4,9 +4,13 @@ import { databaseErrorCode, isAuthSchemaError } from '@/lib/auth-errors';
 import { RequestError, isDatabaseFailure } from '@/lib/request-validation';
 import { randomBytes, randomUUID } from 'crypto';
 import { db } from '@/db';
-import { users } from '@/db/schema';
+import { users, accountIdentities } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { setSession } from '@/lib/auth';
+import { setSession, getUser, accountSession } from '@/lib/auth';
+import {
+  beginYandexLink,
+  finishYandexLink,
+} from '@/lib/account-methods-server';
 
 export const dynamic = 'force-dynamic';
 const STATE_COOKIE = 'mg_oauth_yandex';
@@ -21,9 +25,9 @@ function redirect(url: URL | string) {
   response.headers.set('Referrer-Policy', 'no-referrer');
   return response;
 }
-function failure(baseUrl: string, reason: string) {
-  const url = new URL('/', baseUrl);
-  url.searchParams.set('auth', reason);
+function failure(baseUrl: string, reason: string, linking = false) {
+  const url = new URL(linking ? '/profile?section=security' : '/', baseUrl);
+  url.searchParams.set(linking ? 'linkError' : 'auth', reason);
   const response = redirect(url);
   response.cookies.set(STATE_COOKIE, '', {
     path: '/',
@@ -73,19 +77,23 @@ export async function GET(
   { params }: { params: Promise<{ provider: string }> },
 ) {
   const { provider } = await params;
+  const linking =
+    req.nextUrl.searchParams.has('link') ||
+    Boolean(req.nextUrl.searchParams.get('state')?.startsWith('link.'));
   let baseUrl: string;
   try {
     baseUrl = oauthSiteOrigin();
   } catch {
     console.error('[OAUTH] Invalid site URL configuration');
-    return failure('https://moviemovie.ru', 'config');
+    return failure('https://moviemovie.ru', 'config', linking);
   }
-  if (provider !== 'yandex') return failure(baseUrl, 'provider');
+  const fail = (reason: string) => failure(baseUrl, reason, linking);
+  if (provider !== 'yandex') return fail('provider');
   const clientId = process.env.YANDEX_CLIENT_ID?.trim();
   const clientSecret = process.env.YANDEX_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     console.error('[OAUTH] Yandex credentials not configured');
-    return failure(baseUrl, 'config');
+    return fail('config');
   }
   const redirectUri = `${baseUrl}/api/oauth/yandex`;
   // Host remains external behind reverse proxies whose internal URL uses HTTP/localhost.
@@ -95,8 +103,30 @@ export async function GET(
     req.nextUrl.searchParams.has('code') ||
     req.nextUrl.searchParams.has('error');
   if (!isCallback) {
-    if (requestHost !== canonicalHost) return redirect(redirectUri);
-    const state = randomBytes(32).toString('hex');
+    if (requestHost !== canonicalHost) {
+      const canonical = new URL(redirectUri);
+      if (linking)
+        canonical.searchParams.set(
+          'link',
+          req.nextUrl.searchParams.get('link') || '',
+        );
+      return redirect(canonical);
+    }
+    const state = (linking ? 'link.' : '') + randomBytes(32).toString('hex');
+    if (linking) {
+      try {
+        const user = await getUser();
+        if (!user) return fail('session');
+        await beginYandexLink(
+          user.id,
+          await accountSession(user),
+          req.nextUrl.searchParams.get('link') || '',
+          state,
+        );
+      } catch {
+        return fail('expired');
+      }
+    }
     const url = new URL('https://oauth.yandex.ru/authorize');
     url.searchParams.set('client_id', clientId);
     url.searchParams.set('response_type', 'code');
@@ -122,18 +152,17 @@ export async function GET(
     !validOAuthState(savedState, receivedState)
   ) {
     console.warn('[OAUTH] State/origin verification failed');
-    return failure(baseUrl, 'state');
+    return fail('state');
   }
   if (req.nextUrl.searchParams.has('error')) {
-    return failure(
-      baseUrl,
+    return fail(
       req.nextUrl.searchParams.get('error') === 'access_denied'
         ? 'cancelled'
         : 'token',
     );
   }
   const code = req.nextUrl.searchParams.get('code');
-  if (!code || code.length > 4096) return failure(baseUrl, 'token');
+  if (!code || code.length > 4096) return fail('token');
   let stage: 'token' | 'profile' | 'database' | 'session' = 'token';
   const requestId = randomUUID();
   try {
@@ -175,19 +204,54 @@ export async function GET(
     )
       throw new OAuthFailure('profile');
     stage = 'database';
+    if (linking) {
+      const user = await getUser();
+      if (!user) return fail('session');
+      await finishYandexLink(
+        user.id,
+        await accountSession(user),
+        receivedState!,
+        providerId,
+      );
+      const response = redirect(
+        new URL('/profile?section=security&linked=yandex', baseUrl),
+      );
+      response.cookies.set(STATE_COOKIE, '', {
+        path: '/',
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: new URL(baseUrl).protocol === 'https:',
+      });
+      return response;
+    }
+    const [identity] = await db
+      .select({ userId: accountIdentities.userId })
+      .from(accountIdentities)
+      .where(
+        and(
+          eq(accountIdentities.provider, 'yandex'),
+          eq(accountIdentities.subject, providerId),
+        ),
+      )
+      .limit(1);
     let [u] = await db
       .select()
       .from(users)
       .where(
-        and(eq(users.provider, 'yandex'), eq(users.providerId, providerId)),
+        identity
+          ? eq(users.id, identity.userId)
+          : and(eq(users.provider, 'yandex'), eq(users.providerId, providerId)),
       )
       .limit(1);
-    if (!u)
-      [u] = await db
-        .select()
+    if (!u) {
+      const [occupied] = await db
+        .select({ id: users.id })
         .from(users)
         .where(eq(users.email, email))
         .limit(1);
+      if (occupied) return fail('account');
+    }
     if (!u) {
       const name = [info.display_name, info.login].find(
         (value) => typeof value === 'string' && value.trim(),
@@ -220,10 +284,31 @@ export async function GET(
         [u] = await db
           .select()
           .from(users)
-          .where(eq(users.email, email))
+          .where(
+            and(eq(users.provider, 'yandex'), eq(users.providerId, providerId)),
+          )
           .limit(1);
       if (!u) throw new Error('account_creation_failed');
     }
+    await db.transaction(async (tx) => {
+      // Legacy/provider account resolution is not allowed to steal a linked identity.
+      const [saved] = await tx
+        .select()
+        .from(accountIdentities)
+        .where(
+          and(
+            eq(accountIdentities.provider, 'yandex'),
+            eq(accountIdentities.subject, providerId),
+          ),
+        )
+        .limit(1);
+      if (saved && saved.userId !== u.id)
+        throw new RequestError('Identity conflict', 409);
+      if (!saved)
+        await tx
+          .insert(accountIdentities)
+          .values({ userId: u.id, provider: 'yandex', subject: providerId });
+    });
     stage = 'session';
     await setSession(u.id);
     const response = redirect(new URL('/', baseUrl));
@@ -240,15 +325,17 @@ export async function GET(
       ? 'schema'
       : error instanceof OAuthFailure
         ? error.reason
-        : error instanceof RequestError && error.status === 403
-          ? 'blocked'
-          : isDatabaseFailure(error)
-            ? 'database'
-            : stage === 'session'
-              ? 'session'
-              : stage === 'database'
-                ? 'database'
-                : stage;
+        : error instanceof RequestError && error.status === 409
+          ? 'account'
+          : error instanceof RequestError && error.status === 403
+            ? 'blocked'
+            : isDatabaseFailure(error)
+              ? 'database'
+              : stage === 'session'
+                ? 'session'
+                : stage === 'database'
+                  ? 'database'
+                  : stage;
     // No error objects: database errors can contain SQL/PII, provider errors can
     // contain authorization codes, access tokens or application secrets.
     console.error('[OAUTH] Login failed', {
@@ -257,6 +344,6 @@ export async function GET(
       reason,
       sqlState: databaseErrorCode(error),
     });
-    return failure(baseUrl, reason);
+    return fail(reason);
   }
 }

@@ -69,3 +69,13 @@ export function publicUser(user: typeof users.$inferSelect | null) {
   void providerId;
   return safe;
 }
+
+/** Link grants are tied to this exact signed session, not just a user id. */
+export async function accountSession(user: typeof users.$inferSelect) {
+  const token = (await cookies()).get('mg_session')?.value;
+  if (!token) throw new RequestError('Войди в аккаунт',401);
+  const {payload} = await jwtVerify(token,getSecret(),{algorithms:['HS256']});
+  if (payload.id!==user.id || !sessionIsCurrent(user,payload.sv)) throw new RequestError('Сессия устарела. Войди снова.',401);
+  return { hash:createHash('sha256').update(token).digest('hex'), version:user.sessionVersion,
+    recent: typeof payload.iat==='number' && Date.now()/1000-payload.iat<=600 && payload.iat<=Date.now()/1000+60 };
+}

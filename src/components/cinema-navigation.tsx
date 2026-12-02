@@ -67,7 +67,7 @@ export default function CinemaNavigation({
       ? ["catalog", "top", "showtimes", "world"]
       : space === "library"
         ? ["watchlist", "favorites", "profile", "wrapped"]
-        : ["collab", "friends", "watchroom", "games", "leaderboard"];
+        : ["collab", "friends", "birthdays", "premiere", "watchroom", "games", "leaderboard"];
   const enter = (item: ShellNavItem) => {
     if (item.requiresAuth && !signedIn) auth();
     else go(item.url);

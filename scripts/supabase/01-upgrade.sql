@@ -625,6 +625,162 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzz-birthdays.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzz-birthdays.sql' AND checksum <> 'c096d1a17ade20e3848367a846a6b7715a6b588e7d342603f4113e97f3dabf75') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzz-birthdays.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzz-birthdays.sql') THEN
+    EXECUTE $file_c096d1a17ade20e3$
+-- Private day/month only: no birth year or age is collected.
+CREATE TABLE IF NOT EXISTS mg_birthday_profiles (
+  user_id integer PRIMARY KEY REFERENCES mg_users(id) ON DELETE CASCADE,
+  day integer, month integer,
+  visibility text NOT NULL DEFAULT 'hidden' CONSTRAINT mg_birthday_visibility_valid CHECK (visibility IN ('hidden','friends','all')),
+  calendar boolean NOT NULL DEFAULT false,
+  timezone text NOT NULL DEFAULT 'UTC', festive boolean NOT NULL DEFAULT true,
+  changed_at timestamptz, seen_year integer,
+  CONSTRAINT mg_birthday_date_valid CHECK ((day IS NULL AND month IS NULL) OR (day IS NOT NULL AND month IS NOT NULL AND month BETWEEN 1 AND 12 AND day BETWEEN 1 AND CASE WHEN month=2 THEN 29 WHEN month IN (4,6,9,11) THEN 30 ELSE 31 END))
+);
+CREATE INDEX IF NOT EXISTS mg_birthday_month_user ON mg_birthday_profiles(month,user_id);
+CREATE TABLE IF NOT EXISTS mg_birthday_awards (
+  id serial PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  year integer NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_birthday_award_unique ON mg_birthday_awards(user_id,year);
+ALTER TABLE mg_birthday_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_birthday_awards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_birthday_profiles,mg_birthday_awards FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_birthday_awards_id_seq FROM PUBLIC;
+DO $birthday_security$
+DECLARE api_role text;
+BEGIN
+  FOREACH api_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=api_role) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_birthday_profiles,mg_birthday_awards FROM %I',api_role);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_birthday_awards_id_seq FROM %I',api_role);
+    END IF;
+  END LOOP;
+END
+$birthday_security$;
+
+$file_c096d1a17ade20e3$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzz-birthdays.sql', 'c096d1a17ade20e3848367a846a6b7715a6b588e7d342603f4113e97f3dabf75');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzz-site-premiere.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzz-site-premiere.sql' AND checksum <> 'd71bfe50b105a6d314766660d5e56860aa38f28b8591b80d134d9b41c642ac85') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzz-site-premiere.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzz-site-premiere.sql') THEN
+    EXECUTE $file_d71bfe50b105a6d3$
+-- September 30, Europe/Moscow. No founding year/age is assumed.
+CREATE TABLE IF NOT EXISTS mg_premiere_preferences (
+  user_id integer PRIMARY KEY REFERENCES mg_users(id) ON DELETE CASCADE,
+  seen_year integer, festive boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS mg_premiere_awards (
+  id serial PRIMARY KEY, user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  year integer NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_premiere_award_unique ON mg_premiere_awards(user_id,year);
+CREATE TABLE IF NOT EXISTS mg_premiere_capsule (
+  id serial PRIMARY KEY, user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  year integer NOT NULL, movie_id integer NOT NULL REFERENCES mg_movies(id) ON DELETE CASCADE,
+  message text NOT NULL CONSTRAINT mg_premiere_message_valid CHECK(char_length(btrim(message)) BETWEEN 10 AND 280),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_premiere_capsule_user_year ON mg_premiere_capsule(user_id,year);
+CREATE INDEX IF NOT EXISTS mg_premiere_capsule_year_id ON mg_premiere_capsule(year,id);
+ALTER TABLE mg_premiere_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_premiere_awards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_premiere_capsule ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_premiere_preferences,mg_premiere_awards,mg_premiere_capsule FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_premiere_awards_id_seq,mg_premiere_capsule_id_seq FROM PUBLIC;
+DO $premiere_security$
+DECLARE api_role text;
+BEGIN
+  FOREACH api_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=api_role) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_premiere_preferences,mg_premiere_awards,mg_premiere_capsule FROM %I',api_role);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_premiere_awards_id_seq,mg_premiere_capsule_id_seq FROM %I',api_role);
+    END IF;
+  END LOOP;
+END
+$premiere_security$;
+
+$file_d71bfe50b105a6d3$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzz-site-premiere.sql', 'd71bfe50b105a6d314766660d5e56860aa38f28b8591b80d134d9b41c642ac85');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzz-account-methods.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzz-account-methods.sql' AND checksum <> '5f12113928fab43f673f1de516a805c5c4f1e136176d09b49f2ef9b15d96658d') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzz-account-methods.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzz-account-methods.sql') THEN
+    EXECUTE $file_5f12113928fab43f$
+-- Additive identities: never merge accounts based on matching emails.
+CREATE TABLE IF NOT EXISTS mg_account_identities (
+ id serial PRIMARY KEY, user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+ provider text NOT NULL, subject text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_identity_subject_unique ON mg_account_identities(provider,subject);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_identity_user_provider_unique ON mg_account_identities(user_id,provider);
+-- Do not silently choose a winner if a legacy database has ambiguous identities.
+INSERT INTO mg_account_identities(user_id,provider,subject)
+ SELECT id,'telegram',telegram_id FROM mg_users WHERE telegram_id IS NOT NULL
+ ON CONFLICT(user_id,provider) DO NOTHING;
+INSERT INTO mg_account_identities(user_id,provider,subject)
+ SELECT id,'yandex',provider_id FROM mg_users WHERE provider='yandex' AND provider_id IS NOT NULL
+ ON CONFLICT(user_id,provider) DO NOTHING;
+CREATE TABLE IF NOT EXISTS mg_account_challenges (
+ id serial PRIMARY KEY, user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+ purpose text NOT NULL, token_hash text NOT NULL, target text NOT NULL, password_hash text,
+ session_hash text NOT NULL, session_version integer NOT NULL,
+ expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ attempts integer NOT NULL DEFAULT 0, sends integer NOT NULL DEFAULT 1, window_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_account_challenge_user_purpose ON mg_account_challenges(user_id,purpose);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_account_challenge_token ON mg_account_challenges(token_hash);
+ALTER TABLE mg_account_identities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_account_challenges ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_account_identities,mg_account_challenges FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_account_identities_id_seq,mg_account_challenges_id_seq FROM PUBLIC;
+DO $account_security$
+DECLARE api_role text;
+BEGIN
+ FOREACH api_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=api_role) THEN
+   EXECUTE format('REVOKE ALL ON TABLE mg_account_identities,mg_account_challenges FROM %I',api_role);
+   EXECUTE format('REVOKE ALL ON SEQUENCE mg_account_identities_id_seq,mg_account_challenges_id_seq FROM %I',api_role);
+  END IF;
+ END LOOP;
+END
+$account_security$;
+
+$file_5f12113928fab43f$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzz-account-methods.sql', '5f12113928fab43f673f1de516a805c5c4f1e136176d09b49f2ef9b15d96658d');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -636,7 +792,11 @@ BEGIN
 -- delete actions, index columns/uniqueness/readiness, named validated CHECKs and required RLS.
 -- Does not compare default values/CHECK expressions or audit every existing RLS policy.
 WITH expected_tables(table_name, rls) AS (VALUES
+  ('mg_account_challenges', false),
+  ('mg_account_identities', false),
   ('mg_admin_audit', true),
+  ('mg_birthday_awards', true),
+  ('mg_birthday_profiles', true),
   ('mg_bookmarks', false),
   ('mg_challenge_progress', false),
   ('mg_challenges', false),
@@ -657,6 +817,9 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_movies', false),
   ('mg_notifications', false),
   ('mg_popcorn_ledger', true),
+  ('mg_premiere_awards', true),
+  ('mg_premiere_capsule', true),
+  ('mg_premiere_preferences', true),
   ('mg_ratings', false),
   ('mg_reactions', false),
   ('mg_realtime_versions', true),
@@ -669,6 +832,24 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_watch_rooms', false),
   ('mg_watches', false)
 ), expected_columns(table_name, column_name, sql_type, not_null, needs_default) AS (VALUES
+  ('mg_account_challenges', 'id', 'integer', true, true),
+  ('mg_account_challenges', 'user_id', 'integer', true, false),
+  ('mg_account_challenges', 'purpose', 'text', true, false),
+  ('mg_account_challenges', 'token_hash', 'text', true, false),
+  ('mg_account_challenges', 'target', 'text', true, false),
+  ('mg_account_challenges', 'password_hash', 'text', false, false),
+  ('mg_account_challenges', 'session_hash', 'text', true, false),
+  ('mg_account_challenges', 'session_version', 'integer', true, false),
+  ('mg_account_challenges', 'expires_at', 'timestamp with time zone', true, false),
+  ('mg_account_challenges', 'created_at', 'timestamp with time zone', true, true),
+  ('mg_account_challenges', 'attempts', 'integer', true, true),
+  ('mg_account_challenges', 'sends', 'integer', true, true),
+  ('mg_account_challenges', 'window_at', 'timestamp with time zone', true, true),
+  ('mg_account_identities', 'id', 'integer', true, true),
+  ('mg_account_identities', 'user_id', 'integer', true, false),
+  ('mg_account_identities', 'provider', 'text', true, false),
+  ('mg_account_identities', 'subject', 'text', true, false),
+  ('mg_account_identities', 'created_at', 'timestamp with time zone', true, true),
   ('mg_admin_audit', 'id', 'integer', true, true),
   ('mg_admin_audit', 'actor_id', 'integer', true, false),
   ('mg_admin_audit', 'actor_name', 'text', true, false),
@@ -678,6 +859,19 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_admin_audit', 'summary', 'text', true, false),
   ('mg_admin_audit', 'details', 'jsonb', true, true),
   ('mg_admin_audit', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_birthday_awards', 'id', 'integer', true, true),
+  ('mg_birthday_awards', 'user_id', 'integer', true, false),
+  ('mg_birthday_awards', 'year', 'integer', true, false),
+  ('mg_birthday_awards', 'created_at', 'timestamp with time zone', true, true),
+  ('mg_birthday_profiles', 'user_id', 'integer', true, false),
+  ('mg_birthday_profiles', 'day', 'integer', false, false),
+  ('mg_birthday_profiles', 'month', 'integer', false, false),
+  ('mg_birthday_profiles', 'visibility', 'text', true, true),
+  ('mg_birthday_profiles', 'calendar', 'boolean', true, true),
+  ('mg_birthday_profiles', 'timezone', 'text', true, true),
+  ('mg_birthday_profiles', 'festive', 'boolean', true, true),
+  ('mg_birthday_profiles', 'changed_at', 'timestamp with time zone', false, false),
+  ('mg_birthday_profiles', 'seen_year', 'integer', false, false),
   ('mg_bookmarks', 'id', 'integer', true, true),
   ('mg_bookmarks', 'user_id', 'integer', true, false),
   ('mg_bookmarks', 'movie_id', 'integer', true, false),
@@ -831,6 +1025,19 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_popcorn_ledger', 'delta', 'integer', true, false),
   ('mg_popcorn_ledger', 'experience_delta', 'integer', true, true),
   ('mg_popcorn_ledger', 'created_at', 'timestamp with time zone', true, true),
+  ('mg_premiere_awards', 'id', 'integer', true, true),
+  ('mg_premiere_awards', 'user_id', 'integer', true, false),
+  ('mg_premiere_awards', 'year', 'integer', true, false),
+  ('mg_premiere_awards', 'created_at', 'timestamp with time zone', true, true),
+  ('mg_premiere_capsule', 'id', 'integer', true, true),
+  ('mg_premiere_capsule', 'user_id', 'integer', true, false),
+  ('mg_premiere_capsule', 'year', 'integer', true, false),
+  ('mg_premiere_capsule', 'movie_id', 'integer', true, false),
+  ('mg_premiere_capsule', 'message', 'text', true, false),
+  ('mg_premiere_capsule', 'created_at', 'timestamp with time zone', true, true),
+  ('mg_premiere_preferences', 'user_id', 'integer', true, false),
+  ('mg_premiere_preferences', 'seen_year', 'integer', false, false),
+  ('mg_premiere_preferences', 'festive', 'boolean', true, true),
   ('mg_ratings', 'id', 'integer', true, true),
   ('mg_ratings', 'user_id', 'integer', true, false),
   ('mg_ratings', 'movie_id', 'integer', true, false),
@@ -901,8 +1108,14 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_watches', 'movie_id', 'integer', true, false),
   ('mg_watches', 'watched_at', 'timestamp without time zone', true, true)
 ), expected_indexes(table_name, index_name, columns, is_unique) AS (VALUES
+  ('mg_account_challenges', 'mg_account_challenge_user_purpose', 'user_id,purpose', true),
+  ('mg_account_challenges', 'mg_account_challenge_token', 'token_hash', true),
+  ('mg_account_identities', 'mg_identity_subject_unique', 'provider,subject', true),
+  ('mg_account_identities', 'mg_identity_user_provider_unique', 'user_id,provider', true),
   ('mg_admin_audit', 'mg_admin_audit_actor_date', 'actor_id,created_at', false),
   ('mg_admin_audit', 'mg_admin_audit_action_date', 'action,created_at', false),
+  ('mg_birthday_awards', 'mg_birthday_award_unique', 'user_id,year', true),
+  ('mg_birthday_profiles', 'mg_birthday_month_user', 'month,user_id', false),
   ('mg_bookmarks', 'mg_bookmark_unique', 'user_id,movie_id', true),
   ('mg_comments', 'mg_comment_movie_date', 'movie_id,created_at', false),
   ('mg_episode_ratings', 'mg_episode_rating_unique', 'user_id,episode_id', true),
@@ -917,6 +1130,9 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_popcorn_ledger', 'mg_popcorn_source_unique', 'user_id,source_key', true),
   ('mg_popcorn_ledger', 'mg_popcorn_user_day', 'user_id,created_at', false),
   ('mg_popcorn_ledger', 'mg_popcorn_user_history', 'user_id,id', false),
+  ('mg_premiere_awards', 'mg_premiere_award_unique', 'user_id,year', true),
+  ('mg_premiere_capsule', 'mg_premiere_capsule_user_year', 'user_id,year', true),
+  ('mg_premiere_capsule', 'mg_premiere_capsule_year_id', 'year,id', false),
   ('mg_ratings', 'mg_rating_unique', 'user_id,movie_id', true),
   ('mg_ratings', 'mg_rating_movie_value', 'movie_id,value', false),
   ('mg_reactions', 'mg_reaction_unique', 'user_id,comment_id', true),
@@ -929,8 +1145,16 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_watches', 'mg_watch_user_date', 'user_id,watched_at', false),
   ('mg_watches', 'mg_watch_movie', 'movie_id', false)
 ), expected_keys(table_name, key_type, columns, foreign_table, foreign_columns, delete_action) AS (VALUES
+  ('mg_account_challenges', 'p', 'id', '', '', ''),
+  ('mg_account_challenges', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_account_identities', 'p', 'id', '', '', ''),
+  ('mg_account_identities', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_admin_audit', 'p', 'id', '', '', ''),
   ('mg_admin_audit', 'f', 'actor_id', 'mg_users', 'id', 'a'),
+  ('mg_birthday_awards', 'p', 'id', '', '', ''),
+  ('mg_birthday_awards', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_birthday_profiles', 'p', 'user_id', '', '', ''),
+  ('mg_birthday_profiles', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_bookmarks', 'p', 'id', '', '', ''),
   ('mg_bookmarks', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_bookmarks', 'f', 'movie_id', 'mg_movies', 'id', 'a'),
@@ -982,6 +1206,13 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_notifications', 'f', 'actor_id', 'mg_users', 'id', 'a'),
   ('mg_popcorn_ledger', 'p', 'id', '', '', ''),
   ('mg_popcorn_ledger', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_premiere_awards', 'p', 'id', '', '', ''),
+  ('mg_premiere_awards', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_premiere_capsule', 'p', 'id', '', '', ''),
+  ('mg_premiere_capsule', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_premiere_capsule', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
+  ('mg_premiere_preferences', 'p', 'user_id', '', '', ''),
+  ('mg_premiere_preferences', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_ratings', 'p', 'id', '', '', ''),
   ('mg_ratings', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_ratings', 'f', 'movie_id', 'mg_movies', 'id', 'a'),
@@ -1010,6 +1241,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_watches', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_watches', 'f', 'movie_id', 'mg_movies', 'id', 'a')
 ), expected_checks(table_name, check_name) AS (VALUES
+  ('mg_birthday_profiles', 'mg_birthday_date_valid'),
+  ('mg_birthday_profiles', 'mg_birthday_visibility_valid'),
   ('mg_cinema_pets', 'mg_pet_balance_valid'),
   ('mg_cinema_pets', 'mg_pet_experience_valid'),
   ('mg_cinema_pets', 'mg_pet_projector_valid'),
@@ -1018,6 +1251,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_cinema_pets', 'mg_pet_branch_valid'),
   ('mg_cinema_pets', 'mg_pet_name_valid'),
   ('mg_episode_ratings', 'mg_episode_rating_valid'),
+  ('mg_premiere_capsule', 'mg_premiere_message_valid'),
   ('mg_realtime_versions', 'mg_realtime_audience_valid'),
   ('mg_realtime_versions', 'mg_realtime_revision_valid'),
   ('mg_season_ratings', 'mg_season_rating_valid'),

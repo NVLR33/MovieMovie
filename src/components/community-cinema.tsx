@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import {
+  Cake,
   ArrowUpRight,
   Check,
   Eye,
@@ -26,7 +27,7 @@ export function CommunityNavigation({
   active,
   go,
 }: {
-  active: 'people' | 'leaders' | 'profile' | 'chat';
+  active: 'people' | 'leaders' | 'profile' | 'chat' | 'birthdays';
   go: (href: string) => void;
 }) {
   return (
@@ -43,6 +44,12 @@ export function CommunityNavigation({
           label: 'Зрители в цифрах',
           icon: Trophy,
           active: active === 'leaders',
+        },
+        {
+          href: '/birthdays',
+          label: 'Именинники',
+          icon: Cake,
+          active: active === 'birthdays',
         },
         {
           href: '/chat',

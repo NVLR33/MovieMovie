@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import { wrappedPosterSource } from "@/lib/wrapped-poster";
 import { cinemaYearCard } from "@/lib/cinema-year";
 import { trapDialogFocus } from "@/lib/dialog-focus";
 import type { WrappedData } from "./wrapped-experience";
@@ -121,22 +122,24 @@ function wrapText(
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!src) return resolve(null);
-
     const image = new window.Image();
-    image.crossOrigin = "anonymous";
-
-    const timeout = window.setTimeout(() => resolve(null), 5000);
-
-    image.onload = () => {
+    let settled = false;
+    const finish = (value: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timeout);
-      resolve(image);
+      image.onload = null;
+      image.onerror = null;
+      resolve(value);
     };
-
-    image.onerror = () => {
-      window.clearTimeout(timeout);
-      resolve(null);
-    };
-
+    const timeout = window.setTimeout(() => {
+      finish(null);
+      image.src = "";
+    }, 15000);
+    image.referrerPolicy = "no-referrer";
+    image.onload = () =>
+      finish(image.naturalWidth && image.naturalHeight ? image : null);
+    image.onerror = () => finish(null);
     image.src = src;
   });
 }
@@ -167,6 +170,7 @@ function drawPoster(
   y: number,
   width: number,
   height: number,
+  title = "Постер недоступен",
 ) {
   ctx.save();
 
@@ -184,16 +188,9 @@ function drawPoster(
     ctx.fillStyle = gradient;
     ctx.fillRect(x, y, width, height);
 
-    text(
-      ctx,
-      "MOVIE",
-      x + width / 2,
-      y + height / 2,
-      24,
-      "#a8a8ba",
-      900,
-      "center",
-    );
+    ctx.fillStyle = "#dedee8";
+    ctx.font = "700 21px Arial, sans-serif";
+    wrapText(ctx, title, x + 12, y + height / 2 - 20, width - 24, 28, 3);
   }
 
   ctx.restore();
@@ -207,6 +204,7 @@ async function generateWrappedImage(
   data: WrappedData,
   format: Format,
   card: CardType,
+  missing: string[],
 ): Promise<Blob> {
   const { width: W, height: H } = FORMATS[format];
 
@@ -271,41 +269,88 @@ async function generateWrappedImage(
   const top = story ? 350 : compact ? 265 : 295;
 
   if (card === "summary") {
-    text(ctx, "ЭТО БЫЛО", M, top, 74, white);
-    text(ctx, "КИНО.", M, top + 107, 125, lime);
+    const headingY = compact ? 235 : top;
+    text(ctx, "ЭТО БЫЛО", M, headingY, compact ? 60 : 74, white);
+    text(
+      ctx,
+      "КИНО.",
+      M,
+      headingY + (compact ? 90 : 107),
+      compact ? 100 : 125,
+      lime,
+    );
 
-    text(ctx, `@${data.username}`, M, top + 185, 33, muted);
+    text(
+      ctx,
+      `@${data.username}`,
+      M,
+      headingY + (compact ? 153 : 185),
+      compact ? 28 : 33,
+      muted,
+    );
 
-    const statsY = story ? top + 350 : top + 280;
+    const statsY = compact ? 440 : story ? top + 350 : top + 280;
+    const statsHeight = compact ? 140 : 180;
+    const numberOffset = compact ? 75 : 92;
+    const labelOffset = compact ? 108 : 137;
 
     const statWidth = (W - M * 2 - 28) / 2;
 
-    roundedRect(ctx, M, statsY, statWidth, 180, 24, "#292b37");
+    roundedRect(ctx, M, statsY, statWidth, statsHeight, 24, "#292b37");
 
-    roundedRect(ctx, M + statWidth + 28, statsY, statWidth, 180, 24, "#292b37");
+    roundedRect(
+      ctx,
+      M + statWidth + 28,
+      statsY,
+      statWidth,
+      statsHeight,
+      24,
+      "#292b37",
+    );
 
-    text(ctx, nf.format(data.watches), M + 30, statsY + 92, 67, white);
+    text(
+      ctx,
+      nf.format(data.watches),
+      M + 30,
+      statsY + numberOffset,
+      67,
+      white,
+    );
 
-    text(ctx, "ПРОСМОТРОВ", M + 30, statsY + 137, 20, muted);
+    text(ctx, "ПРОСМОТРОВ", M + 30, statsY + labelOffset, 20, muted);
 
-    text(ctx, nf.format(data.hours), M + statWidth + 58, statsY + 92, 67, lime);
+    text(
+      ctx,
+      nf.format(data.hours),
+      M + statWidth + 58,
+      statsY + numberOffset,
+      67,
+      lime,
+    );
 
-    text(ctx, "ЧАСОВ КИНО", M + statWidth + 58, statsY + 137, 20, muted);
+    text(
+      ctx,
+      "ЧАСОВ КИНО",
+      M + statWidth + 58,
+      statsY + labelOffset,
+      20,
+      muted,
+    );
 
-    const genreY = statsY + 270;
+    const genreY = statsY + (compact ? 180 : 240);
 
     text(ctx, "МОЙ ГЛАВНЫЙ ЖАНР", M, genreY, 22, muted);
 
-    ctx.font = '900 58px "Unbounded", Arial, sans-serif';
+    ctx.font = `900 ${compact ? 43 : 55}px "Unbounded", Arial, sans-serif`;
     ctx.fillStyle = lime;
 
     wrapText(
       ctx,
       data.topGenres[0]?.name || "Кино",
       M,
-      genreY + 75,
+      genreY + (compact ? 50 : 75),
       W - M * 2,
-      65,
+      compact ? 48 : 60,
       2,
     );
 
@@ -317,7 +362,11 @@ async function generateWrappedImage(
     const posterHeight = compact ? 190 : 275;
 
     const images = await Promise.all(
-      data.posters.slice(0, 5).map((movie) => loadImage(movie.poster || "")),
+      data.posters.slice(0, 5).map(async (movie) => {
+        const image = await loadImage(wrappedPosterSource(movie));
+        if (!image) missing.push(movie.title);
+        return image;
+      }),
     );
 
     for (let i = 0; i < 5; i++) {
@@ -328,6 +377,7 @@ async function generateWrappedImage(
         posterY,
         posterWidth,
         posterHeight,
+        data.posters[i]?.title || "Нет материала",
       );
     }
   }
@@ -429,9 +479,18 @@ async function generateWrappedImage(
     const posterX = (W - posterWidth) / 2;
     const posterY = story ? 440 : compact ? 330 : 370;
 
-    const image = await loadImage(movie?.poster || "");
+    const image = await loadImage(wrappedPosterSource(movie));
+    if (movie && !image) missing.push(movie.title);
 
-    drawPoster(ctx, image, posterX, posterY, posterWidth, posterHeight);
+    drawPoster(
+      ctx,
+      image,
+      posterX,
+      posterY,
+      posterWidth,
+      posterHeight,
+      movie?.title,
+    );
 
     const titleY = posterY + posterHeight + 85;
 
@@ -493,7 +552,7 @@ async function generateWrappedImage(
 
   /* Footer */
 
-  const footerY = H - (story ? 210 : 90);
+  const footerY = H - (story ? 210 : 55);
 
   ctx.fillStyle = darkText ? "rgba(0,0,0,.22)" : "rgba(255,255,255,.2)";
 
@@ -528,6 +587,7 @@ export default function WrappedShare({
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [missingPosters, setMissingPosters] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
 
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
@@ -556,9 +616,11 @@ export default function WrappedShare({
       setMessage("");
       setPreview("");
       setImageBlob(null);
+      setMissingPosters([]);
 
       try {
-        const blob = await generateWrappedImage(data, format, card);
+        const missing: string[] = [];
+        const blob = await generateWrappedImage(data, format, card, missing);
 
         if (cancelled) return;
 
@@ -566,6 +628,7 @@ export default function WrappedShare({
 
         setPreview(objectUrl);
         setImageBlob(blob);
+        setMissingPosters(missing);
       } catch {
         if (!cancelled) {
           setMessage("Не удалось создать изображение.");
@@ -1044,6 +1107,20 @@ export default function WrappedShare({
                 Поделиться изображением
               </button>
 
+              {missingPosters.length > 0 && (
+                <div className="wshare-message" role="status">
+                  Не удалось загрузить постеры: {missingPosters.join(", ")}. На
+                  карточке сохранены названия.
+                  <button
+                    type="button"
+                    className="wshare-secondary"
+                    disabled={busy}
+                    onClick={() => setRevision((value) => value + 1)}
+                  >
+                    Повторить загрузку постеров
+                  </button>
+                </div>
+              )}
               {message && (
                 <div className="wshare-message" role="status">
                   {message}

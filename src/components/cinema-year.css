@@ -161,3 +161,14 @@ body:has(dialog.ww-cinema-story[open]),body:has(dialog.cinema-year-share[open]) 
 
 .cinema-year-share .wshare-controls { flex-shrink:0; }
 :root[data-theme="light"] .cinema-year-share .wshare-primary { color:#fff; }
+
+/* Poster rows participate in card height; intrinsic cover height must not overlap the actions. */
+.ww-root.ww-cinema-story .ww-final-content > * { flex-shrink:0; }
+.ww-root.ww-cinema-story .ww-final-posters { height:auto; min-width:0; }
+.ww-root.ww-cinema-story .ww-final-posters .ww-poster { min-width:0; }
+.wrapped-poster-caption { display:none; }
+:is(.year-filmstrip,.ww-poster) .material-cover:has(.cinema-poster-fallback) .wrapped-poster-caption {
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  position:absolute; inset:auto 6px 9px; color:#e8e8ef; font-size:clamp(8px,1vw,12px);
+  line-height:1.4; text-align:center; overflow-wrap:anywhere; z-index:2;
+}

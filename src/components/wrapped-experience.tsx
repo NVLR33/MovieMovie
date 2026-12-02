@@ -1,5 +1,6 @@
 "use client";
 import MaterialCover from "./material-cover";
+import { wrappedPosterSource } from "@/lib/wrapped-poster";
 import {
   CINEMA_YEAR_CHAPTERS,
   cinemaYearStep,
@@ -273,12 +274,16 @@ function Poster({
       title={movie?.title || "moviemovie"}
     >
       <MaterialCover
-        film={movie || {}}
+        film={movie ? { ...movie, poster: wrappedPosterSource(movie) } : {}}
         style={{ width: "100%" }}
         alt={movie?.title || ""}
         badges={false}
         preview={false}
-      />
+      >
+        <span className="wrapped-poster-caption">
+          {movie?.title || "Постер недоступен"}
+        </span>
+      </MaterialCover>
     </div>
   );
 }
@@ -819,10 +824,9 @@ export default function WrappedExperience({
         <div
           className="ww-best-backdrop"
           style={{
-            backgroundImage: `url("${data.bestMovie.poster.replace(
-              /"/g,
-              "%22",
-            )}")`,
+            backgroundImage: `url("${wrappedPosterSource(
+              data.bestMovie,
+            ).replace(/"/g, "%22")}")`,
           }}
         />
       )}
@@ -1954,7 +1958,7 @@ function WrappedStyles() {
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        flex: 1;
+        flex: 1 0 auto;
         padding-top: 25px;
       }
 
@@ -1984,6 +1988,8 @@ function WrappedStyles() {
       .ww-final-card {
         width: 100%;
         max-width: 670px;
+        flex-shrink: 0;
+        min-width: 0;
         padding: 28px;
         background: linear-gradient(
           145deg,
@@ -2071,10 +2077,10 @@ function WrappedStyles() {
 
       .ww-final-posters {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 8px;
-        height: 105px;
         margin-top: 20px;
+        flex-shrink: 0;
       }
 
       .ww-final-posters .ww-poster {
@@ -2408,10 +2414,6 @@ function WrappedStyles() {
           font-size: 19px;
         }
 
-        .ww-final-posters {
-          height: 80px;
-        }
-
         .ww-final-actions {
           width: 100%;
         }
@@ -2449,10 +2451,6 @@ function WrappedStyles() {
 
         .ww-final-card {
           padding: 16px;
-        }
-
-        .ww-final-posters {
-          height: 65px;
         }
 
         .ww-final-heading {

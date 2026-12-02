@@ -35,3 +35,20 @@ The existing five canvas card designs and three PNG sizes are retained: story 10
 - `git diff --check`: passed.
 
 No migration, merge or deployment is part of this phase.
+
+## Poster/export and final-card regression fix
+
+The final chapter's five-column poster row had fixed heights (105/80/65px) while the covers retained a 2:3 aspect ratio. At wider card sizes the covers were taller than their row, overflowing the card and overlapping the share/replay/finish actions. The row now sizes intrinsically; the card/content do not flex-shrink below their contents. Square summary exports also have a dedicated compact layout, space for a two-line genre and a footer below rather than across the covers.
+
+Remote covers previously loaded directly with `crossOrigin="anonymous"` and a five-second timeout for canvas export. An image that works in a normal `<img>` can fail that CORS request, so retrying the same card produced the same placeholders. Overview, story and canvas now share `wrappedPosterSource`: local images keep their original paths, while external images use the authenticated `/api/wrapped/poster?id=<catalog movie ID>` raster endpoint. No arbitrary URL parameter is accepted.
+
+The endpoint reads the catalog URL itself, checks and pins public DNS addresses per request/redirect, rejects credentials/nonstandard ports/private and transition networks, and never forwards session cookies or upstream referrers. DNS/request timeouts, two redirects, a 4MB response cap, signature checks, a 20-million-input-pixel limit, bounded in-flight work and a small success cache constrain resource use. Sharp returns a resized metadata-free JPEG, not arbitrary upstream HTML/SVG. Failed responses are not cached. Existing external host failures/removed files cannot be reconstructed: the UI shows a named fallback, and export lists unavailable posters with an explicit retry rather than silently pretending the PNG is complete.
+
+### Checks for this fix
+
+- `npm test`: **427 passing tests**. Added source selection, public/private IPv4/IPv6 checks, URL policy, DNS pinning, redirect-to-private rejection, HTML/SVG rejection and raster re-encoding checks. Transport success tests use controlled streams, not production CDN access.
+- `npm run typecheck`, `npm run build`: passed with isolated database/session configuration.
+- `npm run lint`: no errors; the existing canvas-preview `<img>` optimization warning remains.
+- `npm run test:year:browser`: passed the full existing real API/UI scenario (nine chapters at five widths, all output formats, year/filter/privacy/no-mutation checks and five themes × eight overview widths).
+- New `npm run test:year-posters:browser`, registered in sequential CI: five covers at 320/390/760/806/1000/1440px, actual card/row/action containment, named missing-cover fallback and retry. Downloads all three summary PNG sizes and asserts every cover's actual pixels, including the former footer-overlap area. Uses controlled same-origin image responses representing remote covers, with direct cross-origin reads blocked; additionally exercises the real route's guest/invalid/missing/private-address errors. It does not depend on third-party CDNs.
+- Export PNGs and desktop/mobile final screenshots reviewed under `/tmp/mm-year-screenshots` (not committed). No production database edits, migrations or deployment.

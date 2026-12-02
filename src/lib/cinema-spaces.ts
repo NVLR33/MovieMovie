@@ -3,6 +3,8 @@ const library = new Set(["profile", "watchlist", "favorites", "wrapped"]);
 const together = new Set([
   "collab",
   "friends",
+  "birthdays",
+  "premiere",
   "chat",
   "leaderboard",
   "games",
