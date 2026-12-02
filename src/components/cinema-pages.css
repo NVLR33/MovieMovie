@@ -996,3 +996,20 @@
     font-size: clamp(21px, 5.5vw, 25px);
   }
 }
+
+/* Shared roulette engine inside the actual filtered catalog, not a second modal. */
+.catalog-screening-roulette{grid-column:1/-1;min-width:0;border-top:1px solid var(--border);padding-top:14px}
+.catalog-screening .catalog-roulette-toggle{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;white-space:normal;text-align:left;line-height:1.6}
+.catalog-roulette{--rr-color:#dfbb78;--rr-glow:color-mix(in srgb,var(--rr-color) 17%,transparent);--rr-step:116px;min-width:0;margin-top:22px}
+.catalog-roulette[data-mode='unwatched']{--rr-color:#6edacb}
+.catalog-roulette[data-mode='watchlist']{--rr-color:#ffbd75}
+.catalog-roulette[data-mode='evening']{--rr-color:#a5b4fc}
+.catalog-roulette-heading{margin-bottom:16px}
+.catalog-roulette-heading>b{font-size:20px;letter-spacing:-.03em}
+.catalog-roulette-heading p{color:var(--muted);font-size:11px;line-height:1.8;margin-top:8px}
+.catalog-roulette .rr-styles{margin-bottom:16px}
+.catalog-roulette .rr-result h3{font-size:clamp(19px,3vw,26px);line-height:1.25;overflow-wrap:anywhere}
+.catalog-roulette :is(button,select):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){.catalog-roulette .rr-machine-layout{grid-template-columns:minmax(0,1fr)}.catalog-roulette .rr-machine{padding:14px 10px}.catalog-roulette .rr-machine-copy{padding:6px 4px}.catalog-roulette .rr-styles{grid-template-columns:repeat(2,minmax(0,1fr))}.catalog-roulette .rr-styles button{min-width:0;padding:12px 8px}.catalog-roulette .rr-result{grid-template-columns:65px minmax(0,1fr);gap:12px;padding:16px}.catalog-roulette .rr-result .rr-result-poster{width:65px}.catalog-roulette .rr-result-actions{flex-wrap:wrap}.catalog-roulette .rr-result-actions button{flex:1;white-space:normal}}
+@media(max-width:600px){.catalog-roulette .rr-wheel-rim{width:min(236px,100%);height:auto;aspect-ratio:1}.catalog-roulette .rr-oracle-ball{max-width:100%;height:auto;aspect-ratio:1}.catalog-roulette .rr-oracle-orbit{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.catalog-roulette *{animation:none!important;transition:none!important}}

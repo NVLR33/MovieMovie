@@ -6,7 +6,7 @@ import { ArrowUp } from 'lucide-react';
 /** One site-wide, scroll-driven control. No animation loop or React render per pixel. */
 export default function CinemaBackTop({ en = false }: { en?: boolean }) {
   const [visible, setVisible] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+  const progressCircle = useRef<SVGCircleElement>(null);
   useEffect(() => {
     let frame = 0;
     const measure = () => {
@@ -16,7 +16,12 @@ export default function CinemaBackTop({ en = false }: { en?: boolean }) {
         length > 0
           ? Math.min(100, Math.max(0, (window.scrollY / length) * 100))
           : 0;
-      button.current?.style.setProperty('--reel-progress', String(progress));
+      // SVG pathLength normalizes these numeric attributes to 0–100. A CSS
+      // calc(number) for stroke-dashoffset is not interoperable across browsers.
+      progressCircle.current?.setAttribute(
+        'stroke-dashoffset',
+        String(100 - progress),
+      );
       setVisible(window.scrollY > Math.max(280, window.innerHeight * 0.5));
     };
     const queue = () => {
@@ -27,6 +32,7 @@ export default function CinemaBackTop({ en = false }: { en?: boolean }) {
     // Results, expanded sections and route changes can change the document without a scroll.
     const observer = new ResizeObserver(queue);
     observer.observe(document.body);
+    observer.observe(document.documentElement);
     measure();
     return () => {
       cancelAnimationFrame(frame);
@@ -37,7 +43,6 @@ export default function CinemaBackTop({ en = false }: { en?: boolean }) {
   }, []);
   return (
     <button
-      ref={button}
       type="button"
       className="cinema-back-top"
       hidden={!visible}
@@ -55,7 +60,10 @@ export default function CinemaBackTop({ en = false }: { en?: boolean }) {
       <svg className="back-top-reel" viewBox="0 0 60 60" aria-hidden="true">
         <circle className="back-top-track" cx="30" cy="30" r="27" />
         <circle
+          ref={progressCircle}
           className="back-top-progress"
+          strokeDasharray="100 100"
+          strokeDashoffset="100"
           cx="30"
           cy="30"
           r="27"

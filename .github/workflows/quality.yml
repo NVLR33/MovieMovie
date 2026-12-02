@@ -126,6 +126,7 @@ jobs:
           run_suite test:welcome:browser
           run_suite test:brand:browser
           run_suite test:catalog:browser
+          run_suite test:catalog-controls:browser
           run_suite test:design:browser
           AUDIT_SESSION_DELAY_MS=1000 run_suite test:profiles:browser
           run_suite test:city-series:browser

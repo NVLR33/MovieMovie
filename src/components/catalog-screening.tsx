@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronRight, Film, Shuffle } from 'lucide-react';
 import type { Film as Material } from '@/lib/data';
 import MaterialCover from './material-cover';
@@ -10,12 +10,16 @@ export default function CatalogScreening({
   films,
   open,
   en = false,
+  roulette,
 }: {
   films: Material[];
   open: (href: string) => void;
   en?: boolean;
+  roulette: ReactNode;
 }) {
-  const [cursor, setCursor] = useState(0);
+  const [cursor, setCursor] = useState(0),
+    [expanded, setExpanded] = useState(false);
+  const id = useId();
   const index = cursor % Math.max(films.length, 1),
     film = films[index];
   if (!film) return null;
@@ -74,28 +78,33 @@ export default function CatalogScreening({
           type="button"
           disabled={films.length < 2}
           aria-label={
-            en ? 'Random title from selection' : 'Случайная история из выборки'
-          }
-          title={
-            en ? 'Random title from selection' : 'Случайная история из выборки'
-          }
-          onClick={() => {
-            const step = 1 + Math.floor(Math.random() * (films.length - 1));
-            setCursor((value) => value + step);
-          }}
-        >
-          <Shuffle size={16} />
-        </button>
-        <button
-          type="button"
-          disabled={films.length < 2}
-          aria-label={
             en ? 'Next title in selection' : 'Следующая история в выборке'
           }
           onClick={() => setCursor((value) => value + 1)}
         >
           <ChevronRight size={20} />
         </button>
+      </div>
+      <div className="catalog-screening-roulette">
+        <button
+          type="button"
+          className="outline-btn catalog-roulette-toggle"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <Shuffle size={16} />
+          {expanded
+            ? en
+              ? 'Hide roulette'
+              : 'Скрыть рулетку'
+            : en
+              ? 'Cinema roulette · this selection'
+              : 'Кинорулетка · из этой выборки'}
+        </button>
+        <div id={id} hidden={!expanded}>
+          {expanded && roulette}
+        </div>
       </div>
     </section>
   );
