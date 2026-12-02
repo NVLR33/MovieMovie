@@ -35,6 +35,8 @@ jobs:
       - name: Admin permissions
         shell: bash
         run: npm run test:admin 2>&1 | tee "$RUNNER_TEMP/audit-admin.log"
+      - name: Feature schema readiness and missing-migration recovery
+        run: npm run test:feature-readiness
       - name: Birthday privacy and annual gift transactions
         run: npm run test:birthdays
       - name: Site premiere annual gifts and capsule
