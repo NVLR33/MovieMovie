@@ -72,9 +72,11 @@
   /* The sticky topbar owns the stacking context. Keep this decoration above
      its background but below search/popovers, without covering the mobile LVL. */
   z-index: -1;
-  bottom: -1px;
-  left: 0;
-  right: 0;
+  /* Inset the rail, not the topbar: rounding must not clip search/popovers. */
+  bottom: 1px;
+  left: 20px;
+  right: 20px;
+  border-radius: 999px;
   height: 3px;
   background: color-mix(in srgb, var(--hud-ink) 10%, var(--surface));
   pointer-events: none;

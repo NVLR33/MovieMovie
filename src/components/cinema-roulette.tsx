@@ -83,7 +83,7 @@ const modes = {
     noteEn: 'Feature films with a known runtime within your limit. No series.',
   },
 };
-const machines = {
+export const machines = {
   wheel: {
     icon: CircleDot,
     ru: 'Колесо',
@@ -149,7 +149,7 @@ type Props = {
   bookmark: (id: number) => Promise<boolean>;
 };
 
-function SpinStage({
+export function SpinStage({
   pool,
   style,
   getHistory,

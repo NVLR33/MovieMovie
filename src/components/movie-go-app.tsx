@@ -17,6 +17,7 @@ import CinemaBackTop from './cinema-back-top';
 import CinemaNavigation from './cinema-navigation';
 import CinemaHomeStage from './cinema-home-stage';
 import CatalogScreening from './catalog-screening';
+import CatalogRoulette from './catalog-roulette';
 import { CatalogRoutes, CatalogLensFields, CatalogSelectionActions, CatalogViewControls, CatalogViewNote, useCatalogView } from './catalog-explorer';
 import type { CatalogView } from '@/lib/catalog-lenses';
 import { CommunityDirectory, CommunityNavigation } from './community-cinema';
@@ -853,7 +854,7 @@ return (
             {showGuestWelcome(active, !!data.user, loading || (initialSignedIn === true && !sessionResolved), initialSignedIn) ? <GuestWelcome films={data.films} signedIn={!!data.user} auth={() => setAuthOpen(true)} />
               : active === 'home' && !data.user && (loading || (initialSignedIn === true && !sessionResolved)) ? <div className="welcome-session-loading" role={loading ? "status" : "alert"}><Orbit size={26}/><p>{loading ? "Открываем твоё кино…" : "Не удалось загрузить твою главную."}</p>{!loading && <button type="button" className="outline-btn" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить загрузку главной</button>}</div>
               : (active === 'home' || active === 'discover') ? <HomePage films={data.films} data={data} go={url => { if (url.startsWith('/catalog?genre=')) setSearch(''); browseGo(url); }} roulette={startRoulette} auth={() => setAuthOpen(true)} en={en} action={action} />
-              : active === 'catalog' ? (<Catalog key={`${searchParams.toString()}:${search}`} films={data.films} go={browseGo} searchValue={search} en={en} canAdd={canCreateMaterial(data.user)} onAdd={() => setEditFilm(null)} onSuggest={() => data.user ? setSuggestOpen(true) : setAuthOpen(true)} watchedIds={watchedIds} />)
+              : active === 'catalog' ? (<Catalog key={`${searchParams.toString()}:${search}`} films={data.films} go={browseGo} searchValue={search} en={en} canAdd={canCreateMaterial(data.user)} onAdd={() => setEditFilm(null)} onSuggest={() => data.user ? setSuggestOpen(true) : setAuthOpen(true)} watchedIds={watchedIds} renderRoulette={films => <CatalogRoulette films={films} savedIds={new Set(data.bookmarks.map(item => item.movieId))} signedIn={!!data.user} en={en} open={id => browseGo('/movie/' + id)} auth={() => setAuthOpen(true)} bookmark={id => action({action: 'bookmark', movieId: id}, 'Добавлено в желаемое')}/>} />)
               : active === 'showtimes' ? <ShowtimesPage en={en} />
               : active === 'world' ? <React.Suspense fallback={<p role="status">Загружаем карту мира…</p>}><WorldCinema key={`${searchParams.get('mode')}:${searchParams.get('country')}:${data.user?.id || 'guest'}`} initialMode={searchParams.get('mode') || ''} initialCountry={searchParams.get('country') || ''} films={data.films} watchedIds={watchedIds} signedIn={!!data.user} go={browseGo} auth={() => setAuthOpen(true)} en={en} /></React.Suspense>
               : active === 'top' ? <TopMaterials films={data.films} go={browseGo} en={en} watchedIds={watchedIds} signedIn={!!data.user} />
@@ -1509,6 +1510,7 @@ function Catalog({
   onAdd,
   onSuggest,
   watchedIds = new Set(),
+  renderRoulette,
 }: {
   films: FilmType[];
   go: (s: string) => void;
@@ -1518,6 +1520,7 @@ function Catalog({
   onAdd?: () => void;
   onSuggest?: () => void;
   watchedIds?: Set<number>;
+  renderRoulette: (films: FilmType[]) => React.ReactNode;
 }) {
   const searchParams = useSearchParams();
   const [options, setOptions] = useState(() => parseCatalogOptions(searchParams, searchValue));
@@ -1623,7 +1626,7 @@ function Catalog({
           <option value="popular">{en ? 'Popular' : 'Популярные'}</option><option value="rating">{en ? 'By rating' : 'По рейтингу'}</option><option value="new">{en ? 'Newest first' : 'Сначала новые'}</option><option value="old">{en ? 'Oldest first' : 'Сначала старые'}</option><option value="title">{en ? 'By title' : 'По названию'}</option><option value="duration">{en ? 'Shorter features first' : 'Сначала короткий полный метр'}</option>
         </select></label>
       </div>
-      <CatalogScreening key={JSON.stringify(options)} films={filtered} open={go} en={en} />
+      <CatalogScreening key={JSON.stringify(options)} films={filtered} open={go} en={en} roulette={renderRoulette(filtered)} />
       {filtered.length ? (
         <FilmGrid films={filtered} go={go} watchedIds={watchedIds} selectable layout={catalogView} en={en} />
       ) : (

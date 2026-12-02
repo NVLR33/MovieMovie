@@ -166,10 +166,23 @@ try {
           false,
           `XP rail must paint below ${value === query ? 'results' : 'empty search'}: ${theme}/${width}`,
         );
-        assert(
-          await changed(2, 4),
-          'XP rail must remain visible outside the popup, not be removed',
+        // The rounded-header inset can put the whole short mobile rail under
+        // the popup. Only sample an exposed segment when one really exists.
+        const exposedLeft = Math.min(4, Math.floor(d.x - clip.x) - 4);
+        const exposedRight = Math.min(
+          4,
+          Math.floor(clip.x + clip.width - d.x - d.width) - 4,
         );
+        if (exposedLeft > 0)
+          assert(
+            await changed(2, exposedLeft),
+            'Exposed XP rail must remain visible left of the popup',
+          );
+        else if (exposedRight > 0)
+          assert(
+            await changed(clip.width - 2 - exposedRight, exposedRight),
+            'Exposed XP rail must remain visible right of the popup',
+          );
         assert.equal(await rail.getAttribute('aria-valuenow'), '480');
         if (
           process.env.HUD_LAYER_SCREENSHOTS === '1' &&
@@ -183,6 +196,29 @@ try {
           });
         }
         await search.press('Escape');
+        // Also prove the rail still paints when the covering popup is closed.
+        const uncovered = await page.screenshot({
+          clip,
+          animations: 'disabled',
+          caret: 'hide',
+        });
+        await rail.evaluate((node) => (node.style.visibility = 'hidden'));
+        let hiddenRail;
+        try {
+          hiddenRail = await page.screenshot({
+            clip,
+            animations: 'disabled',
+            caret: 'hide',
+          });
+        } finally {
+          await rail.evaluate((node) =>
+            node.style.removeProperty('visibility'),
+          );
+        }
+        assert(
+          !uncovered.equals(hiddenRail),
+          'Closing search must reveal the real XP rail',
+        );
         await drop.waitFor({ state: 'detached' });
       }
       // Do not lift the entire search box above the phone's overlaid LVL chip.
