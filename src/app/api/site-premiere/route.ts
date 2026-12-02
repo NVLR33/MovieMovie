@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/lib/auth';
-import {
-  readJsonObject,
-  RequestError,
-  requestFailure,
-} from '@/lib/request-validation';
+import { featureApiFailure } from '@/lib/feature-api-error';
+import { readJsonObject, RequestError } from '@/lib/request-validation';
 import {
   mutatePremiere,
   premiereEntries,
@@ -38,9 +35,7 @@ export async function GET(req: NextRequest) {
       headers,
     });
   } catch (error) {
-    const response = requestFailure(error);
-    response.headers.set('Cache-Control', 'private, no-store');
-    return response;
+    return featureApiFailure(error, 'site-premiere');
   }
 }
 export async function POST(req: NextRequest) {
@@ -56,8 +51,6 @@ export async function POST(req: NextRequest) {
       { headers },
     );
   } catch (error) {
-    const response = requestFailure(error);
-    response.headers.set('Cache-Control', 'private, no-store');
-    return response;
+    return featureApiFailure(error, 'site-premiere');
   }
 }

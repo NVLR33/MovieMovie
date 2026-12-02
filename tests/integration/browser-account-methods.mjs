@@ -159,6 +159,56 @@ try {
       await tgPage.locator('.account-methods').innerText(),
     ),
   );
+  await tgPage.route('**/api/account-methods', (route) =>
+    route.fulfill({
+      json: {
+        ...tgSnapshot,
+        telegram: false,
+        yandex: true,
+        recent: true,
+        available: { telegram: false, yandex: false, email: false },
+      },
+    }),
+  );
+  await tgPage.reload();
+  await waitForAppReady(tgPage);
+  for (const name of ['Подключить Telegram', 'Подключить почту']) {
+    const button = tgPage.getByRole('button', { name, exact: true });
+    await button.waitFor();
+    assert(
+      await button.isDisabled(),
+      `${name} stays visible but cannot falsely connect an unconfigured service`,
+    );
+    assert(await button.getAttribute('aria-describedby'));
+  }
+  assert.equal(
+    await tgPage
+      .getByRole('button', { name: 'Подключить Яндекс', exact: true })
+      .count(),
+    0,
+    'Already connected Yandex needs no connect action',
+  );
+  assert.equal(await tgPage.locator('.account-method-unavailable').count(), 2);
+  await tgPage.unroute('**/api/account-methods');
+  await tgPage.route('**/api/account-methods', (route) =>
+    route.fulfill({
+      json: {
+        ...tgSnapshot,
+        recent: true,
+        available: { telegram: false, yandex: false, email: false },
+      },
+    }),
+  );
+  await tgPage.reload();
+  await waitForAppReady(tgPage);
+  const unavailableYandex = tgPage.getByRole('button', {
+    name: 'Подключить Яндекс',
+    exact: true,
+  });
+  await unavailableYandex.waitFor();
+  assert(await unavailableYandex.isDisabled());
+
+  await tgPage.unroute('**/api/account-methods');
   // SMTP/provider proofs are mocked here only; actual one-use codes and password
   // login into the same ID are covered by the in-process account-methods suite.
   let state = {
@@ -201,6 +251,9 @@ try {
     name: 'Привязать почту',
     exact: true,
   });
+  await tgPage
+    .getByRole('button', { name: 'Подключить почту', exact: true })
+    .click();
   await form.waitFor();
   for (const width of [320, 390, 760, 1440]) {
     await tgPage.setViewportSize({ width, height: 1000 });
@@ -243,6 +296,9 @@ try {
   await confirmation.waitFor();
   await tgPage.reload();
   await waitForAppReady(tgPage);
+  await tgPage
+    .getByRole('button', { name: 'Подключить почту', exact: true })
+    .click();
   await tgPage
     .getByRole('button', { name: 'У меня уже есть код', exact: true })
     .click();

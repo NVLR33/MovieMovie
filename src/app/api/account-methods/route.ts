@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUser, accountSession } from '@/lib/auth';
 import { readJsonObject, RequestError } from '@/lib/request-validation';
 import { databaseErrorCode } from '@/lib/auth-errors';
+import { featureApiFailure } from '@/lib/feature-api-error';
 import {
   accountMethodsSnapshot,
   confirmEmailLink,
@@ -24,12 +25,10 @@ function failure(error: unknown) {
       },
       { status: 409, headers },
     );
-  console.error('[ACCOUNT-METHODS] Request failed', {
-    code: databaseErrorCode(error),
-  });
-  return NextResponse.json(
-    { error: 'Не удалось обновить способы входа. Попробуй позже.' },
-    { status: 500, headers },
+  return featureApiFailure(
+    error,
+    'account-methods',
+    'Не удалось обновить способы входа. Попробуй позже.',
   );
 }
 export async function GET() {

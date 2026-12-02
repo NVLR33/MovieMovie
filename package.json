@@ -12,6 +12,7 @@
     "db:migrate": "tsx scripts/migrate-db.ts",
     "db:status": "tsx scripts/migrate-db.ts --status",
     "map:generate": "tsx scripts/generate-world-map.ts",
+    "test:feature-readiness": "node tests/integration/feature-readiness.mjs",
     "test:wallet": "node tests/integration/popcorn-economy.mjs",
     "db:verify": "tsx scripts/verify-db.ts",
     "images:migrate": "tsx scripts/migrate-inline-images.ts",

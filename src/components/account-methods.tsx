@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -220,6 +221,7 @@ export function AccountMethodsSettings() {
     [password, setPassword] = useState(''),
     [code, setCode] = useState(''),
     [sent, setSent] = useState(false),
+    [emailOpen, setEmailOpen] = useState(false),
     [telegram, setTelegram] = useState(false),
     [attempt, setAttempt] = useState(0),
     [widget, setWidget] = useState<TelegramWidgetState>('loading');
@@ -228,6 +230,7 @@ export function AccountMethodsSettings() {
   useEffect(() => {
     postRef.current = context?.post;
   });
+  const id = useId();
   const botName = process.env.NEXT_PUBLIC_TELEGRAM_BOT_NAME || '';
   useEffect(() => {
     if (!telegram || !botName || !host.current) return;
@@ -362,47 +365,61 @@ export function AccountMethodsSettings() {
                 Вход через официальный виджет Telegram. Пароль Telegram и коды
                 из чатов на сайте не нужны.
               </p>
-              {!snapshot.telegram &&
-                (!snapshot.available.telegram ? (
-                  <small>Telegram пока не настроен на сайте.</small>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="outline-btn"
-                      disabled={busy || !snapshot.recent}
-                      onClick={() => setTelegram((value) => !value)}
+              {!snapshot.telegram && (
+                <>
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    disabled={
+                      busy || !snapshot.recent || !snapshot.available.telegram
+                    }
+                    aria-describedby={
+                      !snapshot.available.telegram
+                        ? `${id}-telegram-unavailable`
+                        : undefined
+                    }
+                    aria-expanded={telegram}
+                    onClick={() => setTelegram((value) => !value)}
+                  >
+                    {telegram ? 'Скрыть виджет' : 'Подключить Telegram'}
+                  </button>
+                  {!snapshot.available.telegram && (
+                    <small
+                      id={`${id}-telegram-unavailable`}
+                      className="account-method-unavailable"
                     >
-                      {telegram ? 'Скрыть виджет' : 'Привязать Telegram'}
-                    </button>
-                    {telegram && (
-                      <div className="account-telegram-widget">
-                        <div ref={host} />
-                        {widget === 'loading' && (
-                          <small role="status">Загружаем Telegram…</small>
-                        )}
-                        {widget === 'failed' && (
-                          <>
-                            <p>
-                              Виджет не загрузился. Проверь блокировщик или
-                              попробуй позже.
-                            </p>
-                            <button
-                              className="outline-btn small"
-                              type="button"
-                              onClick={() => {
-                                setWidget('loading');
-                                setAttempt((n) => n + 1);
-                              }}
-                            >
-                              Повторить виджет
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </>
-                ))}
+                      Telegram пока не настроен на сайте. Подключение станет
+                      доступно после настройки администратором.
+                    </small>
+                  )}
+                  {telegram && snapshot.available.telegram && (
+                    <div className="account-telegram-widget">
+                      <div ref={host} />
+                      {widget === 'loading' && (
+                        <small role="status">Загружаем Telegram…</small>
+                      )}
+                      {widget === 'failed' && (
+                        <>
+                          <p>
+                            Виджет не загрузился. Проверь блокировщик или
+                            попробуй позже.
+                          </p>
+                          <button
+                            className="outline-btn small"
+                            type="button"
+                            onClick={() => {
+                              setWidget('loading');
+                              setAttempt((n) => n + 1);
+                            }}
+                          >
+                            Повторить виджет
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             </article>
             <article>
               <div>
@@ -422,19 +439,34 @@ export function AccountMethodsSettings() {
                 Подтверди свой Яндекс ID на странице Яндекса. Совпадение почты
                 не объединяет разные профили.
               </p>
-              {!snapshot.yandex &&
-                (!snapshot.available.yandex ? (
-                  <small>Яндекс пока не настроен на сайте.</small>
-                ) : (
+              {!snapshot.yandex && (
+                <>
                   <button
                     type="button"
                     className="outline-btn"
-                    disabled={busy || !snapshot.recent}
+                    disabled={
+                      busy || !snapshot.recent || !snapshot.available.yandex
+                    }
+                    aria-describedby={
+                      !snapshot.available.yandex
+                        ? `${id}-yandex-unavailable`
+                        : undefined
+                    }
                     onClick={() => void post({ action: 'yandex' })}
                   >
-                    Привязать Яндекс
+                    Подключить Яндекс
                   </button>
-                ))}
+                  {!snapshot.available.yandex && (
+                    <small
+                      id={`${id}-yandex-unavailable`}
+                      className="account-method-unavailable"
+                    >
+                      Яндекс пока не настроен на сайте. Подключение станет
+                      доступно после настройки администратором.
+                    </small>
+                  )}
+                </>
+              )}
             </article>
             <article>
               <div>
@@ -454,120 +486,150 @@ export function AccountMethodsSettings() {
                 {snapshot.email ||
                   'Подтверди почту кодом из письма и задай отдельный пароль для moviemovie. Не используй пароль от почтового ящика.'}
               </p>
-              {!snapshot.email &&
-                (!snapshot.available.email ? (
-                  <small>
-                    Письма пока не настроены на сайте. Пока можно подключить
-                    Яндекс.
-                  </small>
-                ) : (
-                  <>
-                    <form
-                      aria-label="Привязать почту"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void post({
-                          action: 'email-request',
-                          email: mail,
-                          password,
-                        }).then((ok) => {
-                          setPassword('');
-                          if (ok) setSent(true);
-                        });
-                      }}
+              {!snapshot.email && (
+                <>
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    disabled={
+                      busy || !snapshot.recent || !snapshot.available.email
+                    }
+                    aria-describedby={
+                      !snapshot.available.email
+                        ? `${id}-email-unavailable`
+                        : undefined
+                    }
+                    aria-expanded={emailOpen}
+                    onClick={() => {
+                      setEmailOpen((value) => !value);
+                      setPassword('');
+                      setCode('');
+                      setSent(false);
+                    }}
+                  >
+                    {emailOpen ? 'Скрыть форму' : 'Подключить почту'}
+                  </button>
+                  {!snapshot.available.email && (
+                    <small
+                      id={`${id}-email-unavailable`}
+                      className="account-method-unavailable"
                     >
-                      <label>
-                        Почта
-                        <input
-                          required
-                          type="email"
-                          autoComplete="email"
-                          maxLength={254}
-                          value={mail}
-                          disabled={busy || !snapshot.recent}
-                          onChange={(e) => {
-                            setMail(e.target.value);
-                            setSent(false);
-                          }}
-                        />
-                      </label>
-                      <label>
-                        Новый пароль для moviemovie
-                        <input
-                          required
-                          type="password"
-                          autoComplete="new-password"
-                          minLength={8}
-                          value={password}
-                          disabled={busy || !snapshot.recent}
-                          onChange={(e) => setPassword(e.target.value)}
-                        />
-                      </label>
-                      <button
-                        className="outline-btn"
-                        type="submit"
-                        disabled={busy || !snapshot.recent}
-                      >
-                        {sent ? 'Отправить новый код' : 'Получить код на почту'}
-                      </button>
-                    </form>
-                    {!sent && (
-                      <button
-                        type="button"
-                        className="outline-btn small account-code-ready"
-                        disabled={busy || !snapshot.recent}
-                        onClick={() => setSent(true)}
-                      >
-                        У меня уже есть код
-                      </button>
-                    )}
-                    {sent && (
+                      Отправка писем пока не настроена на сайте. Подключение
+                      почты станет доступно после настройки администратором.
+                    </small>
+                  )}
+                  {snapshot.available.email && emailOpen && (
+                    <>
                       <form
-                        aria-label="Подтвердить почту"
+                        aria-label="Привязать почту"
                         onSubmit={(e) => {
                           e.preventDefault();
-                          void post({ action: 'email-confirm', code }).then(
-                            (ok) => {
-                              if (ok) {
-                                setCode('');
-                                setPassword('');
-                                setMail('');
-                                setSent(false);
-                              }
-                            },
-                          );
+                          void post({
+                            action: 'email-request',
+                            email: mail,
+                            password,
+                          }).then((ok) => {
+                            setPassword('');
+                            if (ok) setSent(true);
+                          });
                         }}
                       >
                         <label>
-                          Код из письма
+                          Почта
                           <input
                             required
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            pattern="[0-9]{6}"
-                            maxLength={6}
-                            value={code}
+                            type="email"
+                            autoComplete="email"
+                            maxLength={254}
+                            value={mail}
                             disabled={busy || !snapshot.recent}
-                            onChange={(e) =>
-                              setCode(e.target.value.replace(/\D/g, ''))
-                            }
+                            onChange={(e) => {
+                              setMail(e.target.value);
+                              setSent(false);
+                            }}
                           />
                         </label>
-                        <small>
-                          Действует 10 минут, не более 5 попыток. Повторная
-                          отправка — через минуту.
-                        </small>
+                        <label>
+                          Новый пароль для moviemovie
+                          <input
+                            required
+                            type="password"
+                            autoComplete="new-password"
+                            minLength={8}
+                            value={password}
+                            disabled={busy || !snapshot.recent}
+                            onChange={(e) => setPassword(e.target.value)}
+                          />
+                        </label>
                         <button
-                          className="primary-btn"
+                          className="outline-btn"
                           type="submit"
                           disabled={busy || !snapshot.recent}
                         >
-                          Подтвердить почту
+                          {sent
+                            ? 'Отправить новый код'
+                            : 'Получить код на почту'}
                         </button>
                       </form>
-                    )}
-                  </>
-                ))}
+                      {!sent && (
+                        <button
+                          type="button"
+                          className="outline-btn small account-code-ready"
+                          disabled={busy || !snapshot.recent}
+                          onClick={() => setSent(true)}
+                        >
+                          У меня уже есть код
+                        </button>
+                      )}
+                      {sent && (
+                        <form
+                          aria-label="Подтвердить почту"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void post({ action: 'email-confirm', code }).then(
+                              (ok) => {
+                                if (ok) {
+                                  setCode('');
+                                  setPassword('');
+                                  setMail('');
+                                  setSent(false);
+                                }
+                              },
+                            );
+                          }}
+                        >
+                          <label>
+                            Код из письма
+                            <input
+                              required
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              pattern="[0-9]{6}"
+                              maxLength={6}
+                              value={code}
+                              disabled={busy || !snapshot.recent}
+                              onChange={(e) =>
+                                setCode(e.target.value.replace(/\D/g, ''))
+                              }
+                            />
+                          </label>
+                          <small>
+                            Действует 10 минут, не более 5 попыток. Повторная
+                            отправка — через минуту.
+                          </small>
+                          <button
+                            className="primary-btn"
+                            type="submit"
+                            disabled={busy || !snapshot.recent}
+                          >
+                            Подтвердить почту
+                          </button>
+                        </form>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
             </article>
           </div>
           <p className="account-methods-footnote">

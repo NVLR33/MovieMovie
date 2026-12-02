@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/lib/auth';
+import { featureApiFailure } from '@/lib/feature-api-error';
 import {
   databaseId,
   readJsonObject,
   RequestError,
-  requestFailure,
 } from '@/lib/request-validation';
 import {
   birthdayDirectory,
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     if (mode) throw new RequestError('Неизвестный раздел', 400);
     return NextResponse.json(await birthdaySnapshot(user.id), { headers });
   } catch (error) {
-    return requestFailure(error);
+    return featureApiFailure(error, 'birthdays');
   }
 }
 export async function POST(req: NextRequest) {
@@ -68,6 +68,6 @@ export async function POST(req: NextRequest) {
       { headers },
     );
   } catch (error) {
-    return requestFailure(error);
+    return featureApiFailure(error, 'birthdays');
   }
 }
