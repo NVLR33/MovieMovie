@@ -60,10 +60,15 @@ import {
   Pencil, Trash2, Upload, Copy, Share2, Crown, Zap, Award,
   RotateCcw, ExternalLink, Volume2, Timer, Layers3, MonitorPlay, UserPlus,
   CheckCircle2, LockKeyhole, TrendingUp, BarChart3, BookOpen, GitBranch, Globe2,
-  CircleHelp, Tv2, Link2, UsersRound, Orbit
+  CircleHelp, Tv2, Link2, UsersRound, Orbit, Gift
 } from 'lucide-react';
 import type { Film as FilmType } from '@/lib/data';
 import CinemaYear from './cinema-year';
+import { BirthdayProvider, BirthdaySettings } from './birthday-experience';
+import BirthdayCalendar, { UpcomingBirthdays, PublicBirthday } from './birthday-calendar';
+import { SitePremiereProvider, PremiereHeaderLink, PremiereProfileAwards } from './site-premiere';
+import SitePremierePage from './site-premiere-page';
+import { AccountMethodsProvider, AccountBackupReminder, AccountMethodsSettings } from './account-methods';
 import {
   getTopLeaders,
   getLeaderboardPodium,
@@ -713,6 +718,8 @@ const navigationGroups = [
   },
   { label: en ? 'TOGETHER' : 'ВМЕСТЕ', items: [nav[5], ...nav.slice(7),
     { id: 'friends', label: words.friends, icon: UserPlus, url: '/friends', requiresAuth: true },
+    { id: 'premiere', label: en ? 'Site premiere' : 'День премьеры', icon: Clapperboard, url: '/premiere' },
+    { id: 'birthdays', label: en ? 'Birthdays' : 'Именинники', icon: CalendarDays, url: '/birthdays', requiresAuth: true },
     { id: 'chat', label: en ? 'Chat' : 'Чат', icon: MessageCircle, url: '/chat', requiresAuth: true, count: data.unreadMessages },
   ] },
   {
@@ -731,6 +738,9 @@ const navigationGroups = [
 return (
   <WatchedIdsContext.Provider value={watchedIds}>
     <FavoriteIdsContext.Provider value={{ ids: favoriteIds, toggle: toggleFavorite, isAuthenticated: !!data.user,  }}>
+      <AccountMethodsProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} go={go} auth={() => setAuthOpen(true)} authOpen={authOpen}>
+      <BirthdayProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} username={data.user?.username}>
+      <SitePremiereProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} go={go}>
       <div className={`app-shell shell-navigation cinema-design cinema-experience ${filmId ? 'has-cinema-atmosphere' : ''}`} data-live={liveStatus} data-hud-busy={hudPending > 0 || loading}>
         <a className="skip-navigation" href="#main-content" onClick={event => {
           event.preventDefault();
@@ -743,6 +753,8 @@ return (
 
         <div className="main-wrap">
           <HeaderLocation key={path} en={en} go={go}/>
+          <PremiereHeaderLink go={go}/>
+          <AccountBackupReminder key={data.user?.id || 'guest'}/>
           <header className="topbar">
             <div id="movie-context-slot" />
 
@@ -846,13 +858,15 @@ return (
               : active === 'world' ? <React.Suspense fallback={<p role="status">Загружаем карту мира…</p>}><WorldCinema key={`${searchParams.get('mode')}:${searchParams.get('country')}:${data.user?.id || 'guest'}`} initialMode={searchParams.get('mode') || ''} initialCountry={searchParams.get('country') || ''} films={data.films} watchedIds={watchedIds} signedIn={!!data.user} go={browseGo} auth={() => setAuthOpen(true)} en={en} /></React.Suspense>
               : active === 'top' ? <TopMaterials films={data.films} go={browseGo} en={en} watchedIds={watchedIds} signedIn={!!data.user} />
               : active === 'movie' ? ( <MovieDetail film={data.films.find(f => f.id === filmId)} data={data} go={go} action={action} requireAuth={requireAuth} share={setShareFilm} onSocialShare={openMovieShare} edit={setEditFilm} onSeriesUpdated={refresh} />)
-              : active === 'profile' ? <Profile key={data.user?.id || 'guest'} data={data} go={browseGo} action={action} notify={notify} auth={() => setAuthOpen(true)} en={en} />
+              : active === 'profile' ? <Profile key={`${data.user?.id || 'guest'}:${searchParams.get('section') || ''}`} data={data} go={browseGo} action={action} notify={notify} auth={() => setAuthOpen(true)} en={en} />
               : active === 'watchlist' ? <Watchlist data={data} go={browseGo} auth={() => setAuthOpen(true)} en={en} />
               : active === 'favorites' ? <FavoritesPage data={data} go={browseGo} auth={() => setAuthOpen(true)} en={en} />
               : active === 'leaderboard' ? <Leaderboard data={data} go={go} />
               : active === 'achievements' ? <Achievements data={data} auth={() => setAuthOpen(true)} go={go} />
               : active === 'challenges' ? <ChallengesPage data={data} go={go} action={action} auth={() => setAuthOpen(true)} />
               : active === 'games' ? <Games key={data.user?.id || 'guest'} go={go} films={data.films} action={action} user={data.user} auth={() => setAuthOpen(true)} />
+              : active === 'premiere' ? <SitePremierePage key={data.user?.id || 'guest'} films={data.films} userId={data.user?.id || null} admin={data.user?.role === 'admin'} go={go} auth={() => setAuthOpen(true)}/>
+              : active === 'birthdays' ? (data.user ? <BirthdayCalendar key={data.user.id} go={go}/> : <Gate title="Созвездие именинников" description="Войди, чтобы увидеть именинников месяца и ближайшие дни рождения друзей." auth={() => setAuthOpen(true)}/>)
               : active === 'friends' ? <Friends data={data} action={action} auth={() => setAuthOpen(true)} go={go} openChat={openChat} />
               : active === 'viewuser' ? <ViewUserProfile key={`${viewUserId}:${data.user?.id ?? 'guest'}`} userId={viewUserId} data={data} go={browseGo} action={action} openChat={openChat} auth={() => setAuthOpen(true)} />
               : active === 'compare' ? <ComparePage key={`${compareId}:${data.user?.id || 'guest'}`} data={data} compareId={compareId} go={browseGo} auth={() => setAuthOpen(true)} />
@@ -958,6 +972,9 @@ return (
 
 {loading && <div className="loading-line" />}
       </div>
+      </SitePremiereProvider>
+      </BirthdayProvider>
+      </AccountMethodsProvider>
     </FavoriteIdsContext.Provider>
     </WatchedIdsContext.Provider>
   );
@@ -2282,7 +2299,8 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
   const [editing, setEditing] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [statTab, setStatTab] = useState('all');
-  const [profileSection, setProfileSection] = useState('diary');
+  const profileParams = useSearchParams();
+  const [profileSection, setProfileSection] = useState(['birthday','security'].includes(profileParams.get('section') || '') ? profileParams.get('section')! : 'diary');
   const upload = useRef<HTMLInputElement>(null);
 
   if (!u) return <Gate title="Твоя киновселенная ждёт" description="Войди, чтобы вести историю просмотров, собирать достижения и создавать профиль мечты." auth={auth} />;
@@ -2438,8 +2456,11 @@ function Profile({ data, go, action, notify, auth, en = false }: { data: Data; g
       </div>
 
       <nav className="profile-section-tabs" aria-label="Разделы профиля">{[
-        ['diary', 'Кинодневник', BookOpen], ['pet', 'Кинопитомец и попкорн', Sparkles], ['card', 'Киновизитка', Clapperboard], ['titles', 'Титулы', Crown],
+        ['security', 'Способы входа', Shield], ['birthday', 'День рождения', Gift], ['diary', 'Кинодневник', BookOpen], ['pet', 'Кинопитомец и попкорн', Sparkles], ['card', 'Киновизитка', Clapperboard], ['titles', 'Титулы', Crown],
       ].map(([id, label, Icon]) => { const TabIcon = Icon as typeof BookOpen; return <button key={String(id)} type="button" aria-pressed={profileSection === id} onClick={() => setProfileSection(String(id))}><TabIcon size={17} />{String(label)}</button>; })}</nav>
+      <PremiereProfileAwards go={go}/>
+      {profileSection === 'security' && <AccountMethodsSettings/>}
+      {profileSection === 'birthday' && <BirthdaySettings/>}
       {profileSection === 'pet' && <React.Suspense fallback={<p role="status">Загружаем питомца…</p>}><CinemaPetStudio key={u.id} go={go} /></React.Suspense>}
       {profileSection === 'card' && <CinemaCardStudio user={u} films={data.films} watches={data.watches} progress={data.achievementProgress} ownership={data.achievementStats} hiddenAchievements={data.hiddenAchievements} go={go} />}
       {profileSection === 'titles' && <UserTitleStudio collection={data.titles} username={u.username} action={action} />}
@@ -2931,7 +2952,7 @@ function Achievements({
 
 function Friends({ data, action, auth, go, openChat }: { data: Data; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; auth: () => void; go: (s: string) => void; openChat: (id: number) => void; }) {
   if (!data.user) return <Gate title="Кино лучше вместе" description="Находи единомышленников, делись фильмами и собирай своё сообщество." auth={auth} />;
-  return <CommunityDirectory key={data.user.id} viewerId={data.user.id} people={data.people} relations={data.friends} go={go} action={action} openChat={openChat} avatar={person=><Avatar name={person.username} src={person.avatar} size={56}/>} />;
+  return <><CommunityDirectory key={data.user.id} viewerId={data.user.id} people={data.people} relations={data.friends} go={go} action={action} openChat={openChat} avatar={person=><Avatar name={person.username} src={person.avatar} size={56}/>} /><UpcomingBirthdays key={data.friends.map(f => `${f.id}:${f.status}`).join(',')} go={go}/></>;
 }
 
 
@@ -3665,6 +3686,7 @@ function ViewUserProfile({ userId, data, go, action, openChat, auth }: { userId:
 
   return (
     <section className="public-profile community-cinema community-public-profile" aria-label="Профиль участника">
+      <PublicBirthday userId={userId}/>
       <CommunityNavigation active="profile" go={go}/>
       <button className="back-link" onClick={() => go('/friends')}>← Назад к друзьям</button>
 

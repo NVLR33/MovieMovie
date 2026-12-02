@@ -1,0 +1,252 @@
+.account-backup-reminder {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 16px 20px;
+  margin: 15px 0;
+  border: 1px solid var(--border-hi);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.account-backup-reminder > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.account-backup-reminder > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.account-backup-reminder > div > span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.account-backup-reminder button {
+  flex-shrink: 0;
+  min-height: 36px;
+}
+.account-backup-later {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface2);
+  color: var(--muted);
+}
+.account-methods {
+  padding: clamp(20px, 3vw, 35px);
+  border: 1px solid var(--border-hi);
+  border-radius: 22px;
+  background: var(--surface);
+  margin: 25px 0;
+  min-width: 0;
+}
+.account-methods .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.8;
+}
+.account-methods h2 {
+  font-size: clamp(27px, 4vw, 42px);
+  letter-spacing: -0.04em;
+  margin: 16px 0;
+}
+.account-methods header > p {
+  font-size: 13px;
+  line-height: 1.85;
+  max-width: 75ch;
+  color: var(--muted);
+}
+.account-methods header > .account-methods-note {
+  font-size: 11px;
+  margin-top: 12px;
+}
+.account-backup-status {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin: 28px 0;
+  padding: 22px;
+  background: var(--surface2);
+  border: 1px solid var(--border-hi);
+  border-radius: 14px;
+  font-size: 14px;
+}
+.account-backup-status > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.account-backup-status p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.account-backup-status.is-ready {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.account-methods-reauth {
+  padding: 22px;
+  border: 1px dashed var(--border-hi);
+  border-radius: 14px;
+  margin-bottom: 25px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.account-methods-reauth p {
+  color: var(--muted);
+  margin: 10px 0;
+}
+.account-methods-reauth button {
+  margin: 8px 10px 0 0;
+}
+.account-method-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.account-method-cards > article {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface2);
+}
+.account-method-cards > article:last-child {
+  grid-column: 1/-1;
+}
+.account-method-cards > article > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account-method-cards h3 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+.account-method-cards > article > div:first-child > svg {
+  color: var(--accent);
+}
+.account-method-cards > article > div:first-child > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.account-method-cards > article > p {
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--muted);
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.account-method-cards small {
+  font-size: 11px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+.account-method-cards button {
+  white-space: normal;
+  min-height: 40px;
+  line-height: 1.8;
+}
+.account-yandex-mark {
+  color: var(--accent);
+  font-size: 28px;
+  line-height: 1;
+}
+.account-method-cards form {
+  display: grid;
+  gap: 16px;
+  max-width: 500px;
+  margin-top: 24px;
+}
+.account-method-cards label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+.account-method-cards input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--border-hi);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.6;
+}
+.account-method-cards form > button {
+  justify-self: start;
+}
+.account-methods-message {
+  font-size: 12px;
+  line-height: 1.8;
+  padding: 18px;
+  border: 1px solid var(--border-hi);
+  border-radius: 10px;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.account-methods-footnote {
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--muted);
+  margin-top: 25px;
+  max-width: 85ch;
+}
+.account-telegram-widget {
+  margin-top: 20px;
+  min-width: 0;
+  overflow: auto;
+}
+.account-telegram-widget p {
+  font-size: 11px;
+  line-height: 1.8;
+  margin-bottom: 12px;
+}
+.account-methods :is(button, input):focus-visible,
+.account-backup-reminder button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .account-method-cards {
+    grid-template-columns: 1fr;
+  }
+  .account-method-cards > article {
+    padding: 20px;
+  }
+  .account-backup-reminder {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 15px;
+  }
+  .account-backup-reminder > div {
+    flex-basis: calc(100% - 65px);
+  }
+  .account-backup-reminder > .outline-btn {
+    margin-left: 33px;
+  }
+  .account-backup-later {
+    margin-left: auto;
+  }
+  .account-backup-status {
+    padding: 18px;
+  }
+}
+
+.account-code-ready {
+  margin-top: 16px;
+}

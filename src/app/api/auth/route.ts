@@ -4,8 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyTelegramLogin } from '@/lib/auth-validation';
 import bcrypt from 'bcryptjs';
 import { db } from '@/db';
-import { users } from '@/db/schema';
-import { eq, or } from 'drizzle-orm';
+import { users, accountIdentities } from '@/db/schema';
+import { eq, or, and } from 'drizzle-orm';
 import { clearSession, getUser, publicUser, setSession } from '@/lib/auth';
 import { ensureSeed } from '@/lib/data';
 
@@ -42,7 +42,8 @@ export async function POST(req: NextRequest) {
       }
 
       const telegramId = String(telegramData.id);
-      let [u] = await db.select().from(users).where(eq(users.telegramId, telegramId)).limit(1);
+      const [identity] = await db.select({userId:accountIdentities.userId}).from(accountIdentities).where(and(eq(accountIdentities.provider,'telegram'),eq(accountIdentities.subject,telegramId))).limit(1);
+      let [u] = await db.select().from(users).where(identity ? eq(users.id,identity.userId) : eq(users.telegramId, telegramId)).limit(1);
 
       if (!u) {
         const baseName = String(telegramData.username || telegramData.first_name || 'tg_user')
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
           .returning();
       }
 
+      if (!identity) await db.insert(accountIdentities).values({userId:u.id,provider:'telegram',subject:telegramId});
       await setSession(u.id);
       return NextResponse.json({ user: publicUser(u) });
     }

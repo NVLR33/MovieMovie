@@ -1,5 +1,6 @@
 // Public, allowlisted diagnostics. Never return upstream responses, SQL, codes or tokens.
 export const AUTH_MESSAGES: Record<string, string> = {
+  account: 'Эта почта уже используется другим профилем. Войдите в него прежним способом и привяжите Яндекс в разделе «Способы входа». Автоматического объединения нет.',
   config:
     'Вход через Яндекс не настроен на сервере. Администратору нужно проверить OAuth-ключи и адрес сайта.',
   state:

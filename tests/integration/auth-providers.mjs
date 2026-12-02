@@ -222,7 +222,7 @@ try {
     (await pg.query('select count(*)::int n from mg_users')).rows[0].n,
     1,
   );
-  // Existing email-based users keep ID, role, editor flag and password.
+  // Matching email alone must NOT attach a new OAuth identity. Explicit links retain account data.
   await pg.exec(
     "insert into mg_users(email,username,provider,role,is_editor,password_hash)values('linked@example.test','Existing','email','moderator',true,'unchanged-hash')",
   );
@@ -231,6 +231,20 @@ try {
     id: '7654321',
     default_email: 'linked@example.test',
   };
+  assert.equal(reason(await oauth({ query, cookie })), 'account');
+  assert.equal(
+    (await r.getUser()).id,
+    account.id,
+    'Email collision cannot switch accounts',
+  );
+  const existingId = (
+    await pg.query("select id from mg_users where email='linked@example.test'")
+  ).rows[0].id;
+  // Link intent/proof is tested end to end in account-methods.mjs; seed its result here.
+  await pg.query(
+    "insert into mg_account_identities(user_id,provider,subject)values($1,'yandex','7654321')",
+    [existingId],
+  );
   await oauth({ query, cookie });
   const linked = await r.getUser();
   assert.equal(linked.username, 'Existing');

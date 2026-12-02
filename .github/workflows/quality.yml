@@ -35,6 +35,12 @@ jobs:
       - name: Admin permissions
         shell: bash
         run: npm run test:admin 2>&1 | tee "$RUNNER_TEMP/audit-admin.log"
+      - name: Birthday privacy and annual gift transactions
+        run: npm run test:birthdays
+      - name: Site premiere annual gifts and capsule
+        run: npm run test:premiere
+      - name: Verified backup account methods
+        run: npm run test:account-methods
       - name: Auth and sessions
         shell: bash
         run: npm run test:auth 2>&1 | tee "$RUNNER_TEMP/audit-auth.log"
@@ -83,6 +89,7 @@ jobs:
           run_suite test:suggestions:browser
           run_suite test:admin:browser
           run_suite test:auth:browser
+          run_suite test:account-methods:browser
           run_suite test:mobile:browser
           run_suite test:ambient:browser
           run_suite test:hud:browser
@@ -106,6 +113,9 @@ jobs:
           run_suite test:journeys:browser
           run_suite test:pet:browser
           run_suite test:year:browser
+          run_suite test:year-posters:browser
+          run_suite test:birthdays:browser
+          run_suite test:premiere:browser
           run_suite test:identity:browser
           run_suite test:share:browser
           run_suite test:frame:browser

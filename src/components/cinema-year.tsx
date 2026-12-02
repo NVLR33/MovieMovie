@@ -21,6 +21,7 @@ import {
 import WrappedExperience, { type WrappedData } from "./wrapped-experience";
 import WrappedShare from "./wrapped-share";
 import MaterialCover from "./material-cover";
+import { wrappedPosterSource } from "@/lib/wrapped-poster";
 import { CINEMA_YEAR_CHAPTERS, cinemaYears } from "@/lib/cinema-year";
 
 const icons = [
@@ -211,11 +212,15 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
                   {data.posters.slice(0, 5).map((movie) => (
                     <MaterialCover
                       key={movie.id}
-                      film={movie}
+                      film={{ ...movie, poster: wrappedPosterSource(movie) }}
                       alt={movie.title}
                       badges={false}
                       preview={false}
-                    />
+                    >
+                      <span className="wrapped-poster-caption">
+                        {movie.title}
+                      </span>
+                    </MaterialCover>
                   ))}
                 </div>
                 <footer>

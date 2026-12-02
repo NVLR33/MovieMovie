@@ -279,3 +279,56 @@ export const adminAudit = pgTable('mg_admin_audit', {
   details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, t => [index('mg_admin_audit_actor_date').on(t.actorId, t.createdAt), index('mg_admin_audit_action_date').on(t.action, t.createdAt)]).enableRLS();
+
+// Kept outside mg_users: birthday data must never leak through generic public user projections.
+export const birthdayProfiles = pgTable('mg_birthday_profiles', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  day: integer('day'), month: integer('month'),
+  visibility: text('visibility').notNull().default('hidden'),
+  calendar: boolean('calendar').notNull().default(false),
+  timezone: text('timezone').notNull().default('UTC'),
+  festive: boolean('festive').notNull().default(true),
+  changedAt: timestamp('changed_at', { withTimezone: true }),
+  seenYear: integer('seen_year'),
+}, t => [
+  index('mg_birthday_month_user').on(t.month,t.userId),
+  check('mg_birthday_date_valid', sql`(${t.day} is null and ${t.month} is null) or (${t.day} is not null and ${t.month} is not null and ${t.month} between 1 and 12 and ${t.day} between 1 and case when ${t.month}=2 then 29 when ${t.month} in (4,6,9,11) then 30 else 31 end)`),
+  check('mg_birthday_visibility_valid', sql`${t.visibility} in ('hidden','friends','all')`),
+]).enableRLS();
+export const birthdayAwards = pgTable('mg_birthday_awards', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  year: integer('year').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('mg_birthday_award_unique').on(t.userId,t.year)]).enableRLS();
+
+export const premierePreferences = pgTable('mg_premiere_preferences', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  seenYear: integer('seen_year'),
+  festive: boolean('festive').notNull().default(true),
+}).enableRLS();
+export const premiereAwards = pgTable('mg_premiere_awards', {
+  id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  year: integer('year').notNull(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('mg_premiere_award_unique').on(t.userId,t.year)]).enableRLS();
+export const premiereCapsule = pgTable('mg_premiere_capsule', {
+  id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  year: integer('year').notNull(), movieId: integer('movie_id').notNull().references(() => movies.id, { onDelete: 'cascade' }),
+  message: text('message').notNull(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('mg_premiere_capsule_user_year').on(t.userId,t.year),index('mg_premiere_capsule_year_id').on(t.year,t.id),check('mg_premiere_message_valid',sql`char_length(btrim(${t.message})) between 10 and 280`)]).enableRLS();
+
+// Server-owned verified external identities. Never serialized through profile data.
+export const accountIdentities = pgTable('mg_account_identities', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(), subject: text('subject').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('mg_identity_subject_unique').on(t.provider,t.subject), uniqueIndex('mg_identity_user_provider_unique').on(t.userId,t.provider)]);
+export const accountChallenges = pgTable('mg_account_challenges', {
+  id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id, {onDelete:'cascade'}),
+  purpose: text('purpose').notNull(), tokenHash: text('token_hash').notNull(), target: text('target').notNull(),
+  passwordHash: text('password_hash'), sessionHash: text('session_hash').notNull(), sessionVersion: integer('session_version').notNull(),
+  expiresAt: timestamp('expires_at', {withTimezone:true}).notNull(), createdAt: timestamp('created_at', {withTimezone:true}).notNull().defaultNow(),
+  attempts: integer('attempts').notNull().default(0), sends: integer('sends').notNull().default(1),
+  windowAt: timestamp('window_at', {withTimezone:true}).notNull().defaultNow(),
+},t=>[uniqueIndex('mg_account_challenge_user_purpose').on(t.userId,t.purpose),uniqueIndex('mg_account_challenge_token').on(t.tokenHash)]);
