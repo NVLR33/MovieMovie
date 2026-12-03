@@ -60,6 +60,7 @@ const MAX_BYTES = MAX_IMAGE_BYTES;
 export async function readRemotePoster(
   source: string,
   redirects = 0,
+  onDimensions?: (dimensions: { width: number; height: number }) => void,
 ): Promise<Buffer> {
   const url = remotePosterUrl(source);
   const host = url.hostname.replace(/^\[|\]$/g, '');
@@ -134,7 +135,11 @@ export async function readRemotePoster(
   );
   if (result.location) {
     if (redirects >= 2) throw new Error('Too many poster redirects');
-    return readRemotePoster(new URL(result.location, url).href, redirects + 1);
+    return readRemotePoster(
+      new URL(result.location, url).href,
+      redirects + 1,
+      onDimensions,
+    );
   }
   if (!result.bytes?.length) throw new Error('Empty poster');
   const bytes = result.bytes;
@@ -150,7 +155,12 @@ export async function readRemotePoster(
   )
     throw new Error('Unsupported poster bytes');
   // Decode with a pixel cap and return a small, metadata-free raster, never upstream HTML/SVG.
-  return sharp(result.bytes, { limitInputPixels: 20_000_000, animated: false })
+  const decoder = sharp(result.bytes, {
+    limitInputPixels: 20_000_000,
+    animated: false,
+  });
+  const metadata = await decoder.metadata();
+  const image = await decoder
     .resize({
       width: 600,
       height: 900,
@@ -159,4 +169,7 @@ export async function readRemotePoster(
     })
     .jpeg({ quality: 88 })
     .toBuffer();
+  if (metadata.width && metadata.height)
+    onDimensions?.({ width: metadata.width, height: metadata.height });
+  return image;
 }

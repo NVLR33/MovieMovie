@@ -9,7 +9,7 @@ import { readRemotePoster } from '../src/lib/remote-poster';
 
 test('poster transport pins validated DNS, strips metadata into a raster and rechecks every redirect', async () => {
   const png = await sharp({
-    create: { width: 10, height: 15, channels: 3, background: '#e53935' },
+    create: { width: 1200, height: 1800, channels: 3, background: '#e53935' },
   })
     .png()
     .toBuffer();
@@ -81,11 +81,19 @@ test('poster transport pins validated DNS, strips metadata into a raster and rec
     },
   );
   try {
-    const bytes = await readRemotePoster('https://public.test/cover.png');
+    const dimensions: { width: number; height: number }[] = [];
+    const bytes = await readRemotePoster(
+      'https://public.test/cover.png',
+      0,
+      (value) => {
+        dimensions.push(value);
+      },
+    );
+    assert.deepEqual(dimensions, [{ width: 1200, height: 1800 }]);
     const metadata = await sharp(bytes).metadata();
     assert.equal(metadata.format, 'jpeg');
-    assert.equal(metadata.width, 10);
-    assert.equal(metadata.height, 15);
+    assert.equal(metadata.width, 600);
+    assert.equal(metadata.height, 900);
     mode = 'redirect';
     requests = 0;
     await assert.rejects(
