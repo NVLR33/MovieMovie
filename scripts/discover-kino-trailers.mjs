@@ -55,11 +55,41 @@ export function encodeSearch(value) {
   // The site's public search form uses Windows-1251. No third-party search API.
   const decoder = new TextDecoder('windows-1251');
   const map = new Map(Array.from({ length: 256 }, (_, i) => [decoder.decode(Uint8Array.of(i)), i]));
-  return Array.from(value).map(c => {
-    const b = map.get(c);
-    if (b === undefined) throw Error('search_encoding_unsupported');
-    return '%' + b.toString(16).padStart(2, '0');
+  return Array.from(value.normalize('NFC')).map(c => {
+    // Preserve representable Cyrillic (including й/ё); simplify only unsupported
+    // accented letters, e.g. Inséparables -> Inseparables in the search query.
+    const chars = map.has(c) ? c : c.normalize('NFKD').replace(/\p{M}/gu, '');
+    return Array.from(chars).map(ch => {
+      const b = map.get(ch);
+      if (b === undefined) throw Error('search_encoding_unsupported');
+      return '%' + b.toString(16).padStart(2, '0');
+    }).join('');
   }).join('');
+}
+
+export function searchForm(movie) {
+  try { return 'text=' + encodeSearch(`${movie.original_title || movie.title} ${movie.year}`); }
+  catch { return 'text=' + encodeSearch(`${movie.title} ${movie.year}`); }
+}
+
+export function requireSourceAccess(report, confirmed) {
+  if (/^STOP_(?:captcha|source_403|source_429)$/.test(report.stopped || '') && confirmed !== '1') {
+    throw Error('source_access_confirmation_required');
+  }
+}
+
+export function resumePlan(pending, previousSnapshot = [], report = {}) {
+  const terminal = new Set(['candidates_found', 'no_exact_title_year_match', 'ambiguous_identity', 'no_confirmed_mp4', 'season_or_series_needs_mapping']);
+  const oldRows = new Map(previousSnapshot.map(x => [x.id, x]));
+  const oldResults = new Map((report.results || []).map(x => [x.id, x]));
+  const retained = [], toCheck = [];
+  for (const movie of pending) {
+    const old = oldRows.get(movie.id), result = oldResults.get(movie.id);
+    const same = old && ['title', 'original_title', 'year', 'category'].every(k => old[k] === movie[k]);
+    if (same && result && terminal.has(result.status)) retained.push(result);
+    else toCheck.push(movie);
+  }
+  return { retained, toCheck };
 }
 
 export function createReader({ fetchImpl = fetch, pause = ms => new Promise(r => setTimeout(r, ms)), maxRequests = 1000 } = {}) {
@@ -68,7 +98,7 @@ export function createReader({ fetchImpl = fetch, pause = ms => new Promise(r =>
     let u = safeUrl(value);
     for (let redirects = 0; redirects <= 3; redirects++) {
       if (++count > maxRequests) throw Error('STOP_request_budget');
-      await pause(1000);
+      await pause(3000);
       const r = await fetchImpl(u, { method: form ? 'POST' : 'GET', redirect: 'manual', signal: AbortSignal.timeout(15000), headers: {
         'User-Agent': 'MovieMovie-Trailer-Review/1.0',
         ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
@@ -105,8 +135,7 @@ export function createReader({ fetchImpl = fetch, pause = ms => new Promise(r =>
 export async function discover(movie, read) {
   const result = { id: movie.id, title: movie.title, year: movie.year, status: 'no_confirmed_match', candidates: [] };
   if (!['Фильм', 'Мультфильм', 'Аниме-фильм'].includes(movie.category)) return { ...result, status: 'season_or_series_needs_mapping' };
-  const query = `${movie.original_title || movie.title} ${movie.year}`;
-  const search = await read(ORIGIN + '/search/', { form: 'text=' + encodeSearch(query) });
+  const search = await read(ORIGIN + '/search/', { form: searchForm(movie) });
   const pages = [...new Set(links(search.html).map(x => x.url).filter(u => /\/kino\/movie\/[^/]+\/\d+\/(?:annot|video)\//.test(u)))].slice(0, 3);
   const matched = [];
   for (const url of pages) {
@@ -146,6 +175,12 @@ export async function discover(movie, read) {
 }
 
 async function main() {
+  const resumeDir = process.env.MM_TRAILER_RESUME ? path.resolve(process.env.MM_TRAILER_RESUME) : null;
+  const priorReport = resumeDir ? JSON.parse(fs.readFileSync(path.join(resumeDir, 'report.json'), 'utf8')) : {};
+  const priorSnapshot = resumeDir ? JSON.parse(fs.readFileSync(path.join(resumeDir, 'source-snapshot.json'), 'utf8')) : [];
+  // No automatic restart after a challenge. A human must confirm ordinary
+  // source access has recovered; this does not solve or bypass a CAPTCHA.
+  requireSourceAccess(priorReport, process.env.MM_SOURCE_ACCESS_RESTORED);
   const require = createRequire(path.join(process.cwd(), 'package.json'));
   const { Pool } = require('pg');
   const configFile = process.env.MM_DATABASE_CONFIG || path.resolve('src/lib/database-config.ts');
@@ -164,8 +199,12 @@ async function main() {
   const save = (name, value) => fs.writeFileSync(path.join(dir, name), JSON.stringify(value, null, 2), { mode: 0o600 });
   save('source-snapshot.json', snapshot);
   const pending = snapshot.filter(x => !String(x.trailer_url || '').trim());
-  const results = [], read = createReader(); let stopped = null;
-  for (const movie of pending) {
+  const { retained, toCheck } = resumePlan(pending, priorSnapshot, priorReport);
+  const results = [...retained], read = createReader(); let stopped = null;
+  const checkpoint = () => save('report.json', { databaseWrites: 0, total: snapshot.length, pending: pending.length, stopped, resumedFrom: resumeDir, retained: retained.length, results });
+  checkpoint();
+  console.log('Pending:', pending.length, 'Retained:', retained.length, 'To check:', toCheck.length);
+  for (const movie of toCheck) {
     try { results.push(await discover(movie, read)); }
     catch (e) {
       const reason = String(e.message || 'request_failed');
@@ -174,7 +213,7 @@ async function main() {
       results.push({ id: movie.id, title: movie.title, status, candidates: [] });
       if (status.startsWith('STOP_')) stopped = status;
     }
-    save('report.json', { databaseWrites: 0, total: snapshot.length, pending: pending.length, stopped, results });
+    checkpoint();
     console.log('Checked', results.length, '/', pending.length, 'ID', movie.id, results.at(-1).status);
     if (stopped) break;
   }
@@ -184,5 +223,10 @@ async function main() {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   fs.mkdirSync('reports', { recursive: true });
-  main().catch(() => { console.error('Bulk discovery failed; no catalog writes. Do not share database credentials.'); process.exitCode = 1; });
+  main().catch(e => {
+    console.error(e.message === 'source_access_confirmation_required'
+      ? 'Stopped: prior source challenge. Resume only after ordinary source access is restored; see docs. No catalog writes.'
+      : 'Bulk discovery failed; no catalog writes. Do not share database credentials.');
+    process.exitCode = 1;
+  });
 }

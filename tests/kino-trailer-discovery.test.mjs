@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { safeUrl, identity, mp4Paths, trailerKind, encodeSearch, createReader, discover } from '../scripts/discover-kino-trailers.mjs';
+import { safeUrl, identity, mp4Paths, trailerKind, encodeSearch, searchForm, resumePlan, requireSourceAccess, createReader, discover } from '../scripts/discover-kino-trailers.mjs';
 const movie = { id: 12, title: 'Драйв', original_title: 'Drive', year: 2011, category: 'Фильм' };
 const info = '<h1>Драйв (2011)</h1><div>Оригинальное название</div><b>Drive</b><div>Год</div><b>2011</b>';
 test('strict source origin and CAPTCHA URL rejection', () => {
@@ -80,4 +80,25 @@ test('discovery ignores related trailers, requires backlink, never marks playbac
   assert.match(r.candidates[0].url, /video_12_ab/);
   const skipped = await discover({ ...movie, category: 'Сериал' }, () => { throw Error('should not fetch'); });
   assert.equal(skipped.status, 'season_or_series_needs_mapping');
+});
+test('accented Latin search works, Cyrillic is preserved; unrepresentable original falls back to Russian', () => {
+  assert.equal(encodeSearch('Inséparables'), encodeSearch('Inseparables'));
+  assert.equal(encodeSearch('йё'), '%e9%b8');
+  assert.equal(searchForm({ title: 'Фильм', original_title: '映画', year: 2020 }), 'text=' + encodeSearch('Фильм 2020'));
+});
+test('resume retains only unchanged terminal findings and retries interrupted/encoding failures', () => {
+  const rows = Array.from({ length: 6 }, (_, n) => ({ ...movie, id: n + 1 }));
+  const old = rows.map(x => ({ ...x })); old[4].year = 2000;
+  const report = { results: ['candidates_found', 'no_exact_title_year_match', 'search_encoding_unsupported', 'STOP_captcha', 'candidates_found', 'request_failed'].map((status, i) => ({ id: i + 1, status })) };
+  const r = resumePlan(rows, old, report);
+  assert.deepEqual(r.retained.map(x => x.id), [1, 2]);
+  assert.deepEqual(r.toCheck.map(x => x.id), [3, 4, 5, 6]);
+  assert.deepEqual(resumePlan(rows.filter(x => x.id !== 1), old, report).retained.map(x => x.id), [2]);
+});
+test('resume after source protection requires explicit restoration confirmation, no network retry', () => {
+  for (const stopped of ['STOP_captcha', 'STOP_source_403', 'STOP_source_429']) {
+    assert.throws(() => requireSourceAccess({ stopped }), /source_access_confirmation_required/);
+    assert.doesNotThrow(() => requireSourceAccess({ stopped }, '1'));
+  }
+  assert.doesNotThrow(() => requireSourceAccess({}));
 });
