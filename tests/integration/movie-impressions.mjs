@@ -61,7 +61,8 @@ try {
   global.__impressionsUser = { id: 1, username: 'One', role: 'visitor' };
   const before = (await pg.query('select value from mg_ratings where user_id=1 and movie_id=1')).rows[0].value;
   await pg.exec('ALTER TABLE mg_rating_details RENAME TO mg_rating_details_hidden');
-  await rate(scores, 10, 503); await call(api.get, '/api/impressions?movieId=1', undefined, 503);
+  await rate(scores, 10, 503);
+  assert.equal((await call(api.get, '/api/impressions?movieId=1', undefined, 503)).code, 'IMPRESSIONS_SCHEMA_NOT_READY');
   assert.equal((await pg.query('select value from mg_ratings where user_id=1 and movie_id=1')).rows[0].value, before);
   await pg.exec('ALTER TABLE mg_rating_details_hidden RENAME TO mg_rating_details');
   // FK cascade removes details when admin deletes material; no orphan votes remain.

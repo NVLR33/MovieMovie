@@ -1,7 +1,7 @@
 'use client';
 import IssueReportButton from './issue-report-button';
-import MovieImpressions from './movie-impressions';
-import { ratingBinCount, type CriteriaScores } from '@/lib/movie-impressions';
+import MovieImpressions, { type MovieImpressionsHandle } from './movie-impressions';
+import { type CriteriaScores } from '@/lib/movie-impressions';
 
 import CinemaRoulette from './cinema-roulette';
 import GuestWelcome from './guest-welcome';
@@ -1663,7 +1663,8 @@ function MovieDetailContent({
   const posterAnchor = useRef<HTMLDivElement>(null);
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const requireAuth = (callback: () => void) => { if (!data.user) setReviewsOpen(false); requestAuth(callback); };
-  const focusRating = () => { const panel = document.getElementById('story-verdict'); panel?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); panel?.focus({ preventScroll: true }); };
+  const ratingEditor = useRef<MovieImpressionsHandle>(null);
+  const focusRating = () => ratingEditor.current?.open();
   const submittingComment = useRef(false);
   const ratingInFlight = useRef(false);
   const [comment, setComment] = useState('');
@@ -1758,7 +1759,7 @@ function MovieDetailContent({
               {film.watchUrl && <a className="watch-external" href={film.watchUrl} target="_blank" rel="noopener noreferrer"><MonitorPlay size={17} /> Где посмотреть ещё <ExternalLink size={15} /></a>}
             </div>}
             {trailerSource(film.trailerUrl) && <button className="outline-btn" onClick={()=>setTrailerOpen(true)}><Play size={16}/>Трейлер</button>}
-            <button className="outline-btn" onClick={focusRating}><Star size={16}/>{myRating ? 'Изменить оценку' : 'Оценить по критериям'}</button>
+            <button className="outline-btn" aria-haspopup="dialog" onClick={focusRating}><Star size={16}/>{myRating ? 'Изменить оценку' : 'Оценить по критериям'}</button>
 <button
   className={`outline-btn detail-watch-toggle ${isWatched ? 'watched-done' : ''}`}
   onClick={() =>
@@ -1956,30 +1957,8 @@ function MovieDetailContent({
       <div className="detail-lower">
         <div className="detail-main">
           <div className="rating-panel-advanced" id="story-verdict" tabIndex={-1}>
-            <MovieImpressions key={`${film.id}:${data.user?.id || 'guest'}`} movieId={film.id} category={film.category} signedIn={!!data.user} overall={myRating} auth={() => requireAuth(() => {})} rate={rate} />
+            <MovieImpressions ref={ratingEditor} key={`${film.id}:${data.user?.id || 'guest'}`} movieId={film.id} category={film.category} signedIn={!!data.user} overall={myRating} rating={film.rating} ratingCount={film.ratingCount} ratingDist={film.ratingDist} auth={() => requireAuth(() => {})} rate={rate} />
 
-            {film.ratingCount > 0 ? (
-              <div className="rating-stats-box" style={{ minWidth: "0px", overflow: "hidden" }}>
-                <span className="eyebrow">СТАТИСТИКА ГОЛОСОВ</span>
-                <div className="rating-histogram" style={{ width: "100%", display: "flex", flexDirection: "column", gap: "6px" }}>
-                  {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((score) => {
-                    const dist = (film as any).ratingDist || {};
-                    const count = ratingBinCount(dist, score);
-                    const pct = film.ratingCount ? (count / film.ratingCount) * 100 : 0;
-                    return (
-                      <div key={score} className="hist-row" style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", minWidth: "0px" }}>
-                        <span style={{ width: "16px", textAlign: "right", flexShrink: 0, fontSize: "11px" }}>{score}</span>
-                        <div className="hist-bar-wrap" style={{ flex: "1 1 0%", minWidth: "0px", height: "6px", background: "rgba(255,255,255,0.08)", borderRadius: "10px", overflow: "hidden", position: "relative" }}>
-                          <div className="hist-bar" style={{ width: pct + "%", height: "100%", background: "var(--primary, #a855f7)", borderRadius: "10px" }} />
-                        </div>
-                        <small style={{ width: "20px", textAlign: "left", flexShrink: 0, fontSize: "11px", opacity: 0.5 }}>{count}</small>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="total-votes-count">Всего голосов: {film.ratingCount}</div>
-              </div>
-            ) : null}
           </div>
 
           <div className="community-review-entry">

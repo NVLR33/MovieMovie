@@ -1,244 +1,139 @@
 .movie-impressions {
-  min-width: 0;
+  --rating-gold: #edc674;
   width: 100%;
-  padding: clamp(16px,3vw,28px);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--surface);
-  scroll-margin-top: 160px;
-}
-.movie-impressions h2 {
-  font-size: clamp(20px,3vw,28px);
-  line-height: 1.2;
-  margin: 8px 0;
-}
-.movie-impressions p {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.impression-score-layout {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(160px,.6fr);
-  gap: 24px;
-  margin: 24px 0;
-}
-.impression-criteria {
-  border: 0;
-  padding: 0;
-  margin: 0;
   min-width: 0;
-}
-.impression-criteria legend {
-  font-size: 12px;
-  margin-bottom: 12px;
-  color: var(--muted);
-}
-.impression-criteria label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.impression-criteria label span {
-  min-width: 0;
-}
-.impression-criteria small {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.5;
-  margin-top: 4px;
-}
-.impression-criteria select {
-  width: 76px;
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface2);
+  scroll-margin-top: 260px;
+  padding: clamp(16px, 2vw, 24px);
   color: var(--text);
-  flex-shrink: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: 20px;
 }
-.impression-total {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 18px;
-  border-radius: 16px;
-  background: color-mix(in srgb,var(--accent,#a855f7) 8%,transparent);
+.impression-heading, .impression-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.impression-kicker { display: block; color: var(--accent); font-size: 9px; letter-spacing: .16em; font-weight: 750; }
+.movie-impressions .impression-heading h2 { margin: 5px 0 0; font-size: clamp(18px, 2vw, 22px); line-height: 1.3; letter-spacing: -.025em; }
+.impression-vote-count { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.impression-overview { display: grid; grid-template-columns: minmax(140px,.8fr) minmax(140px,1fr) minmax(180px,1fr); align-items: center; gap: clamp(16px, 3vw, 36px); padding: 24px 0 20px; }
+.impression-public-score { display: flex; align-items: center; gap: 12px; }
+.impression-score-star { width: 42px; height: 42px; display: grid; place-items: center; background: color-mix(in srgb, var(--rating-gold) 10%, transparent); color: var(--rating-gold); border-radius: 14px; }
+.impression-public-score strong { font-size: 36px; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.impression-public-score div>span { color: var(--muted); font-size: 11px; }
+.impression-public-score small { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; }
+.impression-histogram { height: 76px; display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 5px; align-items: end; }
+.impression-hist-column { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; min-width: 0; }
+.impression-hist-count { height: 10px; font-size: 8px; color: var(--muted); }
+.impression-hist-track { display: flex; flex-direction: column; justify-content: flex-end; flex: 1; width: 100%; max-width: 15px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.impression-hist-track>span { display: block; width: 100%; min-height: 2px; border-radius: 3px; background: var(--accent); }
+.impression-hist-column small { color: var(--muted); font-size: 9px; }
+.impression-personal { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-height: 76px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb,var(--accent) 4%, transparent); }
+.impression-personal>div>span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 5px; }
+.impression-personal strong { display: block; font-size: 23px; line-height: 1; font-variant-numeric: tabular-nums; }
+.impression-personal strong small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.impression-edit-button, .impression-save-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 9px 13px; border: 1px solid var(--border-hi); border-radius: 10px; background: var(--accent); color: var(--bg); font: inherit; font-weight: 650; font-size: 11px; cursor: pointer; }
+.impression-edit-button:hover, .impression-save-button:hover { filter: brightness(1.1); }
+.impression-community { border-top: 1px solid var(--border); padding: 0; }
+.impression-community summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 10px 0; list-style: none; font-size: 11px; cursor: pointer; }
+.impression-community summary::-webkit-details-marker { display: none; }
+.impression-community summary>span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; }
+.impression-community[open] summary svg { transform: rotate(90deg); }
+.impression-averages { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 16px; padding: 10px 0; }
+.impression-averages>div { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-content: start; font-size: 11px; }
+.impression-averages span { color: var(--muted); font-size: 10px; }
+.impression-averages meter { grid-column: 1/-1; width: 100%; height: 6px; accent-color: var(--accent); }
+.movie-impressions .impression-footnote { margin: 2px 0 16px; font-size: 10px; color: var(--muted); line-height: 1.5; }
+.impression-emotions { padding-top: 16px; border-top: 1px solid var(--border); }
+.impression-emotion-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.impression-emotion-heading h3 { display: flex; align-items: center; gap: 7px; font-size: 12px; margin: 0; }
+.impression-emotion-heading>span { color: var(--muted); font-size: 10px; }
+.impression-emotion-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+.impression-emotion-options button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 10px; cursor: pointer; }
+.impression-emotion-options button>small { font-size: 9px; color: var(--muted); padding-left: 3px; }
+.impression-emotion-options button[aria-pressed=true] { background: color-mix(in srgb,var(--accent) 12%,transparent); border-color: var(--accent); }
+.impression-emotion-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.movie-impressions .impression-emotion-footer p { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 0; }
+.impression-text-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.impression-text-button:hover { text-decoration: underline; }
+.impression-error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; border: 1px solid var(--border-hi); border-radius: 12px; background: var(--surface2); }
+.impression-error strong { font-size: 12px; }
+.impression-error p { font-size: 11px; color: var(--muted); line-height: 1.6; max-width: 620px; margin: 4px 0 0; }
+.impression-notice { color: var(--accent); font-size: 11px; line-height: 1.5; margin: 10px 0 0; }
+.impression-loading { color: var(--muted); font-size: 11px; margin-bottom: 12px; }
+.impression-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(18px, 4vw, 28px);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: 22px;
+  box-shadow: 0 28px 100px #0005;
 }
-.impression-total>span {
-  font-size: 12px;
+.impression-dialog::backdrop { background: #06090bb3; backdrop-filter: blur(8px); }
+.impression-dialog-heading { margin-bottom: 12px; }
+.impression-dialog-heading h2 { margin: 5px 0 0; font-size: 24px; letter-spacing: -.04em; line-height: 1.2; }
+.impression-close { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; color: var(--muted); background: transparent; flex-shrink: 0; cursor: pointer; }
+.impression-dialog-intro { margin: 0 0 18px; max-width: 340px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.impression-legacy { padding: 10px 12px; margin: 0 0 8px; font-size: 11px; line-height: 1.6; color: var(--muted); background: var(--surface2); border-radius: 9px; }
+.impression-legacy b { color: var(--text); }
+.impression-criteria { border: 0; padding: 0; margin: 0; min-width: 0; }
+.impression-criterion { display: grid; grid-template-columns: minmax(140px,1fr) minmax(150px,1.15fr); align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.impression-criterion label { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+.impression-criterion label>svg { color: var(--muted); flex-shrink: 0; }
+.impression-criterion .impression-criterion-check { color: var(--accent); margin-left: auto; }
+.impression-criterion-input { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.impression-criterion input[type=range] { width: 100%; min-width: 0; height: 28px; padding: 0; margin: 0; cursor: pointer; accent-color: var(--accent); }
+.impression-criterion input[data-empty=true] { opacity: .4; }
+.impression-criterion select { width: 64px; min-width: 64px; height: 36px; border: 1px solid var(--border-hi); border-radius: 9px; padding: 4px 6px; color: var(--text); background: var(--surface2); font: inherit; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.impression-dialog-total { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 0; }
+.impression-dialog-total>div>span { color: var(--muted); font-size: 10px; }
+.impression-dialog-total output { display: block; font-size: 32px; font-weight: 750; line-height: 1.2; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.impression-dialog-total output small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.impression-progress>div { display: flex; gap: 4px; margin-bottom: 7px; }
+.impression-progress i { display: block; width: 24px; height: 4px; border-radius: 4px; background: var(--surface3); }
+.impression-progress i[data-filled=true] { background: var(--accent); }
+.impression-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.impression-save-button { min-height: 42px; }
+:is(.movie-impressions,.impression-dialog) button:disabled { opacity: .45; cursor: not-allowed; }
+:is(.movie-impressions,.impression-dialog) :is(button,select,input,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.impression-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cinema-experience .movie-detail-page .detail-body-workspace .rating-panel-advanced { display: block; grid-column: 1/-1; grid-row: 1; padding: 0; border: 0; background: transparent; min-width: 0; scroll-margin-top: 260px; }
+.cinema-experience .movie-detail-page .detail-body-workspace .detail-facts { grid-column: 1/-1; }
+.detail-fact-disclosure { border: 1px solid var(--border); border-radius: 16px; min-width: 0; }
+.detail-fact-disclosure>summary { padding: 18px 22px; cursor: pointer; min-height: 48px; font-size: 14px; }
+.detail-fact-disclosure>summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.movie-detail-page .detail-chapters a { min-height: 44px; }
+.movie-detail-page .detail-intro .detail-essential-meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; font-size: 12px; color: var(--muted); }
+.movie-detail-page .detail-essential-meta span { padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; }
+:root[data-theme=light] .movie-impressions { --rating-gold: #916510; }
+@media (max-width: 760px) {
+  .movie-impressions, .cinema-experience .movie-detail-page .detail-body-workspace .rating-panel-advanced { scroll-margin-top: 180px; }
+  .impression-criterion select { height: 44px; }
+  .impression-overview { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 20px; }
+  .impression-personal { grid-column: 1/-1; min-height: 64px; padding: 12px 14px; }
+  .impression-personal>div { display: flex; align-items: center; gap: 12px; }
+  .impression-personal>div>span { margin: 0; }
+  .impression-averages { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .impression-heading { align-items: flex-start; }
+  .impression-vote-count { font-size: 10px; }
+  .impression-edit-button, .impression-emotion-options button, .impression-text-button { min-height: 44px; }
 }
-.impression-total output {
-  display: block;
-  font-size: 52px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  margin: 12px 0;
+@media (max-width: 420px) {
+  .impression-heading { gap: 10px; }
+  .impression-vote-count svg { display: none; }
+  .impression-public-score { gap: 9px; }
+  .impression-score-star { width: 32px; height: 32px; border-radius: 10px; }
+  .impression-public-score strong { font-size: 30px; }
+  .impression-public-score small { font-size: 9px; }
+  .impression-criterion { grid-template-columns: 1fr; gap: 6px; padding: 10px 0; }
+  .impression-criterion input[type=range] { height: 32px; }
+  .impression-criterion select { height: 44px; }
+  .impression-dialog-total { padding: 16px 0; }
+  .impression-dialog-actions .impression-save-button { padding-inline: 10px; }
 }
-.impression-total output small {
-  font-size: 15px;
-  opacity: .6;
-}
-.impression-total button {
-  white-space: normal;
-  min-height: 44px;
-}
-.impression-community {
-  padding: 16px 0;
-  border-top: 1px solid var(--border);
-}
-.impression-community summary {
-  cursor: pointer;
-  min-height: 44px;
-  align-content: center;
-}
-.impression-average {
-  display: grid;
-  grid-template-columns: minmax(110px,1fr) minmax(45px,1fr) auto;
-  align-items: center;
-  gap: 12px;
-  margin: 12px 0;
-  font-size: 12px;
-}
-.impression-average meter {
-  width: 100%;
-  height: 12px;
-  accent-color: var(--accent,#a855f7);
-}
-.impression-average b {
-  font-variant-numeric: tabular-nums;
-}
-.impression-emotions {
-  border-top: 1px solid var(--border);
-  padding-top: 20px;
-  margin-top: 12px;
-}
-.impression-emotion-options {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 16px 0;
-}
-.impression-emotion-options button {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
-}
-.impression-emotion-options button[aria-pressed=true] {
-  border-color: var(--accent,#a855f7);
-  background: color-mix(in srgb,var(--accent,#a855f7) 15%,transparent);
-}
-.movie-impressions button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-.movie-impressions :is(button,select,summary):focus-visible {
-  outline: 2px solid var(--accent,#a855f7);
-  outline-offset: 3px;
-}
-.impression-emotion-summary {
-  margin-top: 24px;
-}
-.impression-legacy,.impression-error {
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.detail-main .rating-panel-advanced {
-  display: block;
-}
-.detail-main .rating-panel-advanced>.rating-stats-box {
-  margin-top: 24px;
-}
-.movie-detail-page .detail-chapters a {
-  min-height: 44px;
-}
-.movie-detail-page .detail-intro .detail-essential-meta {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 10px 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.movie-detail-page .detail-essential-meta span {
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-}
-@media(max-width:640px) {
-  .impression-score-layout {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .impression-total {
-    align-items: flex-start;
-    text-align: left;
-  }
-  .impression-total output {
-    font-size: 40px;
-  }
-  .impression-average {
-    grid-template-columns: minmax(90px,1fr) minmax(35px,.6fr) auto;
-    gap: 7px;
-    font-size: 11px;
-  }
-}
-.cinema-experience .movie-detail-page .detail-body-workspace .rating-panel-advanced {
-  display: block;
-  grid-column: 1/-1;
-  grid-row: 1;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  min-width: 0;
-}
-.cinema-experience .movie-detail-page .detail-body-workspace .detail-facts {
-  grid-column: 1/-1;
-}
-.detail-fact-disclosure {
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  min-width: 0;
-}
-.detail-fact-disclosure>summary {
-  padding: 18px 22px;
-  cursor: pointer;
-  min-height: 48px;
-  font-size: 14px;
-}
-.detail-fact-disclosure>summary:focus-visible {
-  outline: 2px solid var(--accent,#a855f7);
-  outline-offset: 2px;
-}
-.cinema-experience .movie-detail-page .detail-body-workspace .rating-stats-box {
-  padding: 18px 24px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-.movie-impressions .impression-score-layout {
-  grid-template-columns: minmax(0,1.2fr) minmax(160px,.8fr);
-}
-@media(max-width:640px) {
-  .movie-impressions .impression-score-layout {
-    grid-template-columns: 1fr;
-  }
-  .detail-fact-disclosure>summary {
-    padding: 16px;
-  }
+@media (prefers-reduced-motion: no-preference) {
+  .impression-hist-track>span { transition: height .25s; }
+  .impression-edit-button, .impression-emotion-options button { transition: background .15s, border-color .15s; }
 }

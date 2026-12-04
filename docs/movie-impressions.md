@@ -2,7 +2,7 @@
 
 ## Product rules
 
-- The movie page uses the same five-criterion editor on desktop and mobile. Each criterion is required: story, visuals, sound/music, acting, atmosphere. Animation uses the label «Персонажи и озвучка» for acting.
+- The movie page uses a compact rating overview with a ten-column vote distribution, personal score and emotion chips. Desktop and mobile rating buttons open the same five-criterion modal editor (sliders plus precise 0.5-step selects), rather than leaving a large always-visible form on the page. Each criterion is required: story, visuals, sound/music, acting, atmosphere. Animation uses the label «Персонажи и озвучка» for acting.
 - Each score is 1–10 in 0.5 increments. The server derives the equally weighted mean rounded to one decimal. A supplied overall value cannot override the criteria.
 - Historical overall ratings are unchanged; criterion values are never inferred. The overall movie rating includes historical ratings, while criterion averages use only detailed responses.
 - A user can edit one response per movie. Viewing emotions are saved independently: zero to three distinct selections, with zero deleting that user's response. They do not affect ratings or award XP.
@@ -17,11 +17,11 @@ It adds `mg_rating_details` and `mg_movie_emotions`, uniqueness, range/array che
 
 `POST /api/action` with `action: 'rate'` accepts `criteria`. Overall rating, criteria, movie aggregates, first-rating XP and existing award logic run transactionally. Numeric-only payloads remain supported for older clients; such a write removes any existing detailed response to avoid contradictory scores. The current movie UI does not expose numeric-only rating controls.
 
-Missing tables yield a migration-required 503 for the new workflow, not a silent fallback to direct scores. Saves preserve drafts on failure. The editor is remounted on movie/account changes. Criteria, emotions and community snapshot loading have explicit pending/error/retry states.
+Missing tables yield a migration-required 503 with `IMPRESSIONS_SCHEMA_NOT_READY` on the read endpoint, not a silent fallback to direct scores. The compact unavailable state explains that an administrator must update the database and preserves the historical score; it does not offer a deceptive network retry. Transient read errors still offer a real retry. The UI also recognizes the previous server’s migration-required 503 text during rolling deployments. Saves preserve drafts on failure. The editor is remounted on movie/account changes. Criteria, emotions and community snapshot loading have explicit pending/error/retry states.
 
 ## Navigation
 
-Desktop groups: «Открывать», «Моё кино», «Вместе», «Ещё в moviemovie». Mobile primary tabs: home, catalog, together, my cinema, more. Desktop and mobile share their destination definitions and authentication requirements. Games and events remain available under More; no routes were removed. Movie facts are collapsed below the full-width rating workspace.
+Desktop groups: «Открывать», «Моё кино», «Вместе», «Ещё в moviemovie». Mobile primary tabs: home, catalog, together, my cinema, more. Desktop and mobile share their destination definitions and authentication requirements. Games and events remain available under More; no routes were removed. Movie facts are collapsed below the compact full-width rating overview. The hero’s «Изменить оценку» and mobile rating action directly open the modal via the editor ref, including an honest unavailable dialog if the database has not been upgraded. Modal keyboard focus is trapped and restored, Escape closes when not saving, and drafts survive a failed save.
 
 ## Release
 
@@ -34,7 +34,7 @@ During implementation the migration was applied only to isolated test databases.
 - `npm test`: 457 unit tests.
 - `npm run test:impressions`: actual route handlers with isolated PGlite, migration/audit, validation, authentication, privacy, concurrency, transaction rollback, legacy compatibility and XP-once behavior.
 - `npm run test:wallet`: generated migration/audit regressions.
-- `npm run test:impressions:browser`: isolated marker-guarded PostgreSQL + actual app, persistence, failure/retry, legacy ratings, emotion cap, animation labels, dark/light and four widths; criterion select contrast ≥4.5:1.
+- `npm run test:impressions:browser`: isolated marker-guarded PostgreSQL + actual app, persistence, failure/retry, legacy ratings, emotion cap, animation labels, dark/light and four widths; modal trigger/focus/Escape/restore, compact desktop height, schema-vs-network states, and criterion select contrast ≥4.5:1.
 - Updated existing `test:ui`, `test:mobile:browser`, `test:detail:browser`, `test:shell:browser` regressions pass.
 - Production build, typecheck and full lint pass (one pre-existing image warning in `wrapped-share.tsx`).
 

@@ -3,7 +3,7 @@ import { sql, eq, and } from 'drizzle-orm';
 import { db } from '@/db';
 import { getUser } from '@/lib/auth';
 import { users, movies, movieEmotions } from '@/db/schema';
-import { requireImpressions } from '@/lib/movie-impressions-server';
+import { requireImpressions, ImpressionsSchemaError } from '@/lib/movie-impressions-server';
 import { parseEmotions, type CriteriaScores, type Criterion } from '@/lib/movie-impressions';
 import { databaseId, readJsonObject, RequestError, requestFailure } from '@/lib/request-validation';
 const headers = { 'Cache-Control': 'private, no-store' };
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
         'emotionVotes', coalesce((select json_object_agg(emotion,n) from (select emotion,count(*)::int n from mg_movie_emotions cross join lateral unnest(emotions) emotion where movie_id=${movieId} group by emotion) e),'{}'::json)
       ) as snapshot`);
     return NextResponse.json(r.rows[0].snapshot as { mine: CriteriaScores; averages: Record<Criterion, number> }, { headers });
-  } catch (e) { const response = requestFailure(e); response.headers.set('Cache-Control', 'private, no-store'); return response; }
+  } catch (e) { const response = e instanceof ImpressionsSchemaError ? NextResponse.json({ error: e.message, code: 'IMPRESSIONS_SCHEMA_NOT_READY' }, { status: 503 }) : requestFailure(e); response.headers.set('Cache-Control', 'private, no-store'); return response; }
 }
 export async function POST(req: NextRequest) {
   try {
