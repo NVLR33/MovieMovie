@@ -476,7 +476,7 @@ try {
     [user.id, film],
   );
   await page.reload();
-  await page.locator(".rating-stats-box").waitFor();
+  await page.locator(".impression-histogram").waitFor();
   await page.locator(".manage-film").click();
   await page.locator(".material-editor-dialog[open]").waitFor();
   assert.deepEqual(errors, []);

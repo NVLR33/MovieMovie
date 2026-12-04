@@ -240,7 +240,7 @@ try {
   await actions
     .getByRole('button', { name: 'Оценить материал', exact: true })
     .click();
-  const rating = page.locator('.movie-impressions');
+  const rating = page.getByRole('dialog', { name: 'Твоя оценка', exact: true });
   await rating.waitFor();
   await page.waitForFunction(() => !document.querySelector('.movie-impressions').getAttribute('aria-busy') || document.querySelector('.movie-impressions').getAttribute('aria-busy') === 'false');
   for (const width of [320, 390, 760]) {

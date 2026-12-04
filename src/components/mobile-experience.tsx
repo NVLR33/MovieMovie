@@ -350,7 +350,7 @@ export function MobileMovieActions({
       <button
         type="button"
         className="mobile-rate-action"
-        aria-controls="story-verdict"
+        aria-haspopup="dialog"
         aria-label="Оценить материал"
         onClick={rate}
       >

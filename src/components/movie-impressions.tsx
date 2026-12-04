@@ -1,47 +1,67 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { RATING_CRITERIA, VIEWING_EMOTIONS, actingLabel, criteriaAverage, type CriteriaScores, type ImpressionSnapshot, type ViewingEmotion } from '@/lib/movie-impressions';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
+import { ArrowUpRight, AudioLines, Check, Clapperboard, Heart, ImageIcon, Pencil, Sparkles, Star, Users, X } from 'lucide-react';
+import { trapDialogFocus } from '@/lib/dialog-focus';
+import { RATING_CRITERIA, VIEWING_EMOTIONS, actingLabel, criteriaAverage, ratingBinCount, type CriteriaScores, type ImpressionSnapshot, type ViewingEmotion } from '@/lib/movie-impressions';
 import './movie-impressions.css';
 
-type Props = { movieId: number; category: string; signedIn: boolean; overall: number; auth: () => void; rate: (criteria: CriteriaScores) => Promise<boolean> };
-export default function MovieImpressions(props: Props) {
-  // Remount on identity/movie change; no previous account's answers or drafts survive.
-  return <ImpressionEditor key={`${props.movieId}:${props.signedIn}`} {...props} />;
+export type MovieImpressionsHandle = { open: () => void };
+type Props = {
+  movieId: number; category: string; signedIn: boolean; overall: number; auth: () => void;
+  rating?: number; ratingCount?: number; ratingDist?: Record<string, number>;
+  rate: (criteria: CriteriaScores) => Promise<boolean>;
+};
+const icons = { story: Clapperboard, visuals: ImageIcon, sound: AudioLines, acting: Users, atmosphere: Sparkles };
+function RatingDialog({ children, close, busy }: { children: ReactNode; close: () => void; busy: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!, previous = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
+    el.showModal(); document.body.style.overflow = 'hidden';
+    return () => { el.close(); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+  }, []);
+  return <dialog ref={ref} className="impression-dialog" aria-labelledby="impression-editor-title" onKeyDown={trapDialogFocus} onCancel={e => { e.preventDefault(); if (!busy) close(); }} onClick={e => { if (e.target === e.currentTarget && !busy) close(); }}>
+    <header className="impression-dialog-heading"><div><span className="impression-kicker">ЛИЧНЫЙ ВЗГЛЯД</span><h2 id="impression-editor-title">Твоя оценка</h2></div><button type="button" className="impression-close" aria-label="Закрыть оценивание" disabled={busy} onClick={close}><X size={19} /></button></header>
+    {children}
+  </dialog>;
 }
-function ImpressionEditor({ movieId, category, signedIn, overall, auth, rate }: Props) {
+const MovieImpressions = forwardRef<MovieImpressionsHandle, Props>(function MovieImpressions({ movieId, category, signedIn, overall, auth, rate, rating = 0, ratingCount = 0, ratingDist = {} }, ref) {
+  // Parent keys this component by movie/account; answers never carry between identities.
   const [snapshot, setSnapshot] = useState<ImpressionSnapshot | null>(null);
   const [draft, setDraft] = useState<Partial<CriteriaScores>>({});
   const [emotions, setEmotions] = useState<ViewingEmotion[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  const alive = useRef(true);
-  const request = useRef<AbortController | null>(null);
+  const [loading, setLoading] = useState(true), [loadError, setLoadError] = useState(''), [schemaMissing, setSchemaMissing] = useState(false);
+  const [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [editorOpen, setEditorOpen] = useState(false);
+  const lock = useRef(false), alive = useRef(true), request = useRef<AbortController | null>(null);
   const ready = RATING_CRITERIA.every(c => typeof draft[c.id] === 'number');
   const average = ready ? criteriaAverage(draft as CriteriaScores) : null;
+  const completed = RATING_CRITERIA.filter(c => draft[c.id] !== undefined).length;
+  const open = () => { if (!signedIn) auth(); else { setNotice(''); setEditorOpen(true); } };
+  useImperativeHandle(ref, () => ({ open }));
   const load = async (initialize = false) => {
     request.current?.abort();
     const controller = new AbortController(); request.current = controller;
+    setLoading(true);
     try {
       const r = await fetch(`/api/impressions?movieId=${movieId}`, { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
       const data = await r.json();
-      if (!r.ok) throw Error(data.error || 'Не удалось загрузить впечатления');
-      if (!alive.current) return;
-      setSnapshot(data); setLoadError('');
+      if (controller.signal.aborted || !alive.current) return;
+      if (!r.ok) {
+        // Typed new API errors; text recognition also supports an older deployed server.
+        setSchemaMissing(data.code === 'IMPRESSIONS_SCHEMA_NOT_READY' || (r.status === 503 && /миграци|migration|база данных.*не обновлена/iu.test(data.error || '')));
+        throw Error(data.error || 'Не удалось загрузить впечатления');
+      }
+      setSnapshot(data); setLoadError(''); setSchemaMissing(false);
       if (initialize) { setDraft(data.mine || {}); setEmotions(data.emotions); }
     } catch (e) {
-      if (!controller.signal.aborted && alive.current) setLoadError(e instanceof Error ? e.message : 'Не удалось загрузить впечатления');
+      if (!controller.signal.aborted && alive.current) setLoadError(e instanceof Error ? e.message : 'Нет соединения с сервером');
     } finally { if (!controller.signal.aborted && alive.current) setLoading(false); }
   };
   useEffect(() => {
     alive.current = true;
-    // load only commits state after the network promise resolves.
+    // Fetch lifecycle is scoped to this movie/account mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(true);
     return () => { alive.current = false; request.current?.abort(); };
-    // Editor is keyed by movie and account identity at the call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const save = async (kind: 'rating' | 'emotions') => {
@@ -51,32 +71,43 @@ function ImpressionEditor({ movieId, category, signedIn, overall, auth, rate }: 
     try {
       if (kind === 'rating') {
         if (!ready) return;
-        const ok = await rate(draft as CriteriaScores);
-        if (!alive.current) return;
-        if (!ok) { setNotice('Оценка не сохранена. Твои изменения остались в форме.'); return; }
+        if (!await rate(draft as CriteriaScores)) { if (alive.current) setNotice('Оценка не сохранена. Твои изменения остались в форме.'); return; }
       } else {
         const r = await fetch('/api/impressions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId, emotions }), signal: AbortSignal.timeout(15000) });
         if (!r.ok) { const data = await r.json(); throw Error(data.error || 'Не удалось сохранить впечатления'); }
       }
-      if (alive.current) { setNotice(kind === 'rating' ? 'Оценка сохранена' : 'Впечатления сохранены'); await load(); }
-    } catch (e) { if (alive.current) setNotice(e instanceof Error ? e.message : 'Не удалось сохранить'); }
+      if (alive.current) { setNotice(kind === 'rating' ? 'Оценка сохранена' : 'Впечатления сохранены'); if (kind === 'rating') setEditorOpen(false); await load(); }
+    } catch { if (alive.current) setNotice('Не удалось сохранить. Изменения остались в форме — попробуй ещё раз.'); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
   };
-  return <div className="movie-impressions" aria-busy={busy || loading}>
-    <header><span className="eyebrow">ТВОЙ ВЗГЛЯД</span><h2>Из чего складывается оценка</h2><p>Пять равных критериев. Итог считаем автоматически, впечатления — отдельно.</p></header>
-    {loading && <p role="status">Загружаем оценки и впечатления…</p>}
-    {loadError && <div role="alert" className="impression-error"><p>{loadError}</p><button className="outline-btn" disabled={busy} onClick={() => { setLoading(true); void load(!snapshot); }}>Повторить загрузку</button></div>}
-    {!!overall && !snapshot?.mine && <p className="impression-legacy">Твоя прежняя общая оценка: <b>{overall.toFixed(1)} / 10</b>. Она сохранена. Баллы по критериям появятся, только когда ты заполнишь их сам.</p>}
-    <div className="impression-score-layout">
-      <fieldset disabled={busy || loading || !!loadError || !signedIn} className="impression-criteria"><legend>Оцени все пять критериев</legend>
-        {RATING_CRITERIA.map(c => <label key={c.id}><span><b>{c.id === 'acting' ? actingLabel(category) : c.label}</b><small>{c.hint}</small></span><select aria-label={c.id === 'acting' ? actingLabel(category) : c.label} value={draft[c.id] ?? ''} onChange={e => setDraft(previous => ({ ...previous, [c.id]: e.target.value ? Number(e.target.value) : undefined }))}><option value="">—</option>{Array.from({ length: 19 }, (_, i) => 1 + i / 2).map(n => <option key={n} value={n}>{n.toFixed(1)}</option>)}</select></label>)}
-      </fieldset>
-      <div className="impression-total"><span>Твоя итоговая оценка</span><output aria-live="polite">{average?.toFixed(1) ?? '—'}<small> / 10</small></output><p>{ready ? 'Среднее пяти критериев · равный вес' : `${RATING_CRITERIA.filter(c => draft[c.id] !== undefined).length} из 5 критериев заполнено`}</p><button className="primary-btn" disabled={signedIn && (!ready || busy || loading || !!loadError)} onClick={() => void save('rating')}>{signedIn ? busy ? 'Сохраняем…' : 'Сохранить оценку' : 'Войти и оценить'}</button></div>
-    </div>
-    {snapshot && <details className="impression-community"><summary>Как оценили зрители · подробных оценок: {snapshot.detailedCount}</summary><p>Старые общие оценки входят в рейтинг фильма, но не в средние по критериям.</p>{RATING_CRITERIA.map(c => <div className="impression-average" key={c.id}><span>{c.id === 'acting' ? actingLabel(category) : c.label}</span><meter min="0" max="10" value={snapshot.averages[c.id] ?? 0} aria-label={`Среднее: ${c.label}`} /><b>{snapshot.averages[c.id] == null ? '—' : Number(snapshot.averages[c.id]).toFixed(1)}</b></div>)}</details>}
-    <section className="impression-emotions" aria-label="Впечатления после просмотра"><h3>Что осталось после просмотра?</h3><p>Выбери до трёх впечатлений. Это не оценка качества и не влияет на рейтинг.</p><div className="impression-emotion-options" role="group" aria-label="Выбери до трёх впечатлений">{VIEWING_EMOTIONS.map(e => <button type="button" key={e.id} aria-pressed={emotions.includes(e.id)} disabled={busy || loading || !!loadError || (signedIn && emotions.length === 3 && !emotions.includes(e.id))} onClick={() => { if (!signedIn) { auth(); return; } setEmotions(previous => previous.includes(e.id) ? previous.filter(id => id !== e.id) : [...previous, e.id].slice(0, 3)); }}><span aria-hidden="true">{e.icon}</span>{e.label}</button>)}</div><button className="outline-btn" disabled={signedIn && (busy || loading || !!loadError)} onClick={() => void save('emotions')}>{signedIn ? emotions.length ? 'Сохранить впечатления' : 'Убрать мои впечатления' : 'Войти и поделиться впечатлениями'}</button>
-      {snapshot && <div className="impression-emotion-summary"><h4>Общая картина · участников: {snapshot.emotionCount}</h4>{!snapshot.emotionCount ? <p>Впечатлений пока нет. Здесь появится голос зрителей, а не предположение по жанру.</p> : <><p>Доля участников, выбравших впечатление. Можно выбрать несколько, поэтому сумма может быть больше 100%.</p>{VIEWING_EMOTIONS.map(e => { const count = snapshot.emotionVotes[e.id] || 0; return <div className="impression-average" key={e.id}><span>{e.icon} {e.label}</span><meter min="0" max={snapshot.emotionCount} value={count} aria-label={e.label} /><b>{Math.round(count / snapshot.emotionCount * 100)}% <small>({count})</small></b></div>; })}</>}</div>}
-    </section>
-    <p role="status" aria-live="polite">{notice}</p>
+  const unavailable = loadError && <div role="alert" className="impression-error">
+    <div><strong>{schemaMissing ? 'Оценивание пока недоступно' : 'Не удалось загрузить оценки'}</strong><p>{schemaMissing ? 'База сайта ещё не обновлена. Прежние оценки сохранены; новые критерии и эмоции появятся после обновления администратором.' : 'Проверь соединение и попробуй ещё раз. Твои изменения не потеряны.'}</p></div>
+    {!schemaMissing && <button type="button" className="impression-text-button" disabled={busy || loading} onClick={() => void load(!snapshot)}>{loading ? 'Проверяем…' : 'Повторить загрузку'}</button>}
   </div>;
-}
+  const visibleScore = overall || (snapshot?.mine ? criteriaAverage(snapshot.mine) : 0);
+  const maxBin = Math.max(1, ...Array.from({ length: 10 }, (_, i) => ratingBinCount(ratingDist, i + 1)));
+  return <section className="movie-impressions" aria-label="Рейтинг и впечатления" aria-busy={busy || loading}>
+    <header className="impression-heading"><div><span className="impression-kicker">МНЕНИЕ ЗРИТЕЛЕЙ</span><h2>Рейтинг и впечатления</h2></div><span className="impression-vote-count"><Users size={14} />Голосов: {ratingCount}</span></header>
+    <div className="impression-overview">
+      <div className="impression-public-score"><span className="impression-score-star"><Star size={22} fill="currentColor" /></span><div><strong>{ratingCount ? Number(rating).toFixed(1) : '—'}</strong><span> / 10</span><small>Оценка сообщества</small></div></div>
+      <div className="impression-histogram" role="img" aria-label={ratingCount ? `Распределение $Голосов: {ratingCount} по шкале от 1 до 10` : 'Голосов пока нет'}>{Array.from({ length: 10 }, (_, i) => { const score = i + 1, count = ratingBinCount(ratingDist, score); return <div className="impression-hist-column" key={score} title={`${score}: ${count}`}><span className="impression-hist-count">{count || ''}</span><div className="impression-hist-track"><span style={{ height: `${count / maxBin * 100}%` }} /></div><small>{score}</small></div>; })}</div>
+      <div className="impression-personal"><div><span>Твоя оценка</span><strong>{visibleScore ? visibleScore.toFixed(1) : '—'}<small> / 10</small></strong></div><button type="button" className="impression-edit-button" aria-haspopup="dialog" onClick={open}><Pencil size={14} />{!signedIn ? 'Войти и оценить' : visibleScore ? 'Изменить оценку' : 'Оценить'}</button></div>
+    </div>
+    {loading && !loadError && <p className="impression-loading" role="status">Загружаем впечатления…</p>}
+    {unavailable}
+    {snapshot && !loadError && <details className="impression-community"><summary>Оценки по критериям <span>Подробных: {snapshot.detailedCount} <ArrowUpRight size={13} /></span></summary><div className="impression-averages">{RATING_CRITERIA.map(c => <div key={c.id}><span>{c.id === 'acting' ? actingLabel(category) : c.label}</span><b>{snapshot.averages[c.id] == null ? '—' : Number(snapshot.averages[c.id]).toFixed(1)}</b><meter min="0" max="10" value={snapshot.averages[c.id] ?? 0} aria-label={`Среднее: ${c.label}`} /></div>)}</div><p className="impression-footnote">Только оценки с заполненными критериями. Прежние общие баллы учитываются в рейтинге тайтла.</p></details>}
+    {!loadError && <section className="impression-emotions" aria-label="Впечатления после просмотра"><div className="impression-emotion-heading"><h3><Heart size={15} />Послевкусие</h3><span>До 3 эмоций · не влияют на рейтинг</span></div><div className="impression-emotion-options" role="group" aria-label="Выбери до трёх впечатлений">{VIEWING_EMOTIONS.map(e => { const count = snapshot?.emotionVotes[e.id] || 0; return <button type="button" key={e.id} aria-pressed={emotions.includes(e.id)} disabled={busy || loading || (signedIn && emotions.length === 3 && !emotions.includes(e.id))} onClick={() => { if (!signedIn) { auth(); return; } setEmotions(previous => previous.includes(e.id) ? previous.filter(id => id !== e.id) : [...previous, e.id].slice(0, 3)); }}><span aria-hidden="true">{e.icon}</span>{e.label}{!!snapshot?.emotionCount && <small>{Math.round(count / snapshot.emotionCount * 100)}%</small>}</button>; })}</div><div className="impression-emotion-footer"><p>{snapshot?.emotionCount ? `Участников: ${snapshot.emotionCount} · доля выбравших эмоцию, сумма может быть больше 100%` : 'Впечатлений пока нет — стань первым.'}</p><button type="button" className="impression-text-button" disabled={signedIn && (busy || loading)} onClick={() => void save('emotions')}>{signedIn ? <><Check size={14} />{emotions.length ? 'Сохранить впечатления' : 'Убрать мои впечатления'}</> : 'Войти и поделиться впечатлениями'}</button></div></section>}
+    {notice && <p className="impression-notice" role="status" aria-live="polite">{notice}</p>}
+    {editorOpen && <RatingDialog close={() => setEditorOpen(false)} busy={busy}>
+      {unavailable || <>
+        <p className="impression-dialog-intro">Пять критериев с равным весом. Итог — среднее, а не случайная цифра.</p>
+        {!!overall && !snapshot?.mine && <p className="impression-legacy">Прежняя оценка <b>{overall.toFixed(1)}</b> сохранена. Заполни критерии, чтобы обновить её.</p>}
+        <fieldset className="impression-criteria" disabled={busy || loading || !signedIn}><legend className="impression-sr-only">Оцени все пять критериев</legend>{RATING_CRITERIA.map(c => { const Icon = icons[c.id], label = c.id === 'acting' ? actingLabel(category) : c.label; return <div className="impression-criterion" key={c.id}><label htmlFor={`criterion-${c.id}`} title={c.hint}><Icon size={16} /><span>{label}</span>{draft[c.id] !== undefined && <Check className="impression-criterion-check" size={13} />}</label><div className="impression-criterion-input"><input id={`criterion-${c.id}`} type="range" min="1" max="10" step="0.5" aria-label={label} aria-valuetext={draft[c.id] === undefined ? 'Не оценено' : String(draft[c.id])} value={draft[c.id] ?? 5.5} data-empty={draft[c.id] === undefined} onChange={e => setDraft(previous => ({ ...previous, [c.id]: Number(e.target.value) }))} /><select aria-label={`Точный балл: ${label}`} value={draft[c.id] ?? ''} onChange={e => setDraft(previous => ({ ...previous, [c.id]: e.target.value ? Number(e.target.value) : undefined }))}><option value="">—</option>{Array.from({ length: 19 }, (_, i) => 1 + i / 2).map(n => <option key={n} value={n}>{n.toFixed(1)}</option>)}</select></div></div>; })}</fieldset>
+        <div className="impression-dialog-total"><div><span>Твой итог</span><output aria-live="polite">{average?.toFixed(1) ?? '—'}<small> / 10</small></output></div><div className="impression-progress"><div aria-hidden="true">{RATING_CRITERIA.map(c => <i key={c.id} data-filled={draft[c.id] !== undefined} />)}</div><span>{ready ? 'Все критерии заполнены' : `${completed} из 5 критериев`}</span></div></div>
+        {notice && <p role="status" className="impression-notice">{notice}</p>}
+        <div className="impression-dialog-actions"><button type="button" className="impression-text-button" disabled={busy} onClick={() => setEditorOpen(false)}>Не сейчас</button><button type="button" className="impression-save-button" disabled={!ready || busy || loading} onClick={() => void save('rating')}><Star size={15} />{busy ? 'Сохраняем…' : 'Сохранить оценку'}</button></div>
+      </>}
+    </RatingDialog>}
+  </section>;
+});
+export default MovieImpressions;

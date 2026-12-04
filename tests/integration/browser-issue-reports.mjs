@@ -24,7 +24,7 @@ try {
   await page.keyboard.press('Escape');
   const registration = await context.request.post(base + '/api/auth', { data: { action: 'register', email: `report-${stamp}@example.test`, username: 'Report' + stamp, password: 'isolated-reports-password' } });
   assert.equal(registration.status(), 200); userId = (await registration.json()).user.id;
-  await page.reload(); await page.locator('.impression-criteria select:not(:disabled)').first().waitFor(); await titleButton.click();
+  await page.reload(); await page.locator('.user-trigger', { hasText: 'Report' + stamp }).waitFor(); await titleButton.click();
   const dialog = page.getByRole('dialog', { name: 'Ошибка в тайтле' }); await dialog.waitFor();
   await page.getByLabel('Описание ошибки', { exact: true }).fill('На телефоне трейлер не открывается. Нажимаю кнопку, но ничего не происходит.');
   assert((await dialog.innerText()).includes('Баги ' + stamp));
