@@ -1,3 +1,6 @@
+import { criteriaAverage, parseCriteria } from '@/lib/movie-impressions';
+import { impressionsReady, requireImpressions } from '@/lib/movie-impressions-server';
+import { ratingDetails } from '@/db/schema';
 import { invalidateCatalogue } from '@/lib/data';
 import { PROFILE_APPEARANCE, appearanceOption, type AppearanceKey } from '@/lib/profile-appearance';
 import { parseProfileLayout, serializeProfileLayout } from '@/lib/profile-layout';
@@ -113,11 +116,15 @@ export async function POST(req: NextRequest) {
       await syncChallengeProgress(user.id);
       result = { ok: true, watched: action === 'watch', removedFromWatchlist: true };
     } else if (action === 'rate') {
-      const value = Number(body.value);
-      if (!Number.isFinite(value) || value < 0.5 || value > 10 || (value * 2) % 1 !== 0) {
+      let criteria = null;
+      try { criteria = body.criteria !== undefined ? parseCriteria(body.criteria) : null; }
+      catch (e) { throw new RequestError((e as Error).message); }
+      const value = criteria ? criteriaAverage(criteria) : Number(body.value);
+      if (!criteria && (!Number.isFinite(value) || value < 0.5 || value > 10 || (value * 2) % 1 !== 0)) {
         throw Error('Оценка должна быть от 0.5 до 10 с шагом 0.5');
       }
       await db.transaction(async tx => {
+        if (criteria) await requireImpressions(tx);
         // Consistent user -> movie lock order. Serialize same-film rating snapshots before the upsert.
         await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
         await tx.select({ id: movies.id }).from(movies).where(eq(movies.id, movieId)).for('update');
@@ -137,6 +144,13 @@ export async function POST(req: NextRequest) {
         } else {
           await tx.update(ratings).set({ value })
             .where(and(eq(ratings.userId, user.id), eq(ratings.movieId, movieId)));
+        }
+        if (criteria) {
+          await tx.insert(ratingDetails).values({ userId: user.id, movieId, ...criteria })
+            .onConflictDoUpdate({ target: [ratingDetails.userId, ratingDetails.movieId], set: criteria });
+        } else if (await impressionsReady(tx)) {
+          // A legacy client cannot leave stale detail scores behind a new overall score.
+          await tx.delete(ratingDetails).where(and(eq(ratingDetails.userId, user.id), eq(ratingDetails.movieId, movieId)));
         }
         const pioneerAward = await recordPioneerActivity(tx, user.id, movieId, 'rated', trophyTimeZone);
         if (pioneerAward) unlockedTrophies.push(pioneerAward);

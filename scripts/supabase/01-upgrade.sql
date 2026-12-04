@@ -781,6 +781,107 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzzzzz-movie-impressions.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzz-movie-impressions.sql' AND checksum <> '035d9ce4cafc3735d1f4b37bc9c4730ccd3db61f031843179249709048230412') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzz-movie-impressions.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzz-movie-impressions.sql') THEN
+    EXECUTE $file_035d9ce4cafc3735$
+-- Additive: historical mg_ratings.value remains unchanged. No fabricated criteria.
+CREATE TABLE IF NOT EXISTS mg_rating_details (
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  movie_id integer NOT NULL REFERENCES mg_movies(id) ON DELETE CASCADE,
+  story real NOT NULL CHECK (story BETWEEN 1 AND 10 AND story*2=floor(story*2)),
+  visuals real NOT NULL CHECK (visuals BETWEEN 1 AND 10 AND visuals*2=floor(visuals*2)),
+  sound real NOT NULL CHECK (sound BETWEEN 1 AND 10 AND sound*2=floor(sound*2)),
+  acting real NOT NULL CHECK (acting BETWEEN 1 AND 10 AND acting*2=floor(acting*2)),
+  atmosphere real NOT NULL CHECK (atmosphere BETWEEN 1 AND 10 AND atmosphere*2=floor(atmosphere*2)),
+  CONSTRAINT mg_rating_details_unique UNIQUE (user_id,movie_id)
+);
+CREATE INDEX IF NOT EXISTS mg_rating_details_movie ON mg_rating_details(movie_id);
+CREATE TABLE IF NOT EXISTS mg_movie_emotions (
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  movie_id integer NOT NULL REFERENCES mg_movies(id) ON DELETE CASCADE,
+  emotions text[] NOT NULL,
+  CONSTRAINT mg_movie_emotions_unique UNIQUE (user_id,movie_id),
+  CONSTRAINT mg_movie_emotions_valid CHECK (
+    cardinality(emotions) BETWEEN 1 AND 3 AND array_ndims(emotions)=1
+    AND array_position(emotions,NULL) IS NULL
+    AND emotions <@ ARRAY['joy','moved','anxious','surprised','inspired','calm','scared','indifferent']::text[]
+    AND cardinality(array_positions(emotions,'joy'))<=1
+    AND cardinality(array_positions(emotions,'moved'))<=1
+    AND cardinality(array_positions(emotions,'anxious'))<=1
+    AND cardinality(array_positions(emotions,'surprised'))<=1
+    AND cardinality(array_positions(emotions,'inspired'))<=1
+    AND cardinality(array_positions(emotions,'calm'))<=1
+    AND cardinality(array_positions(emotions,'scared'))<=1
+    AND cardinality(array_positions(emotions,'indifferent'))<=1
+  )
+);
+CREATE INDEX IF NOT EXISTS mg_movie_emotions_movie ON mg_movie_emotions(movie_id);
+ALTER TABLE mg_rating_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_movie_emotions ENABLE ROW LEVEL SECURITY;
+-- These tables are accessed only through the authenticated server DB role, not the public data API.
+
+$file_035d9ce4cafc3735$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzz-movie-impressions.sql', '035d9ce4cafc3735d1f4b37bc9c4730ccd3db61f031843179249709048230412');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzz-issue-reports.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzz-issue-reports.sql' AND checksum <> 'c5485b5b8ab9ae2d74cdf96d9c15f565ea39b6c955616c5ebc2846ef487dfa50') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzz-issue-reports.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzz-issue-reports.sql') THEN
+    EXECUTE $file_c5485b5b8ab9ae2d$
+-- Private reports: only the application server may submit/read/review them.
+CREATE TABLE IF NOT EXISTS mg_issue_reports (
+  id serial PRIMARY KEY,
+  user_id integer REFERENCES mg_users(id) ON DELETE SET NULL,
+  movie_id integer REFERENCES mg_movies(id) ON DELETE SET NULL,
+  movie_title text,
+  kind text NOT NULL CHECK (kind IN ('metadata','playback','display','functionality','other')),
+  description text NOT NULL CHECK (length(btrim(description)) BETWEEN 10 AND 3000),
+  page_path text NOT NULL CHECK (length(page_path) <= 300 AND page_path ~ '^/[A-Za-z0-9_/-]*$' AND position('//' in page_path)=0),
+  submission_id text NOT NULL,
+  status text NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','resolved','dismissed')),
+  note text NOT NULL DEFAULT '' CHECK (length(note)<=1000),
+  reviewer_id integer REFERENCES mg_users(id) ON DELETE SET NULL,
+  version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+  created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT mg_issue_report_submission UNIQUE(user_id,submission_id),
+  CONSTRAINT mg_issue_report_resolution CHECK (status NOT IN ('resolved','dismissed') OR length(btrim(note))>=3)
+);
+CREATE INDEX IF NOT EXISTS mg_issue_report_status_date ON mg_issue_reports(status,created_at);
+CREATE INDEX IF NOT EXISTS mg_issue_report_user_date ON mg_issue_reports(user_id,created_at);
+ALTER TABLE mg_issue_reports ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_issue_reports FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_issue_reports_id_seq FROM PUBLIC;
+DO $$ DECLARE api_role text; BEGIN
+  FOREACH api_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=api_role) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_issue_reports FROM %I',api_role);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_issue_reports_id_seq FROM %I',api_role);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_c5485b5b8ab9ae2d$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzz-issue-reports.sql', 'c5485b5b8ab9ae2d74cdf96d9c15f565ea39b6c955616c5ebc2846ef487dfa50');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -810,8 +911,10 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_game_scores', false),
   ('mg_hidden_achievement_awards', true),
   ('mg_hidden_achievement_events', true),
+  ('mg_issue_reports', true),
   ('mg_messages', false),
   ('mg_movie_club', false),
+  ('mg_movie_emotions', true),
   ('mg_movie_pioneers', true),
   ('mg_movie_suggestions', true),
   ('mg_movies', false),
@@ -820,6 +923,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_awards', true),
   ('mg_premiere_capsule', true),
   ('mg_premiere_preferences', true),
+  ('mg_rating_details', true),
   ('mg_ratings', false),
   ('mg_reactions', false),
   ('mg_realtime_versions', true),
@@ -953,6 +1057,20 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_hidden_achievement_events', 'occurred_at', 'timestamp with time zone', true, true),
   ('mg_hidden_achievement_events', 'time_zone', 'text', true, false),
   ('mg_hidden_achievement_events', 'week_key', 'text', true, false),
+  ('mg_issue_reports', 'id', 'integer', true, true),
+  ('mg_issue_reports', 'user_id', 'integer', false, false),
+  ('mg_issue_reports', 'movie_id', 'integer', false, false),
+  ('mg_issue_reports', 'movie_title', 'text', false, false),
+  ('mg_issue_reports', 'kind', 'text', true, false),
+  ('mg_issue_reports', 'description', 'text', true, false),
+  ('mg_issue_reports', 'page_path', 'text', true, false),
+  ('mg_issue_reports', 'submission_id', 'text', true, false),
+  ('mg_issue_reports', 'status', 'text', true, true),
+  ('mg_issue_reports', 'note', 'text', true, true),
+  ('mg_issue_reports', 'reviewer_id', 'integer', false, false),
+  ('mg_issue_reports', 'version', 'integer', true, true),
+  ('mg_issue_reports', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_issue_reports', 'updated_at', 'timestamp without time zone', true, true),
   ('mg_messages', 'id', 'integer', true, true),
   ('mg_messages', 'from_id', 'integer', true, false),
   ('mg_messages', 'to_id', 'integer', true, false),
@@ -964,6 +1082,9 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_movie_club', 'movie_id', 'integer', true, false),
   ('mg_movie_club', 'week_start', 'text', true, false),
   ('mg_movie_club', 'active', 'boolean', false, true),
+  ('mg_movie_emotions', 'user_id', 'integer', true, false),
+  ('mg_movie_emotions', 'movie_id', 'integer', true, false),
+  ('mg_movie_emotions', 'emotions', 'text[]', true, false),
   ('mg_movie_pioneers', 'movie_id', 'integer', true, false),
   ('mg_movie_pioneers', 'user_id', 'integer', false, false),
   ('mg_movie_pioneers', 'first_watched_at', 'timestamp with time zone', true, true),
@@ -1038,6 +1159,13 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_preferences', 'user_id', 'integer', true, false),
   ('mg_premiere_preferences', 'seen_year', 'integer', false, false),
   ('mg_premiere_preferences', 'festive', 'boolean', true, true),
+  ('mg_rating_details', 'user_id', 'integer', true, false),
+  ('mg_rating_details', 'movie_id', 'integer', true, false),
+  ('mg_rating_details', 'story', 'real', true, false),
+  ('mg_rating_details', 'visuals', 'real', true, false),
+  ('mg_rating_details', 'sound', 'real', true, false),
+  ('mg_rating_details', 'acting', 'real', true, false),
+  ('mg_rating_details', 'atmosphere', 'real', true, false),
   ('mg_ratings', 'id', 'integer', true, true),
   ('mg_ratings', 'user_id', 'integer', true, false),
   ('mg_ratings', 'movie_id', 'integer', true, false),
@@ -1123,7 +1251,12 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_hidden_achievement_awards', 'mg_hidden_award_unique', 'user_id,achievement_id', true),
   ('mg_hidden_achievement_events', 'mg_hidden_event_unique', 'user_id,kind,movie_id', true),
   ('mg_hidden_achievement_events', 'mg_hidden_event_week', 'user_id,kind,week_key', false),
+  ('mg_issue_reports', 'mg_issue_report_submission', 'user_id,submission_id', true),
+  ('mg_issue_reports', 'mg_issue_report_status_date', 'status,created_at', false),
+  ('mg_issue_reports', 'mg_issue_report_user_date', 'user_id,created_at', false),
   ('mg_messages', 'mg_message_pair_date', 'from_id,to_id,created_at', false),
+  ('mg_movie_emotions', 'mg_movie_emotions_unique', 'user_id,movie_id', true),
+  ('mg_movie_emotions', 'mg_movie_emotions_movie', 'movie_id', false),
   ('mg_movie_suggestions', 'mg_suggestion_status_date', 'status,created_at', false),
   ('mg_movie_suggestions', 'mg_suggestion_user_status', 'user_id,status', false),
   ('mg_notifications', 'mg_notification_user_date', 'user_id,created_at', false),
@@ -1133,6 +1266,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_awards', 'mg_premiere_award_unique', 'user_id,year', true),
   ('mg_premiere_capsule', 'mg_premiere_capsule_user_year', 'user_id,year', true),
   ('mg_premiere_capsule', 'mg_premiere_capsule_year_id', 'year,id', false),
+  ('mg_rating_details', 'mg_rating_details_unique', 'user_id,movie_id', true),
+  ('mg_rating_details', 'mg_rating_details_movie', 'movie_id', false),
   ('mg_ratings', 'mg_rating_unique', 'user_id,movie_id', true),
   ('mg_ratings', 'mg_rating_movie_value', 'movie_id,value', false),
   ('mg_reactions', 'mg_reaction_unique', 'user_id,comment_id', true),
@@ -1188,12 +1323,18 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_hidden_achievement_awards', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_hidden_achievement_events', 'p', 'id', '', '', ''),
   ('mg_hidden_achievement_events', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_issue_reports', 'p', 'id', '', '', ''),
+  ('mg_issue_reports', 'f', 'user_id', 'mg_users', 'id', 'n'),
+  ('mg_issue_reports', 'f', 'movie_id', 'mg_movies', 'id', 'n'),
+  ('mg_issue_reports', 'f', 'reviewer_id', 'mg_users', 'id', 'n'),
   ('mg_messages', 'p', 'id', '', '', ''),
   ('mg_messages', 'f', 'from_id', 'mg_users', 'id', 'a'),
   ('mg_messages', 'f', 'to_id', 'mg_users', 'id', 'a'),
   ('mg_messages', 'f', 'movie_id', 'mg_movies', 'id', 'a'),
   ('mg_movie_club', 'p', 'id', '', '', ''),
   ('mg_movie_club', 'f', 'movie_id', 'mg_movies', 'id', 'a'),
+  ('mg_movie_emotions', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_movie_emotions', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
   ('mg_movie_pioneers', 'p', 'movie_id', '', '', ''),
   ('mg_movie_pioneers', 'f', 'user_id', 'mg_users', 'id', 'n'),
   ('mg_movie_suggestions', 'p', 'id', '', '', ''),
@@ -1213,6 +1354,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_capsule', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
   ('mg_premiere_preferences', 'p', 'user_id', '', '', ''),
   ('mg_premiere_preferences', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_rating_details', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_rating_details', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
   ('mg_ratings', 'p', 'id', '', '', ''),
   ('mg_ratings', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_ratings', 'f', 'movie_id', 'mg_movies', 'id', 'a'),

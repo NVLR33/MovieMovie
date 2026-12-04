@@ -1,26 +1,16 @@
-export type CinemaSpace = "discover" | "library" | "together";
-const library = new Set(["profile", "watchlist", "favorites", "wrapped"]);
-const together = new Set([
-  "collab",
-  "friends",
-  "birthdays",
-  "premiere",
-  "chat",
-  "leaderboard",
-  "games",
-  "achievements",
-  "challenges",
-  "watchroom",
-  "room",
-  "viewuser",
-  "compare",
-]);
+export type CinemaSpace = "discover" | "library" | "together" | "more";
+export const SPACE_DESTINATIONS = {
+  discover: ['catalog', 'top', 'world', 'showtimes'],
+  library: ['watchlist', 'favorites', 'profile', 'wrapped', 'achievements', 'challenges'],
+  together: ['collab', 'friends', 'chat', 'watchroom'],
+  more: ['games', 'leaderboard', 'premiere', 'birthdays'],
+} as const;
 export function cinemaSpace(page: string): CinemaSpace {
-  return library.has(page)
-    ? "library"
-    : together.has(page)
-      ? "together"
-      : "discover";
+  if (['room', 'viewuser', 'compare'].includes(page)) return 'together';
+  for (const space of ['library', 'together', 'more'] as const) {
+    if ((SPACE_DESTINATIONS[space] as readonly string[]).includes(page)) return space;
+  }
+  return 'discover';
 }
 export function previewMovieId(href: string): number | null {
   const match = /^\/movie\/([1-9]\d*)$/.exec(href);

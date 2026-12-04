@@ -10,3 +10,6 @@ next-env.d.ts
 
 # Local catalog audit reports may include non-public catalog metadata.
 reports/
+# The application report endpoint is source code, not an audit artifact.
+!src/app/api/reports/
+!src/app/api/reports/route.ts

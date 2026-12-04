@@ -106,30 +106,10 @@ try {
       factsBox.y >= heroBox.y + heroBox.height,
       "Dossier follows the opening",
     );
-    if (width > 600) {
-      assert(
-        Math.abs(factsBox.y - ratingBox.y) < 2,
-        `dossier/verdict bento aligned ${width}`,
-      );
-      assert(
-        factsBox.x + factsBox.width < ratingBox.x,
-        `independent columns ${width}`,
-      );
-      assert(
-        Math.abs(ratingBox.x + ratingBox.width - heroBox.x - heroBox.width) < 2,
-        `bento uses full canvas ${width}`,
-      );
-    } else {
-      for (const box of [factsBox, ratingBox])
-        assert(
-          Math.abs(box.width - heroBox.width) < 2,
-          `stacked phone panels ${width}`,
-        );
-      assert(
-        ratingBox.y >= factsBox.y + factsBox.height,
-        "Dossier before verdict on phones",
-      );
-    }
+    for (const box of [factsBox, ratingBox]) assert(Math.abs(box.width - heroBox.width) < 2, `full-width detail sections ${width}`);
+    assert(ratingBox.y >= heroBox.y + heroBox.height, 'Rating follows the opening');
+    assert(factsBox.y >= ratingBox.y + ratingBox.height, 'Supplementary facts follow the rating workspace');
+    assert.equal(await page.locator('.detail-fact-disclosure').getAttribute('open'), null);
     assert(
       commentsBox.y >=
         Math.max(factsBox.y + factsBox.height, ratingBox.y + ratingBox.height),
@@ -478,7 +458,7 @@ try {
   assert(
     await page.locator(".rating-panel-advanced").evaluate((el) => {
       const content = el
-        .querySelector(".rating-selector-box")
+        .querySelector(".movie-impressions")
         .getBoundingClientRect();
       const style = getComputedStyle(el);
       return (
@@ -501,7 +481,7 @@ try {
   await page.locator(".material-editor-dialog[open]").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: story ticket and responsive dossier/verdict bento with full-width comments and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
+    "PASS: story ticket and full-width criteria-first workspace with full-width comments and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
   );
 } finally {
   if (ids.length) {

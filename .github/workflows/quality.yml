@@ -23,6 +23,10 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck && npm run lint && npm test
+      - name: Private issue reporting and moderation
+        run: npm run test:reports
+      - name: Criterion ratings and viewing emotions
+        run: npm run test:impressions
       - name: Wallet and migration manifest
         shell: bash
         run: npm run test:wallet 2>&1 | tee "$RUNNER_TEMP/audit-wallet.log"
@@ -92,6 +96,8 @@ jobs:
           run_suite test:admin:browser
           run_suite test:auth:browser
           run_suite test:account-methods:browser
+          run_suite test:reports:browser
+          run_suite test:impressions:browser
           run_suite test:mobile:browser
           run_suite test:ambient:browser
           run_suite test:hud:browser

@@ -260,10 +260,12 @@ export function SiteFooter({
   go,
   en = false,
   onDiscover,
+  report,
 }: {
   go: (href: string) => void;
   en?: boolean;
   onDiscover: () => void;
+  report?: React.ReactNode;
 }) {
   const groups = [
     {
@@ -334,6 +336,7 @@ export function SiteFooter({
         ))}
       </div>
       <div className="shell-footer-bottom">
+        {report}
         <small>© {new Date().getUTCFullYear()} moviemovie</small>
         <span>
           {en ? "Made with love for cinema" : "Сделано с любовью к кино"}

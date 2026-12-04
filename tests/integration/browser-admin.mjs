@@ -69,6 +69,7 @@ try {
     'Материалы',
     'Предложения',
     'Комментарии',
+    'Ошибки и баги',
     'Пользователи и роли',
     'Журнал действий',
   ];
@@ -149,6 +150,7 @@ try {
       .count(),
     0,
   );
+  assert.equal(await editor.getByRole('button', { name: 'Ошибки и баги', exact: true }).count(), 0);
   await editor
     .getByRole('button', { name: 'Добавить материал', exact: true })
     .click();
@@ -269,6 +271,7 @@ try {
       .count(),
     0,
   );
+  await editor.getByRole('button', { name: 'Ошибки и баги', exact: true }).waitFor();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await workspace
     .getByRole('button', { name: 'Журнал действий', exact: true })
@@ -292,7 +295,7 @@ try {
   });
   assert.deepEqual(errors, []);
   console.log(
-    'Passed real browser admin six sections × four widths, independent editor UI and server privacy, confirmation dialogs, suspension/login denial, unblock without session resurrection, session revoke, role-change logout, moderator boundaries and private audit trail. Screenshots: /tmp/mm-admin-screenshots',
+    'Passed real browser admin seven sections × four widths, independent editor UI and server privacy, confirmation dialogs, suspension/login denial, unblock without session resurrection, session revoke, role-change logout, moderator boundaries and private audit trail. Screenshots: /tmp/mm-admin-screenshots',
   );
 } finally {
   await browser.close();
