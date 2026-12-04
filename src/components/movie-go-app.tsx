@@ -1,4 +1,7 @@
 'use client';
+import IssueReportButton from './issue-report-button';
+import MovieImpressions from './movie-impressions';
+import { ratingBinCount, type CriteriaScores } from '@/lib/movie-impressions';
 
 import CinemaRoulette from './cinema-roulette';
 import GuestWelcome from './guest-welcome';
@@ -39,7 +42,7 @@ import {useMaterialView} from './material-view';
 import {materialTone,trailerSource,MAX_TRAILER_BYTES} from '@/lib/trailers';
 /* eslint-disable @next/next/no-img-element */
 /* eslint-disable react-hooks/exhaustive-deps */
-import { MobileNavigation, MobileMovieActions, MobileRatingSheet } from './mobile-experience';
+import { MobileNavigation, MobileMovieActions } from './mobile-experience';
 import AmbientCanvas from './ambient-canvas';
 import SiteSettings from './site-settings';
 import { ExperienceHud, ProfileHud, ProfileLevel } from './cinema-hud';
@@ -78,7 +81,7 @@ import {
 import { resolveSiteRoute } from '@/lib/site-routes';
 import { catalogTokens, filterCatalog, parseCatalogOptions, catalogGenreCounts, type CatalogOptions } from '@/lib/catalog-filter';
 import { CATALOG_MOODS, parseCatalogMood } from '@/lib/catalog-moods';
-import { MagneticButton, ReviewDrawer, MovieContextBar, RatingCelebration, AchievementReveal } from './cinema-interactions';
+import { MagneticButton, ReviewDrawer, MovieContextBar, AchievementReveal } from './cinema-interactions';
 import { useLiveUpdates } from './use-live-updates';
 import { applyCollectionUpdate, type CollectionUpdate } from '@/lib/optimistic-collections';
 import { achievementDefs, ACHIEVEMENT_TIERS } from '@/lib/achievements';
@@ -705,35 +708,30 @@ const nav = [
 
 const startRoulette = () => setRoulette(true);
 const navigationGroups = [
-  {
-    label: en ? 'DISCOVER' : 'ОТКРЫВАТЬ',
-    items: [
-      nav[0], nav[1],
-      { id: 'showtimes', label: en ? 'Cinema showtimes' : 'Афиша и сеансы', icon: Clapperboard, url: '/showtimes' },
-      nav[2], nav[6],
-    ].map(item => ({
-      ...item,
-      count: item.id === 'watchlist' ? data.bookmarks.length
-        : item.id === 'favorites' ? data.favoriteIds.length : undefined,
-    })),
-  },
-  { label: en ? 'TOGETHER' : 'ВМЕСТЕ', items: [nav[5], ...nav.slice(7),
+  { label: en ? 'DISCOVER' : 'ОТКРЫВАТЬ', items: [
+    nav[0], nav[1], nav[2], nav[6],
+    { id: 'showtimes', label: en ? 'Cinema showtimes' : 'Афиша и сеансы', icon: Clapperboard, url: '/showtimes' },
+  ] },
+  { label: en ? 'MY CINEMA' : 'МОЁ КИНО', items: [
+    { ...nav[3], count: data.bookmarks.length, requiresAuth: true },
+    { ...nav[4], count: data.favoriteIds.length, requiresAuth: true },
+    { id: 'profile', label: en ? 'My diary' : 'Мой дневник', icon: BookOpen, url: '/profile', requiresAuth: true },
+    { id: 'wrapped', label: en ? 'My cinema year' : 'Мой киногод', icon: CalendarDays, url: '/wrapped', requiresAuth: true },
+    nav[8], nav[9],
+  ] },
+  { label: en ? 'TOGETHER' : 'ВМЕСТЕ', items: [
+    nav[5],
     { id: 'friends', label: words.friends, icon: UserPlus, url: '/friends', requiresAuth: true },
+    { id: 'chat', label: en ? 'Messages' : 'Переписка', icon: MessageCircle, url: '/chat', requiresAuth: true, count: data.unreadMessages },
+    nav[11],
+  ] },
+  { label: en ? 'MORE' : 'Ещё в moviemovie', items: [
+    nav[10], nav[7],
     { id: 'premiere', label: en ? 'Site premiere' : 'День премьеры', icon: Clapperboard, url: '/premiere' },
     { id: 'birthdays', label: en ? 'Birthdays' : 'Именинники', icon: CalendarDays, url: '/birthdays', requiresAuth: true },
-    { id: 'chat', label: en ? 'Chat' : 'Чат', icon: MessageCircle, url: '/chat', requiresAuth: true, count: data.unreadMessages },
+    ...(canAccessAdmin(data.user) ? [{ id: 'admin', label: words.admin, icon: Shield, url: '/admin' }] : []),
+    ...(data.user?.role === 'admin' ? [{ id: 'about-admin', label: en ? 'About the project' : 'О проекте', icon: BookOpen, url: '/about-admin' }] : []),
   ] },
-  {
-    label: en ? 'MY CINEMA' : 'МОЁ КИНО',
-    items: [
-      {...nav[3], count: data.bookmarks.length},
-      {...nav[4], count: data.favoriteIds.length},
-      { id: 'wrapped', label: en ? 'My cinema year' : 'Мой киногод', icon: CalendarDays, url: '/wrapped', requiresAuth: true },
-      { id: 'profile', label: words.profile, icon: Users, url: '/profile', requiresAuth: true },
-      ...(canAccessAdmin(data.user) ? [{ id: 'admin', label: words.admin, icon: Shield, url: '/admin' }] : []),
-      ...(data.user?.role === 'admin' ? [{ id: 'about-admin', label: en ? 'About the project' : 'О проекте', icon: BookOpen, url: '/about-admin' }] : []),
-    ],
-  },
 ];
 
 return (
@@ -753,7 +751,7 @@ return (
 
 
         <div className="main-wrap">
-          <HeaderLocation key={path} en={en} go={go}/>
+          <HeaderLocation key={`location:${path}`} en={en} go={go}/>
           <PremiereHeaderLink go={go}/>
           <AccountBackupReminder key={data.user?.id || 'guest'}/>
           <header className="topbar">
@@ -824,7 +822,8 @@ return (
               <button type="button" className="header-discover-button" aria-label={en?'Open cinema roulette':'Открыть кинорулетку'} title={en?'Choose a film for tonight':'Подобрать фильм на вечер'} onClick={startRoulette}><Shuffle size={17}/><span>{en?'Pick a film':'Выбрать фильм'}</span></button>
               {data.user && <ExperienceHud key={data.user.id} xp={serverData.user?.xp ?? null} go={go} en={en} />}
               <span className={`live-connection live-${liveStatus}`} role="status" title={liveStatus === 'live' ? 'Живые обновления подключены' : 'Восстанавливаем живые обновления; резервное обновление включено'}><i /><span>{liveStatus === 'live' ? 'Live' : 'Соединение…'}</span></span>
-              <SiteSettings key={path} triggerRef={siteSettingsTrigger} onOpen={() => { setNoticeOpen(false); setProfileOpen(false); setSearchFocused(false); }} theme={theme} lang={lang} season={seasonMode} calendarSeason={getCalendarSeason()} animations={seasonAnimations} glow={seasonGlow} signedIn={!!data.user} onTheme={changeTheme} onLang={changeLang} onSeason={setSeasonMode} onAnimations={setSeasonAnimations} onGlow={setSeasonGlow} onReset={resetSiteSettings} onSync={async () => data.user ? action({ action: 'profile', theme, language: lang }) : true} onProfile={() => go('/profile')} />
+              <IssueReportButton key={`report:${data.user?.id || 'guest'}`} compact signedIn={!!data.user} auth={() => setAuthOpen(true)} en={en} />
+              <SiteSettings key={`settings:${path}`} triggerRef={siteSettingsTrigger} onOpen={() => { setNoticeOpen(false); setProfileOpen(false); setSearchFocused(false); }} theme={theme} lang={lang} season={seasonMode} calendarSeason={getCalendarSeason()} animations={seasonAnimations} glow={seasonGlow} signedIn={!!data.user} onTheme={changeTheme} onLang={changeLang} onSeason={setSeasonMode} onAnimations={setSeasonAnimations} onGlow={setSeasonGlow} onReset={resetSiteSettings} onSync={async () => data.user ? action({ action: 'profile', theme, language: lang }) : true} onProfile={() => go('/profile')} />
 
               <HeaderAccount key={data.user?.id || 'guest'} user={data.user} notices={data.notifications}
                 open={noticeOpen ? 'notifications' : profileOpen ? 'account' : null}
@@ -848,7 +847,7 @@ return (
             </div>
           </header>
 
-          <main className="content" id="main-content" tabIndex={-1} key={path}>
+          <main className="content" id="main-content" tabIndex={-1} key={`content:${path}`}>
             {snapshotError && <aside className="site-journey-hint" role="status"><Orbit size={19} aria-hidden="true"/><div><strong>Не удалось обновить данные.</strong><p>{sessionResolved ? 'Последние загруженные данные остаются на экране. Попробуй обновить их чуть позже.' : 'Сервис временно не отвечает. Это не означает, что нужно заново регистрироваться.'}</p><button type="button" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить обновление</button></div></aside>}
             <SiteJourneyHint page={active}/>
             {showGuestWelcome(active, !!data.user, loading || (initialSignedIn === true && !sessionResolved), initialSignedIn) ? <GuestWelcome films={data.films} signedIn={!!data.user} auth={() => setAuthOpen(true)} />
@@ -882,20 +881,11 @@ return (
             }
           </main>
 
-          <SiteFooter go={go} en={en} onDiscover={startRoulette} />
+          <SiteFooter go={go} en={en} onDiscover={startRoulette} report={<IssueReportButton key={data.user?.id || 'guest'} signedIn={!!data.user} auth={() => setAuthOpen(true)} en={en} />} />
         </div>
 
         <CinemaBackTop en={en} />
-        <MobileNavigation key={path} page={active} go={go} auth={() => setAuthOpen(true)} signedIn={!!data.user} en={en} destinations={[
-          { id: 'showtimes', label: en ? 'Cinema showtimes' : 'Афиша и сеансы', url: '/showtimes', icon: Clapperboard },
-          ...nav.map(item => ({ ...item, count: item.id === 'watchlist' ? data.bookmarks.length : undefined })),
-          { id: 'profile', label: words.profile, url: '/profile', icon: Users, requiresAuth: true },
-          { id: 'friends', label: en ? 'Friends' : 'Друзья', url: '/friends', icon: UserPlus, requiresAuth: true },
-          { id: 'chat', label: en ? 'Chat' : 'Чат', url: '/chat', icon: MessageCircle, requiresAuth: true, count: data.unreadMessages },
-          { id: 'wrapped', label: en ? 'My cinema year' : 'Мой киногод', url: '/wrapped', icon: CalendarDays, requiresAuth: true },
-          ...(canAccessAdmin(data.user) ? [{ id: 'admin', label: 'Центр управления', url: '/admin', icon: Shield }] : []),
-          ...(data.user?.role === 'admin' ? [{ id: 'about-admin', label: 'О проекте', url: '/about-admin', icon: BookOpen }] : []),
-        ]} />
+        <MobileNavigation key={`mobile-nav:${path}`} page={active} go={go} auth={() => setAuthOpen(true)} signedIn={!!data.user} en={en} destinations={navigationGroups.flatMap(group => group.items)} />
         {quickView.id !== null && <MovieQuickView key={quickView.id} film={data.films.find(film => film.id === quickView.id)} saved={data.bookmarks.some(item => item.movieId === quickView.id)} favorite={favoriteIds.has(quickView.id)} signedIn={!!data.user} action={action} en={en} close={quickView.close} auth={() => {quickView.close(); setAuthOpen(true);}} full={() => {
           const id = quickView.id;
           quickView.discard();
@@ -1672,16 +1662,13 @@ function MovieDetailContent({
 }) {
   const posterAnchor = useRef<HTMLDivElement>(null);
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const [mobileRatingOpen, setMobileRatingOpen] = useState(false);
-  const closeMobileRating = React.useCallback(() => setMobileRatingOpen(false), []);
-  const requireAuth = (callback: () => void) => { if (!data.user) { setReviewsOpen(false); setMobileRatingOpen(false); } requestAuth(callback); };
+  const requireAuth = (callback: () => void) => { if (!data.user) setReviewsOpen(false); requestAuth(callback); };
+  const focusRating = () => { const panel = document.getElementById('story-verdict'); panel?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); panel?.focus({ preventScroll: true }); };
   const submittingComment = useRef(false);
-  const [ratingBurst, setRatingBurst] = useState(0);
   const ratingInFlight = useRef(false);
   const [comment, setComment] = useState('');
   const [commentSpoiler, setCommentSpoiler] = useState(false);
   const [reply, setReply] = useState<number | null>(null);
-  const [hover, setHover] = useState(0);
 
   useEffect(() => {
     if (film) fetch('/api/visit?movieId=' + film.id).catch(() => {});
@@ -1706,13 +1693,13 @@ function MovieDetailContent({
       .slice(0, 5);
   }, [data.films, film.id, film.genre]);
 
-  const rate = (value: number) => requireAuth(() => {
-    if (ratingInFlight.current) return;
+  const rate = async (criteria: CriteriaScores) => {
+    if (!data.user) { requireAuth(() => {}); return false; }
+    if (ratingInFlight.current) return false;
     ratingInFlight.current = true;
-    void action({ action: 'rate', movieId: film.id, value }, 'Оценка сохранена').then(ok => {
-      if (ok && value === 10 && myRating !== 10) setRatingBurst(sequence => sequence + 1);
-    }).finally(() => { ratingInFlight.current = false; });
-  });
+    try { return await action({ action: 'rate', movieId: film.id, criteria }, 'Оценка сохранена'); }
+    finally { ratingInFlight.current = false; }
+  };
   const submit = async () => {
     if (!comment.trim() || submittingComment.current) return;
     submittingComment.current = true;
@@ -1728,10 +1715,9 @@ function MovieDetailContent({
   return (
     <div className={`movie-detail-page ${film.title.length > 75 ? 'detail-long-title' : ''}`}>
       {trailerOpen && film.trailerUrl && <TrailerDialog url={film.trailerUrl} title={film.title} close={()=>setTrailerOpen(false)} />}
-      <MobileMovieActions title={film.title} rating={myRating} saved={saved} rate={() => setMobileRatingOpen(true)} reviews={() => setReviewsOpen(true)} bookmark={() => requireAuth(() => action({ action: 'bookmark', movieId: film.id }, saved ? 'Удалено из желаемого' : 'Добавлено в желаемое'))} />
-      {mobileRatingOpen && <MobileRatingSheet rating={myRating} title={film.title} save={rate} close={closeMobileRating} />}
+      <MobileMovieActions title={film.title} rating={myRating} saved={saved} rate={focusRating} reviews={() => setReviewsOpen(true)} bookmark={() => requireAuth(() => action({ action: 'bookmark', movieId: film.id }, saved ? 'Удалено из желаемого' : 'Добавлено в желаемое'))} />
       <MovieContextBar anchor={posterAnchor} title={film.title} rating={formatFilmRating(film)} saved={saved} bookmark={() => requireAuth(() => action({ action: 'bookmark', movieId: film.id }, saved ? 'Удалено из желаемого' : 'Добавлено в желаемое'))} />
-      <div className="movie-page-toolbar"><button className="back-link" onClick={() => go('/catalog')}>← Назад в каталог</button><span className="detail-edition-label">moviemovie / STORY FILE</span>
+      <div className="movie-page-toolbar"><button className="back-link" onClick={() => go('/catalog')}>← Назад в каталог</button><span className="detail-edition-label">Фильм · впечатления · обсуждение</span>
       </div>
 
       <div className={`detail-hero tone-${materialTone(film)}`} style={{ '--movie-backdrop': `url(${JSON.stringify(film.backdrop || film.poster)})`, backgroundImage: 'none' } as React.CSSProperties}>
@@ -1745,6 +1731,7 @@ function MovieDetailContent({
           <h1 style={detailTitleStyle(film.title)}>{film.title}</h1>
           {film.originalTitle && film.originalTitle !== film.title && <p className="original-title">{film.originalTitle}</p>}
 
+          <div className="detail-essential-meta"><span>{film.duration} мин{isSeries(film.category) ? ' / серия' : ''}</span>{film.ageRating && <span>{film.ageRating}</span>}{film.episodes ? <span>{film.episodes} серий</span> : null}</div>
           <DetailDescription key={film.id} text={film.description || ''} />
           <DetailTags genre={film.genre || ''} studio={film.studio || ''} go={go} />
 
@@ -1771,6 +1758,7 @@ function MovieDetailContent({
               {film.watchUrl && <a className="watch-external" href={film.watchUrl} target="_blank" rel="noopener noreferrer"><MonitorPlay size={17} /> Где посмотреть ещё <ExternalLink size={15} /></a>}
             </div>}
             {trailerSource(film.trailerUrl) && <button className="outline-btn" onClick={()=>setTrailerOpen(true)}><Play size={16}/>Трейлер</button>}
+            <button className="outline-btn" onClick={focusRating}><Star size={16}/>{myRating ? 'Изменить оценку' : 'Оценить по критериям'}</button>
 <button
   className={`outline-btn detail-watch-toggle ${isWatched ? 'watched-done' : ''}`}
   onClick={() =>
@@ -1830,6 +1818,7 @@ function MovieDetailContent({
 
           </div>
 
+          <IssueReportButton key={data.user?.id || 'guest'} movie={film} signedIn={!!data.user} auth={() => requireAuth(() => {})} />
           <p className="detail-ticket-note">{myRating ? `Твой вердикт: ${myRating} / 10` : 'Сохрани на потом или вернись с впечатлениями после просмотра.'}</p>
         </aside>
         {['admin', 'moderator'].includes(data.user?.role || '') && <div className="detail-hero-footer">
@@ -1843,13 +1832,14 @@ function MovieDetailContent({
         </div>}
       </div>
 
-      <nav className="detail-chapters" aria-label="Разделы истории"><a href="#story-file"><span>01</span>Досье</a><a href="#story-verdict"><span>02</span>Твоя оценка</a>{related.length > 0 && <a href="#story-related"><span>03</span>Дальше в кадре</a>}</nav>
+      <nav className="detail-chapters" aria-label="Разделы истории"><a href="#story-file"><span>01</span>О фильме</a><a href="#story-verdict"><span>02</span>Оценка и впечатления</a>{related.length > 0 && <a href="#story-related"><span>03</span>Дальше в кадре</a>}</nav>
       <div className="detail-body-workspace">
-        <section className="detail-facts" id="story-file" tabIndex={-1} aria-label="Детали истории">
+        <section className="detail-facts" id="story-file" tabIndex={-1} aria-label="Сведения о материале">
+          <details className="detail-fact-disclosure"><summary>Сведения о материале · создатели, актёры и выпуск</summary>
           <div className="info-panel-fancy">
             <div className="info-panel-header">
               <Sparkles size={18} />
-              <h3>Детали истории</h3>
+              <h3>О материале</h3>
             </div>
 
             <div className="info-grid">
@@ -1960,40 +1950,13 @@ function MovieDetailContent({
             </div>
           </div>
 
+          </details>
         </section>
 
       <div className="detail-lower">
         <div className="detail-main">
           <div className="rating-panel-advanced" id="story-verdict" tabIndex={-1}>
-            <div className="rating-selector-box">
-              <RatingCelebration sequence={ratingBurst} />
-              <span className="eyebrow">ТВОЙ ВЕРДИКТ</span>
-              <h3>{myRating ? "Твоя оценка" : "Оцени историю"}</h3>
-              <div className="fancy-stars" role="group" aria-label="Твоя оценка" onMouseLeave={() => setHover(0)}>
-                {Array.from({ length: 10 }).map((_, i) => {
-                  const val = i + 1;
-                  return (
-                    <div key={i} className="star-wrapper">
-                      <button
-                        aria-label={`Оценить на ${val - 0.5} из 10`} aria-pressed={myRating === val - 0.5}
-                        className={`star-half left ${myRating >= val - 0.5 ? "active" : ""}`}
-                        onMouseEnter={() => setHover(val - 0.5)}
-                        onClick={() => rate(val - 0.5)}
-                      />
-                      <button
-                        aria-label={`Оценить на ${val} из 10`} aria-pressed={myRating === val}
-                        className={`star-half right ${myRating >= val ? "active" : ""}`}
-                        onMouseEnter={() => setHover(val)}
-                        onClick={() => rate(val)}
-                      />
-                      <Star size={32} className={`base-star ${(hover || myRating) >= val ? "filled" : (hover || myRating) >= val - 0.5 ? "half" : ""}`} />
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="rating-current-value">{hover || myRating || "—"} <span>/ 10</span></div>
-              <button type="button" className="mobile-inline-rating outline-btn" aria-haspopup="dialog" onClick={() => setMobileRatingOpen(true)}><Star size={18}/>{myRating ? 'Изменить оценку' : 'Поставить оценку'}</button>
-            </div>
+            <MovieImpressions key={`${film.id}:${data.user?.id || 'guest'}`} movieId={film.id} category={film.category} signedIn={!!data.user} overall={myRating} auth={() => requireAuth(() => {})} rate={rate} />
 
             {film.ratingCount > 0 ? (
               <div className="rating-stats-box" style={{ minWidth: "0px", overflow: "hidden" }}>
@@ -2001,7 +1964,7 @@ function MovieDetailContent({
                 <div className="rating-histogram" style={{ width: "100%", display: "flex", flexDirection: "column", gap: "6px" }}>
                   {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((score) => {
                     const dist = (film as any).ratingDist || {};
-                    const count = Number(dist[score] || 0) + Number(dist[score - 0.5] || 0);
+                    const count = ratingBinCount(dist, score);
                     const pct = film.ratingCount ? (count / film.ratingCount) * 100 : 0;
                     return (
                       <div key={score} className="hist-row" style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", minWidth: "0px" }}>

@@ -19,6 +19,7 @@ import {
 import { permissionsFor } from '@/lib/permissions';
 import type { Film as Material } from '@/lib/data';
 import type { MovieSuggestion } from '@/lib/movie-suggestions';
+import IssueReportsQueue from './issue-reports-queue';
 import SuggestionsQueue from './suggestions-queue';
 import './admin-workspace.css';
 type Action = (
@@ -91,6 +92,7 @@ const actions: Record<string, string> = {
   'movie.club': 'Фильм недели',
   'comment.delete': 'Удаление комментария',
   'comment.spoiler': 'Отметка спойлера',
+  'report.review': 'Обработка заявки об ошибке',
   'suggestion.approve': 'Принятие предложения',
   'suggestion.reject': 'Отклонение предложения',
   'series.saveSeason': 'Сезон: сохранение',
@@ -215,6 +217,7 @@ function WorkspaceBody({
       ? [
           { id: 'suggestions', label: 'Предложения', icon: ClipboardList },
           { id: 'comments', label: 'Комментарии', icon: MessageCircle },
+          { id: 'reports', label: 'Ошибки и баги', icon: ClipboardList },
         ]
       : []),
     ...(permissions.manageUsers
@@ -250,7 +253,7 @@ function WorkspaceBody({
     return () => clearTimeout(timer);
   }, [query]);
   useEffect(() => {
-    if (!permissions.access || ['films', 'suggestions'].includes(tab)) {
+    if (!permissions.access || ['films', 'suggestions', 'reports'].includes(tab)) {
       return;
     }
     const controller = new AbortController();
@@ -545,6 +548,8 @@ function WorkspaceBody({
             )
           )}
         </>
+      ) : tab === 'reports' ? (
+        <IssueReportsQueue go={go} />
       ) : tab === 'suggestions' ? (
         <SuggestionsQueue
           suggestions={data.suggestions}

@@ -81,7 +81,11 @@
     "test:appearance:browser": "node tests/integration/browser-appearance-studio.mjs",
     "test:performance": "tsx tests/integration/catalog-performance.ts",
     "test:performance:http": "node tests/integration/http-performance.mjs",
-    "test:performance:browser": "node tests/integration/browser-performance.mjs"
+    "test:performance:browser": "node tests/integration/browser-performance.mjs",
+    "test:impressions": "node tests/integration/movie-impressions.mjs",
+    "test:impressions:browser": "node tests/integration/browser-movie-impressions.mjs",
+    "test:reports": "node tests/integration/issue-reports.mjs",
+    "test:reports:browser": "node tests/integration/browser-issue-reports.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "5.3.0",

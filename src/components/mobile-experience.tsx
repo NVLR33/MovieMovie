@@ -12,7 +12,7 @@ import {
 import {
   Home,
   Clapperboard,
-  Gamepad2,
+  Users,
   UserRound,
   Ellipsis,
   X,
@@ -208,14 +208,14 @@ export function MobileNavigation({
       icon: Clapperboard,
     },
     {
-      id: 'games',
-      label: en ? 'Games' : 'Мини-игры',
-      url: '/games',
-      icon: Gamepad2,
+      id: 'collab',
+      label: en ? 'Together' : 'Вместе',
+      url: '/collab',
+      icon: Users,
     },
     {
       id: 'profile',
-      label: en ? 'Profile' : 'Профиль',
+      label: en ? 'My cinema' : 'Моё кино',
       url: '/profile',
       icon: UserRound,
       requiresAuth: true,
@@ -284,7 +284,7 @@ export function MobileNavigation({
         >
           <nav className="mobile-more-links" aria-label="Все разделы сайта">
             {destinations
-              .filter((item) => !['home', 'catalog', 'games'].includes(item.id))
+              .filter((item) => !['home', 'catalog', 'collab', 'profile'].includes(item.id))
               .map((item) => (
                 <a
                   href={item.url}
@@ -350,7 +350,7 @@ export function MobileMovieActions({
       <button
         type="button"
         className="mobile-rate-action"
-        aria-haspopup="dialog"
+        aria-controls="story-verdict"
         aria-label="Оценить материал"
         onClick={rate}
       >
@@ -362,66 +362,5 @@ export function MobileMovieActions({
         <span>Отзывы</span>
       </button>
     </div>
-  );
-}
-export function MobileRatingSheet({
-  rating,
-  title,
-  save,
-  close,
-}: {
-  rating: number;
-  title: string;
-  save: (value: number) => void;
-  close: () => void;
-}) {
-  const [selected, setSelected] = useState(rating);
-  const submitting = useRef(false);
-  return (
-    <MobileSheet
-      title="Твоя оценка"
-      eyebrow="КАЖДЫЙ БАЛЛ — ТВОЙ ГОЛОС"
-      close={close}
-      className="mobile-rating-sheet"
-    >
-      <p className="mobile-rating-title">{title}</p>
-      <div
-        className="mobile-rating-values"
-        role="group"
-        aria-label="Выберите оценку от 0.5 до 10"
-      >
-        {Array.from({ length: 20 }, (_, index) => (index + 1) / 2).map(
-          (value) => (
-            <button
-              type="button"
-              aria-pressed={selected === value}
-              aria-label={`Выбрать ${value} из 10`}
-              onClick={() => setSelected(value)}
-              key={value}
-            >
-              {value}
-            </button>
-          ),
-        )}
-      </div>
-      <p className="mobile-rating-hint" aria-live="polite">
-        {selected
-          ? `${selected} из 10 · ${selected >= 9 ? 'Любовь с первого кадра' : selected >= 7 ? 'Хорошая история' : selected >= 5 ? 'Есть свои моменты' : 'Не моё кино'}`
-          : 'Шаг 0,5 — без крошечных звёзд и случайных нажатий'}
-      </p>
-      <button
-        type="button"
-        className="primary-btn mobile-sheet-confirm"
-        disabled={!selected}
-        onClick={() => {
-          if (submitting.current) return;
-          submitting.current = true;
-          save(selected);
-          close();
-        }}
-      >
-        Сохранить оценку
-      </button>
-    </MobileSheet>
   );
 }

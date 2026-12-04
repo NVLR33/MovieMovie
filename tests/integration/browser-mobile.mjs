@@ -70,7 +70,7 @@ try {
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await dock.getByRole('link', { name: 'Профиль', exact: true }).click();
+  await dock.getByRole('link', { name: 'Моё кино', exact: true }).click();
   await page.locator('.auth-modal').waitFor();
   await dock.waitFor({ state: 'hidden' });
   await page.locator('.auth-modal .modal-close').click();
@@ -112,8 +112,8 @@ try {
     );
   }
   await dock.getByRole('button', { name: 'Ещё', exact: true }).click();
-  await more.getByRole('link', { name: 'Любимое', exact: true }).click();
-  await page.waitForURL('**/favorites');
+  await more.getByRole('link', { name: 'Мини-игры', exact: true }).click();
+  await page.waitForURL('**/games');
   await dock.getByRole('button', { name: 'Ещё', exact: true }).waitFor();
   assert.equal(
     await dock
@@ -130,7 +130,7 @@ try {
     'page',
   );
   await page.goBack();
-  await page.waitForURL('**/favorites');
+  await page.waitForURL('**/games');
   assert.equal(
     await dock
       .getByRole('button', { name: 'Ещё', exact: true })
@@ -240,48 +240,21 @@ try {
   await actions
     .getByRole('button', { name: 'Оценить материал', exact: true })
     .click();
-  const rating = page.getByRole('dialog', { name: 'Твоя оценка', exact: true });
+  const rating = page.locator('.movie-impressions');
   await rating.waitFor();
-  await dock.waitFor({ state: 'hidden' });
-  await actions.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => !document.querySelector('.movie-impressions').getAttribute('aria-busy') || document.querySelector('.movie-impressions').getAttribute('aria-busy') === 'false');
   for (const width of [320, 390, 760]) {
     await page.setViewportSize({ width, height: 844 });
     assert(await rating.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
-    const sizes = await rating
-      .locator('.mobile-rating-values button')
-      .evaluateAll((els) =>
-        els.map((el) => ({
-          w: el.getBoundingClientRect().width,
-          h: el.getBoundingClientRect().height,
-        })),
-      );
-    assert.equal(sizes.length, 20);
-    assert(sizes.every((b) => b.w >= 44 && b.h >= 44));
+    const sizes = await rating.locator('.impression-criteria select').evaluateAll(es => es.map(el => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height })));
+    assert.equal(sizes.length, 5); assert(sizes.every(b => b.w >= 44 && b.h >= 44));
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await rating
-    .getByRole('button', { name: 'Выбрать 8.5 из 10', exact: true })
-    .click();
-  await page.screenshot({
-    path: '/tmp/mm-mobile-screenshots/rating-sheet.png',
-  });
-  await rating
-    .getByRole('button', { name: 'Сохранить оценку', exact: true })
-    .click();
-  await rating.waitFor({ state: 'detached' });
-  await actions
-    .getByRole('button', { name: 'Оценить материал', exact: true })
-    .getByText('Моя оценка 8.5', { exact: true })
-    .waitFor();
-  assert.equal(
-    (
-      await db.query(
-        'select value from mg_ratings where user_id=$1 and movie_id=1',
-        [account.id],
-      )
-    ).rows[0].value,
-    8.5,
-  );
+  for (const select of await rating.locator('.impression-criteria select').all()) await select.selectOption('8.5');
+  await page.screenshot({ path: '/tmp/mm-mobile-screenshots/rating-criteria.png' });
+  await rating.getByRole('button', { name: 'Сохранить оценку', exact: true }).click();
+  await actions.getByRole('button', { name: 'Оценить материал', exact: true }).getByText('Моя оценка 8.5', { exact: true }).waitFor();
+  assert.equal(Number((await db.query('select value from mg_ratings where user_id=$1 and movie_id=1', [account.id])).rows[0].value), 8.5);
   await actions.getByRole('button', { name: 'Отзывы', exact: true }).click();
   const reviews = page.getByRole('dialog', {
     name: 'Комментарии',
@@ -328,7 +301,7 @@ try {
   assert.equal(await page.locator('.sidebar').count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    'Passed mobile production browser: five tabs / eight breakpoints, guest auth, More dialog focus/Escape/history, keyboard viewport, sticky material actions after scroll, 20 accessible half-step ratings + real persistence, review draft, safe area, rotation and full-width desktop spaces navigation. Screenshots: /tmp/mm-mobile-screenshots',
+    'Passed mobile production browser: five tabs / eight breakpoints, guest auth, More dialog focus/Escape/history, keyboard viewport, sticky material actions after scroll, five required criteria + real persistence, review draft, safe area, rotation and full-width desktop spaces navigation. Screenshots: /tmp/mm-mobile-screenshots',
   );
 } finally {
   await browser.close();

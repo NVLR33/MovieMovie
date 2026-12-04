@@ -13,22 +13,19 @@ test("spaces keep all existing destinations grouped without inventing routes", (
     "unknown",
   ])
     assert.equal(cinemaSpace(page), "discover");
-  for (const page of ["watchlist", "favorites", "profile", "wrapped"])
+  for (const page of ["watchlist", "favorites", "profile", "wrapped", "achievements", "challenges"])
     assert.equal(cinemaSpace(page), "library");
   for (const page of [
     "collab",
     "friends",
     "chat",
-    "games",
-    "achievements",
-    "challenges",
-    "leaderboard",
     "watchroom",
     "room",
     "compare",
     "viewuser",
   ])
     assert.equal(cinemaSpace(page), "together");
+  for (const page of ["games", "leaderboard", "premiere", "birthdays"]) assert.equal(cinemaSpace(page), "more");
 });
 test("only plain valid movie browsing links become a quick look", () => {
   assert.equal(previewMovieId("/movie/1"), 1);

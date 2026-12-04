@@ -12,8 +12,20 @@ export const movies = pgTable('mg_movies', {
 });
 // [DB:WATCHES] One viewing entry per session allows meaningful history and streaks.
 export const watches = pgTable('mg_watches', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), movieId: integer('movie_id').notNull().references(() => movies.id), watchedAt: timestamp('watched_at').defaultNow().notNull() }, t => [index('mg_watch_user_movie').on(t.userId, t.movieId), index('mg_watch_user_date').on(t.userId, t.watchedAt), index('mg_watch_movie').on(t.movieId)]);
-// [DB:RATINGS] Half-star ratings are unique per user and title.
+// [DB:RATINGS] Unique overall score; criteria-derived scores also use decimal tenths.
 export const ratings = pgTable('mg_ratings', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), movieId: integer('movie_id').notNull().references(() => movies.id), value: real('value').notNull() }, t => [uniqueIndex('mg_rating_unique').on(t.userId, t.movieId), index('mg_rating_movie_value').on(t.movieId, t.value)]);
+// Detailed ratings are optional for historical scores, required by the new movie UI.
+export const ratingDetails = pgTable('mg_rating_details', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  movieId: integer('movie_id').notNull().references(() => movies.id, { onDelete: 'cascade' }),
+  story: real('story').notNull(), visuals: real('visuals').notNull(), sound: real('sound').notNull(),
+  acting: real('acting').notNull(), atmosphere: real('atmosphere').notNull(),
+}, t => [uniqueIndex('mg_rating_details_unique').on(t.userId, t.movieId), index('mg_rating_details_movie').on(t.movieId)]).enableRLS();
+export const movieEmotions = pgTable('mg_movie_emotions', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  movieId: integer('movie_id').notNull().references(() => movies.id, { onDelete: 'cascade' }),
+  emotions: text('emotions').array().notNull(),
+}, t => [uniqueIndex('mg_movie_emotions_unique').on(t.userId, t.movieId), index('mg_movie_emotions_movie').on(t.movieId)]).enableRLS();
 // [DB:COMMENTS] Threaded discussions and reactions.
 // [DB:COMMENTS] Threaded discussions and reactions.
 export const comments = pgTable('mg_comments', {
@@ -332,3 +344,16 @@ export const accountChallenges = pgTable('mg_account_challenges', {
   attempts: integer('attempts').notNull().default(0), sends: integer('sends').notNull().default(1),
   windowAt: timestamp('window_at', {withTimezone:true}).notNull().defaultNow(),
 },t=>[uniqueIndex('mg_account_challenge_user_purpose').on(t.userId,t.purpose),uniqueIndex('mg_account_challenge_token').on(t.tokenHash)]);
+
+// Private issue queue, separate from public comments and catalogue suggestions.
+export const issueReports = pgTable('mg_issue_reports', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  movieId: integer('movie_id').references(() => movies.id, { onDelete: 'set null' }),
+  movieTitle: text('movie_title'), kind: text('kind').notNull(), description: text('description').notNull(),
+  pagePath: text('page_path').notNull(), submissionId: text('submission_id').notNull(),
+  status: text('status').notNull().default('new'), note: text('note').notNull().default(''),
+  reviewerId: integer('reviewer_id').references(() => users.id, { onDelete: 'set null' }),
+  version: integer('version').notNull().default(1),
+  createdAt: timestamp('created_at').notNull().defaultNow(), updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, t => [uniqueIndex('mg_issue_report_submission').on(t.userId, t.submissionId), index('mg_issue_report_status_date').on(t.status, t.createdAt), index('mg_issue_report_user_date').on(t.userId, t.createdAt)]).enableRLS();

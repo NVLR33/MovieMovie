@@ -41,7 +41,7 @@ try {
   await dialog.waitFor();
   assert.equal(
     await dialog.locator("a").count(),
-    17,
+    19,
     "Every public/personal destination remains available for a guest",
   );
   for (const path of [
@@ -62,6 +62,8 @@ try {
     "/challenges",
     "/leaderboard",
     "/watchroom",
+    "/birthdays",
+    "/premiere",
   ])
     assert(await dialog.locator(`a[href="${path}"]`).count(), path);
   assert.equal(await dialog.locator('a[href="/admin"]').count(), 0);

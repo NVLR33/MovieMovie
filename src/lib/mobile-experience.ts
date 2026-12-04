@@ -16,10 +16,12 @@ export function keyboardOccludesNavigation({
 export const MOBILE_PRIMARY_ROUTES = [
   'home',
   'catalog',
-  'games',
+  'collab',
   'profile',
 ] as const;
 export function mobileTabFor(page: string) {
-  if (page === 'movie') return 'catalog';
+  if (page === 'movie' || ['top', 'world', 'showtimes', 'discover'].includes(page)) return 'catalog';
+  if (['watchlist', 'favorites', 'wrapped', 'achievements', 'challenges'].includes(page)) return 'profile';
+  if (['friends', 'chat', 'watchroom', 'room', 'viewuser', 'compare'].includes(page)) return 'collab';
   return MOBILE_PRIMARY_ROUTES.some((route) => route === page) ? page : 'more';
 }

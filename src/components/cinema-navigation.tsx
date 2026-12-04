@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowUpRight, Compass, Library, Menu, Users, X } from "lucide-react";
 import BrandLogo from "./brand-logo";
 import type { ShellNavItem } from "./shell-navigation";
-import { cinemaSpace } from "@/lib/cinema-spaces";
+import { cinemaSpace, SPACE_DESTINATIONS } from "@/lib/cinema-spaces";
 
 type Group = { label: string; items: ShellNavItem[] };
 function follow(
@@ -62,12 +62,7 @@ export default function CinemaNavigation({
       icon: Users,
     },
   ];
-  const localIds =
-    space === "discover"
-      ? ["catalog", "top", "showtimes", "world"]
-      : space === "library"
-        ? ["watchlist", "favorites", "profile", "wrapped"]
-        : ["collab", "friends", "birthdays", "premiere", "watchroom", "games", "leaderboard"];
+  const localIds: readonly string[] = SPACE_DESTINATIONS[space];
   const enter = (item: ShellNavItem) => {
     if (item.requiresAuth && !signedIn) auth();
     else go(item.url);
@@ -110,7 +105,7 @@ export default function CinemaNavigation({
           onClick={() => setOpen(true)}
         >
           <Menu size={19} />
-          <span>{en ? "All sections" : "Все разделы"}</span>
+          <span>{en ? "Menu" : "Меню"}</span>
         </button>
       </div>
       <nav
