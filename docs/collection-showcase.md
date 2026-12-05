@@ -75,9 +75,9 @@
 ## Файлы и проверки
 
 - `src/lib/collection-showcase.ts` — чистые группы/фильтры/ссылки.
-- `src/components/collection-showcase.tsx` / `.css` — обзор, витрина и полный состав.
-- `src/components/collaborative-collections.tsx` — совместные списки.
-- `tests/collection-showcase.test.ts` — нормализация, дубликаты, точные токены,
+- `src/components/profile/collection-showcase.tsx` / `.css` — обзор, витрина и полный состав.
+- `src/components/community/collaborative-collections.tsx` — совместные списки.
+- `tests/unit/collection-showcase.test.ts` — нормализация, дубликаты, точные токены,
   отсутствие метаданных, порядок, фильтры, безопасные Unicode deep links.
 - `npm run test:showcase:browser` — production Next + одноразовая БД только на
   loopback и `/tmp/mm-audit-pg`, с обязательным маркером изоляции. 26 фикстур,

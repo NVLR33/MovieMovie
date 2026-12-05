@@ -73,9 +73,9 @@ allWatches. `/api/pulse` делает группирующий запрос coun
 
 ## Файлы и проверки
 
-- `src/components/weekly-cinema-pulse.tsx` / `.css` — витрина и контролы.
+- `src/components/community/weekly-cinema-pulse.tsx` / `.css` — витрина и контролы.
 - `src/lib/weekly-pulse.ts` — период, группировка и общий ранжировщик.
-- `tests/weekly-pulse.test.ts` — уникальные зрители, обе границы диапазона,
+- `tests/unit/weekly-pulse.test.ts` — уникальные зрители, обе границы диапазона,
   old/future/invalid исключения, orphan ID, ничьи/неоценённые, top10/privacy/пустота.
 - `npm run test:pulse:browser`: production Next и одноразовая marker-guarded SQL,
   loopback URL и сокет `/tmp/mm-audit-pg`. Создаёт настоящие отметки 25 фикстурных

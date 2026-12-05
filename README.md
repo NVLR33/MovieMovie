@@ -36,23 +36,11 @@ npm run lint
 npm run build      # требует DATABASE_URL окружения
 ```
 
-## Документация функций
+## Навигация по проекту
 
-- [Достижения и сериалы](docs/achievements.md)
-- [Кино-Эволюция и карта](docs/cinema-evolution-and-world.md)
-- [Правила экономики попкорна](docs/popcorn-economy.md)
-- [Оценка идей и roadmap](docs/product-roadmap.md)
-- [Источник и лицензия геометрии карты](docs/world-map-attribution.md)
-
-- [SSE, компактный интерфейс и перенос изображений](docs/live-ui-storage.md)
-- [Настроения, шторка отзывов, умная шапка и микро-взаимодействия](docs/contextual-cinema-ui.md)
-
-- [Полноценная предложка и очередь модерации](docs/movie-suggestions.md)
-
-- [Новая админ-панель, независимый редактор, блокировки и журнал](docs/admin-workspace.md)
-
-- [Диагностика входа через Яндекс, Telegram и почту](docs/auth-troubleshooting.md)
-
-- [Мобильная навигация, зоны большого пальца и адаптивность](docs/mobile-experience.md)
-
-- [Яндекс.Метрика: согласие, приватность, события и запуск](docs/analytics.md)
+- [Карта папок, границы модулей и оставшийся технический долг](docs/project-structure.md)
+- [Полный указатель документации по разделам](docs/README.md)
+- [Где находятся компоненты интерфейса](src/components/README.md)
+- [Тесты: unit, API/БД, браузерные проверки и инфраструктура](tests/README.md)
+- [Скрипты: каталог, ресурсы, база данных](scripts/README.md)
+- [Правила изменений и проверок](CONTRIBUTING.md)

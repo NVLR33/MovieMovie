@@ -30,10 +30,10 @@ The backdrop now uses the existing JSON-escaped CSS URL variable, not a separate
 
 ## Implementation
 
-- `src/components/catalog-screening.tsx`: manual filtered-selection entry.
-- `src/components/cinema-pages.css`: scoped catalog/detail compositions, loaded after cinema-experience.css.
-- `src/components/movie-go-app.tsx`: reorganized existing feature markup; existing state and handlers remain authoritative.
-- `tests/integration/browser-cinema-pages.mjs`: new read-only production-browser fixtures; wired as `test:pages:browser` into isolated CI. Screenshots live outside Git under `/tmp/mm-pages-verified`.
+- `src/components/catalog/catalog-screening.tsx`: manual filtered-selection entry.
+- `src/styles/cinema-pages.css`: scoped catalog/detail compositions, loaded after cinema-experience.css.
+- `src/components/app/movie-go-app.tsx`: reorganized existing feature markup; existing state and handlers remain authoritative.
+- `tests/browser/browser-cinema-pages.mjs`: new read-only production-browser fixtures; wired as `test:pages:browser` into isolated CI. Screenshots live outside Git under `/tmp/mm-pages-verified`.
 - Existing catalog checks now verify that the manual entry always belongs to the actual filtered result set. Detail geometry checks now cover the bento/stacked layout and a real full-width empty verdict, rather than prescribing obsolete full-width strips or CSS grid implementation details.
 
 ## CI diagnosis

@@ -43,7 +43,7 @@ Guest gates remain. No room server, presence, shared timer, synchronization, Web
 
 ## Validation
 
-- `tests/local-cinema-room.test.ts`: code lengths/characters, same-origin links, movie-ID preservation, external/credential/path rejection and invalid/missing IDs without movie-one fallback.
+- `tests/unit/local-cinema-room.test.ts`: code lengths/characters, same-origin links, movie-ID preservation, external/credential/path rejection and invalid/missing IDs without movie-one fallback.
 - `test:together:browser`: marker-guarded disposable DB + production app. Real public list create/add/vote, retained failed drafts, selection/search/preview, selected-only friend notifications, safe room references, explicit allowlisted iframe start/replace/remove, local notes/reactions/reload/second-tab isolation, clipboard failure, missing material and guest boundaries. Five themes × eight widths × three pages; screenshots outside Git in `/tmp/mm-together-screenshots`.
 - External iframe HTML is intercepted in browser tests. Passing tests verify source selection/UI/security, **not live provider playback**.
 - Existing collection-showcase, playback, shell and static responsive-UI suites are separate regression checks.

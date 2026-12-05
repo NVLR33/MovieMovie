@@ -2,14 +2,14 @@
 
 ## Layout ownership
 
-`ViewUserProfile` in `src/components/movie-go-app.tsx` uses a public-only reading layout. The owner's configurable tile board and appearance editor are unchanged.
+`ViewUserProfile` in `src/components/app/movie-go-app.tsx` uses a public-only reading layout. The owner's configurable tile board and appearance editor are unchanged.
 
 - The cover and connection card form the introduction, followed by in-page links.
 - The read-only pet lives in `public-cinema-pet.tsx`; opening a friend profile does not lazy-load the owner's wallet/care/customization studio to render this small card. Its public API fetch remains abort-safe and optional.
 - `.public-profile-diary` owns the vertical gap between the optional asynchronous public pet, level/XP summary, two reading columns and recent history. It uses a grid gap, not adjoining child margins. A private, absent or failed-to-load pet leaves no empty card or spacer.
 - The two actual `.profile-column` containers stack statistics/categories and genres/ratings independently. They no longer flatten into `display: contents` or rely on implicit row placement. Below 1000 px they form one column in DOM reading order.
 - Recent history is a separate full-width card; its list switches from two columns to one on smaller screens.
-- Public-only styles live in `src/components/friend-profile.css`, imported after the shared cosmetic styles. The cover's saved cosmetics remain controlled by the shared appearance implementation.
+- Public-only styles live in `src/components/profile/friend-profile.css`, imported after the shared cosmetic styles. The cover's saved cosmetics remain controlled by the shared appearance implementation.
 
 ## Content and interaction
 

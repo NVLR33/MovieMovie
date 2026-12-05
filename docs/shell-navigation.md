@@ -13,16 +13,16 @@ Visual and navigation improvements to the existing application shell. Original s
 
 ## Files
 
-- `src/components/shell-navigation.tsx`: shell components and synchronized browser preference hook.
+- `src/components/shell/shell-navigation.tsx`: shell components and synchronized browser preference hook.
 - `src/lib/navigation-preference.ts`: pure preference normalization and compact-state resolution.
-- `src/components/shell-navigation.css`: shell styles, loaded after feature styles in root layout.
-- `src/components/movie-go-app.tsx`: integration with existing navigation, collections, auth, permissions and live connection status.
+- `src/components/shell/shell-navigation.css`: shell styles, loaded after feature styles in root layout.
+- `src/components/app/movie-go-app.tsx`: integration with existing navigation, collections, auth, permissions and live connection status.
 
 ## Verification
 
 `npm run test:shell:browser` runs read-only against a **local production build**. Public data is used for the guest flow; signed-in counts/long-name checks use intercepted `/api/data` fixtures, not database writes. It covers remembered collapse/reload, explicit/auto responsive modes, cross-tab updates, storage denial, keyboard skip/search, guest gating, showtimes active state, footer links/back-to-top, roulette, 11 widths × two themes and signed-in narrow/expanded layouts. Browser screenshots are stored outside Git in `/tmp/mm-shell-screenshots` by default.
 
-Other regression suites: `test:account:browser`, `test:settings:browser`, `test:mobile:browser`, `test:brand:browser`, and `test:ui`. The shell suite is included in the existing isolated CI workflow. Unit normalization/breakpoint checks are in `tests/navigation-preference.test.ts`.
+Other regression suites: `test:account:browser`, `test:settings:browser`, `test:mobile:browser`, `test:brand:browser`, and `test:ui`. The shell suite is included in the existing isolated CI workflow. Unit normalization/breakpoint checks are in `tests/unit/navigation-preference.test.ts`.
 
 ### Local results
 

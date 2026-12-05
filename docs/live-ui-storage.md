@@ -176,7 +176,7 @@ npm run build
 
 ### Повтор браузерного smoke-теста
 
-`tests/integration/responsive-ui.mjs` запускает настоящие компоненты и CSS в Chromium,
+`tests/browser/responsive-ui.mjs` запускает настоящие компоненты и CSS в Chromium,
 но подменяет REST/SSE и Next-навигацию детерминированными фикстурами. Это не e2e
 проверка production: маршруты/БД отдельно проверяет `test:live`. Скриншоты сохраняются
 во временную директорию, путь печатается при запуске. Тест также проверяет оптимистичные
@@ -187,7 +187,7 @@ npm run build
 ```sh
 npm install --prefix /tmp/moviemovie-browser playwright-core@1.65.1 @sparticuz/chromium@153.0.0
 UI_TEST_DEPS=/tmp/moviemovie-browser AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x \
-  node tests/integration/responsive-ui.mjs
+  node tests/browser/responsive-ui.mjs
 ```
 
 Для остальных окружений нужен совместимый Chromium; этот smoke-runner рассчитан

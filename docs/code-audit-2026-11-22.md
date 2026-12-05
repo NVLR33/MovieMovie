@@ -69,14 +69,14 @@ export SESSION_SECRET='isolated-local-session-secret-not-for-production'
 export AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x
 
 # Отдельный терминал, с теми же переменными:
-node tests/integration/serve-audit-db.mjs
+node tests/support/serve-audit-db.mjs
 
 # Ещё один терминал:
 npm run build
 npm start -- --hostname 0.0.0.0 --port 3000
 
 # После запуска сервера:
-node tests/integration/wait-for-audit.mjs
+node tests/support/wait-for-audit.mjs
 npm run test:routes
 npm run test:browser
 npm run test:ui
