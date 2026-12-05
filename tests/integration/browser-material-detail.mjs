@@ -99,14 +99,27 @@ try {
       0,
       "No tall sidebar",
     );
-    assert(
-      Math.abs(commentsBox.width - heroBox.width) < 2,
-      `full-width discussion ${width}`,
-    );
+    const responseBox = await page.locator('.detail-response-workspace').boundingBox();
+    assert(Math.abs(responseBox.width - heroBox.width) < 2, `shared response surface ${width}`);
+    if (width > 760) {
+      assert(commentsBox.x >= ratingBox.x + ratingBox.width - 1, `comments to the right ${width}`);
+      assert(Math.abs(commentsBox.y - ratingBox.y) < 2, `same row ${width}`);
+      assert(ratingBox.width < responseBox.width - 200, `narrower rating ${width}`);
+    } else {
+      assert(commentsBox.y >= ratingBox.y + ratingBox.height - 1, `stacked discussion ${width}`);
+    }
     assert(factsBox.x >= heroBox.x && factsBox.y >= heroBox.y && factsBox.x + factsBox.width <= heroBox.x + heroBox.width + 1 && factsBox.y + factsBox.height <= heroBox.y + heroBox.height + 1, `facts integrated in hero ${width}`);
     assert.equal(await page.locator('.detail-body-workspace .detail-facts, .detail-fact-disclosure').count(), 0);
     assert.equal(await page.locator('#story-file').count(), 1);
-    assert(Math.abs(ratingBox.width - heroBox.width) < 2, `full-width rating ${width}`);
+    assert.equal(await page.locator('.detail-ticket .issue-report-trigger').count(), 0);
+    assert.equal(await page.locator('.detail-ticket button').filter({ hasText: /Изменить оценку|Оценить по критериям/ }).count(), 0);
+    const reportButton = page.locator('.detail-hero-footer').getByRole('button', { name: 'Нашли ошибку?', exact: true });
+    const reportBox = await reportButton.boundingBox();
+    const ticketBox = await page.locator('.detail-ticket').boundingBox();
+    assert(reportBox.y >= ticketBox.y + ticketBox.height, `report action below ticket ${width}`);
+    assert(reportBox.x >= heroBox.x && reportBox.x + reportBox.width <= heroBox.x + heroBox.width, `report action contained ${width}`);
+
+
     assert(ratingBox.y >= heroBox.y + heroBox.height, 'Rating follows the complete opening');
     const facts = page.getByRole('region', { name: 'Сведения о тайтле', exact: true });
     assert((await facts.innerText()).includes('Сэм Рэйми'));
@@ -116,16 +129,12 @@ try {
     await cast.getByRole('button', { name: 'Патрик Стюарт', exact: true }).waitFor();
     assert(await cast.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await cast.locator('summary').click();
-    assert(
-      commentsBox.y >=
-        Math.max(factsBox.y + factsBox.height, ratingBox.y + ratingBox.height),
-      "Discussion clears both columns",
-    );
+    assert(commentsBox.y >= heroBox.y + heroBox.height, "Discussion follows opening");
     const relatedBox = await page
       .locator(".movie-detail-page > .home-section")
       .boundingBox();
     assert(
-      relatedBox.y - (commentsBox.y + commentsBox.height) < 80,
+      relatedBox.y - (responseBox.y + responseBox.height) < 80,
       `no sidebar-height gap before related ${width}`,
     );
     const colors = await page
@@ -285,7 +294,7 @@ try {
       triggerBox.y >= heroBox.y &&
         triggerBox.x >= heroBox.x &&
         triggerBox.x + triggerBox.width <= heroBox.x + heroBox.width + 1,
-      "Season entry stays inside hero",
+      `Season entry stays inside hero ${width}: ${JSON.stringify({ heroBox, triggerBox })}`,
     );
     assert(
       await page.evaluate(
@@ -487,7 +496,7 @@ try {
   await page.locator(".material-editor-dialog[open]").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: integrated hero credits/cast disclosure and full-width compact rating workspace with full-width comments and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
+    "PASS: integrated hero credits/cast disclosure and compact shared rating/discussion surface and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
   );
 } finally {
   if (ids.length) {

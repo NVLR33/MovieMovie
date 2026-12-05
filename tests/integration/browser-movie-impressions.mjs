@@ -28,7 +28,8 @@ try {
   assert.equal(reg.status(), 200); const user = (await reg.json()).user; userIds.push(user.id);
   await db.query('insert into mg_ratings(user_id,movie_id,value) values($1,$2,7.5)', [user.id, ids[0]]);
   await page.reload(); await page.locator('.user-trigger', { hasText: 'Impression' + stamp }).waitFor();
-  await page.locator('.detail-actions').getByRole('button', { name: 'Изменить оценку', exact: true }).click();
+  assert.equal(await page.locator('.detail-ticket').getByRole('button', { name: /Изменить оценку|Оценить по критериям/ }).count(), 0);
+  await page.locator('.impression-edit-button').click();
   const dialog = page.getByRole('dialog', { name: 'Твоя оценка', exact: true }); await dialog.waitFor();
   await dialog.locator('.impression-legacy').waitFor();
   const save = dialog.getByRole('button', { name: 'Сохранить оценку', exact: true });
@@ -43,10 +44,24 @@ try {
   await page.waitForFunction(() => document.querySelector('.impression-community summary')?.textContent.includes('Подробных: 1'));
   const rating = (await db.query('select value from mg_ratings where user_id=$1 and movie_id=$2', [user.id, ids[0]])).rows[0].value;
   assert(Math.abs(rating - 8.1) < 0.001);
+  await page.locator('.impression-my-moods summary').click();
   const options = page.locator('.impression-emotion-options button');
   for (const i of [0, 1, 2]) await options.nth(i).click(); assert(await options.nth(3).isDisabled());
   await page.getByRole('button', { name: 'Сохранить впечатления', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.impression-emotion-footer')?.textContent.includes('Участников: 1'));
+  const moodTag = page.locator('.impression-mood-tags a[href="/catalog?emotion=joy"]');
+  await moodTag.waitFor();
+  assert.equal(await moodTag.locator('small').innerText(), '1');
+  // Follow the tag immediately after saving: no reload or stale cached catalogue required.
+  await moodTag.click();
+  await page.waitForURL('**/catalog?emotion=joy');
+  await page.getByRole('heading', { name: 'Настроить курс', exact: true }).waitFor();
+  const viewerFilters = page.getByRole('group', { name: 'Настроение зрителей', exact: true });
+  assert.equal(await viewerFilters.getByRole('button', { name: /Порадовал/ }).getAttribute('aria-pressed'), 'true');
+  await page.locator(`#catalog-results .film-card`).filter({ hasText: 'Оценки Фильм' + stamp }).first().waitFor();
+  await viewerFilters.getByRole('button', { name: /Успокоил/ }).click();
+  assert.equal(await page.locator('#catalog-results .film-card').filter({ hasText: 'Оценки Фильм' + stamp }).count(), 0);
+  await page.goto(base + '/movie/' + ids[0]);
   await page.reload(); await page.waitForFunction(() => document.querySelectorAll('.impression-emotion-options button[aria-pressed=true]').length === 3 && document.querySelector('.movie-impressions')?.getAttribute('aria-busy') === 'false');
   for (const theme of ['dark', 'light']) {
     await page.evaluate(t => document.documentElement.dataset.theme = t, theme);

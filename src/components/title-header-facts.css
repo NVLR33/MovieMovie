@@ -95,3 +95,132 @@
   .movie-detail-page .detail-header-facts dl { grid-template-columns: minmax(0,1fr); }
   .movie-detail-page .detail-header-facts .detail-credit { grid-column: 1; }
 }
+
+/* Secondary maintenance actions stay outside the personal collection ticket. */
+.cinema-experience .movie-detail-page .detail-hero-footer {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.movie-detail-page .detail-hero-footer .issue-report-trigger {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 10px;
+  border-color: var(--border-hi);
+  background: var(--surface);
+}
+@media (max-width: 760px) {
+  .movie-detail-page .detail-hero-footer .issue-report-trigger,
+  .movie-detail-page .detail-hero-footer .manage-film { min-height: 44px; }
+}
+
+/* Keep the opening aligned to its content, rather than stretching the ticket. */
+.cinema-experience .movie-detail-page .detail-hero { padding-top: 26px; gap: 20px 24px; }
+.cinema-experience .movie-detail-page .detail-intro,
+.cinema-experience .movie-detail-page .detail-poster,
+.cinema-experience .movie-detail-page .detail-ticket { align-self: start; }
+.cinema-experience .movie-detail-page .detail-ticket { padding: 16px; }
+.cinema-experience .movie-detail-page .detail-ticket-heading { gap: 6px; }
+.cinema-experience .movie-detail-page .detail-ticket .detail-rating { margin-block: 14px; }
+.cinema-experience .movie-detail-page .detail-ticket .detail-actions { gap: 8px; }
+.movie-detail-page .detail-hero .detail-header-facts { margin-top: 16px; padding-top: 12px; }
+.movie-detail-page .detail-header-facts .detail-credit-wide { grid-column: auto; }
+.movie-detail-page .detail-header-facts .detail-credit-cast { grid-column: 1 / -1; }
+
+/* One shared surface: ratings on the left, discussion entry on the right. */
+.cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hi);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace .rating-panel-advanced { grid-column: 1; grid-row: 1; }
+.detail-response-workspace .movie-impressions { border: 0; border-radius: 0; padding: 22px; background: transparent; }
+.detail-response-workspace .impression-overview { grid-template-columns: minmax(110px,.65fr) minmax(140px,1fr) minmax(150px,.85fr); gap: 18px; padding: 18px 0; }
+.detail-response-workspace .impression-personal { padding: 10px 12px; gap: 10px; }
+.cinema-experience .movie-detail-page .detail-response-workspace .community-review-entry {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+.detail-response-workspace .community-review-entry>div { flex: 0 1 auto; min-width: 0; }
+.detail-response-workspace .community-review-entry h3 { margin: 0 0 8px; }
+.detail-response-workspace .community-review-entry p { line-height: 1.6; }
+.detail-response-workspace .detail-comments-button { max-width: 100%; min-height: 44px; padding-inline: 10px; gap: 6px; font-size: 10px; white-space: normal; text-align: left; }
+.impression-mood-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.impression-mood-tags a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 20px; color: var(--text); background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: 11px; text-decoration: none; }
+.impression-mood-tags a:hover { border-color: var(--accent); color: var(--accent); }
+.impression-mood-tags a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.impression-mood-tags small { color: var(--muted); }
+.impression-mood-tags p, .movie-impressions .impression-tag-hint { color: var(--muted); font-size: 10px; line-height: 1.6; margin: 0; }
+.movie-impressions .impression-tag-hint { margin: 12px 0 0; }
+.impression-emotion-options button { border-radius: 16px; }
+.catalog-viewer-moods { margin: 0 0 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+.catalog-viewer-moods summary { min-height: 44px; font-size: 12px; color: var(--text); cursor: pointer; }
+@media (max-width: 1180px) {
+  .detail-response-workspace .impression-overview { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .detail-response-workspace .impression-personal { grid-column: 1 / -1; min-height: 56px; }
+  .detail-response-workspace .impression-personal>div { display: flex; align-items: center; gap: 12px; }
+  .detail-response-workspace .impression-personal>div>span { margin: 0; }
+  .cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace { grid-template-columns: minmax(0,1fr) 210px; }
+}
+@media (max-width: 760px) {
+  .cinema-experience .movie-detail-page .detail-hero { padding: 20px 18px; gap: 18px; }
+  .cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace { grid-template-columns: minmax(0,1fr); }
+  .cinema-experience .movie-detail-page .detail-response-workspace .community-review-entry { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; border-left: 0; border-top: 1px solid var(--border); padding: 18px; gap: 12px; }
+  .detail-response-workspace .community-review-entry>div { flex: 1; min-width: 140px; }
+  .detail-response-workspace .movie-impressions { padding: 18px; }
+  .detail-response-workspace .impression-overview { gap: 16px; }
+  .detail-response-workspace .impression-personal { min-height: 64px; }
+  .impression-mood-tags a { min-height: 44px; }
+  .movie-detail-page .detail-hero .detail-header-facts { margin-top: 0; }
+}
+@media (max-width: 360px) {
+  .movie-detail-page .detail-header-facts .detail-credit { grid-column: 1; }
+}
+
+.impression-my-moods { margin-top: 8px; }
+.impression-my-moods>summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 11px; cursor: pointer; list-style: none; }
+.impression-my-moods>summary::-webkit-details-marker { display: none; }
+.impression-my-moods>summary::after { content: '+'; font-size: 16px; }
+.impression-my-moods[open]>summary::after { content: '−'; }
+
+/* The facts use the space under both the cover and synopsis. The ticket spans
+   those rows, so neither column forces a large empty rectangle below the other. */
+.cinema-experience .movie-detail-page .detail-hero-tools { margin: 0; }
+.cinema-experience .movie-detail-page .detail-hero>.detail-header-facts { grid-column: 1 / -1; }
+@media (min-width: 1181px) {
+  .cinema-experience .movie-detail-page .detail-hero {
+    grid-template-areas: "poster intro ticket" "facts facts ticket" "footer footer footer";
+    grid-template-rows: auto auto auto;
+    align-content: start;
+  }
+  .cinema-experience .movie-detail-page .detail-hero:has(.detail-hero-tools) {
+    grid-template-areas: "tools tools tools" "poster intro ticket" "facts facts ticket" "footer footer footer";
+    grid-template-rows: auto auto auto auto;
+  }
+  .cinema-experience .movie-detail-page .detail-hero-tools { grid-area: tools; }
+  .cinema-experience .movie-detail-page .detail-hero .detail-poster { grid-area: poster; }
+  .cinema-experience .movie-detail-page .detail-hero .detail-intro { grid-area: intro; }
+  .cinema-experience .movie-detail-page .detail-hero>.detail-header-facts { grid-area: facts; margin: 0; }
+  .cinema-experience .movie-detail-page .detail-hero .detail-ticket { grid-area: ticket; }
+  .cinema-experience .movie-detail-page .detail-hero .detail-hero-footer { grid-area: footer; }
+  .movie-detail-page .detail-header-facts dl { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px 24px; }
+  .movie-detail-page .detail-header-facts .detail-credit-cast { grid-column: span 2; }
+}

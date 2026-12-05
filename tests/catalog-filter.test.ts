@@ -296,6 +296,7 @@ test('share URLs round-trip all filters and omit defaults without losing unicode
     minRating: '8',
     watchFilter: 'unwatched',
     mood: 'tears' as const,
+    emotion: 'moved' as const,
     runtime: 'short' as const,
     era: 'before1990' as const,
     country: 'США',
@@ -312,4 +313,17 @@ test('share URLs round-trip all filters and omit defaults without losing unicode
     ),
     defaults,
   );
+});
+
+
+test('viewer mood tags use actual public votes, combine with filters, and validate URLs', () => {
+  const films = [
+    { id: 1, title: 'One', description: '', category: 'Фильм', genre: 'Драма', year: 2020, rating: 7, views: 0, emotionVotes: { joy: 2 } },
+    { id: 2, title: 'Two', description: '', category: 'Сериал', genre: 'Комедия', year: 2021, rating: 8, views: 0, emotionVotes: { joy: 1, calm: 1 } },
+    { id: 3, title: 'Three', description: '', category: 'Фильм', genre: 'Комедия', year: 2020, rating: 9, views: 0 },
+  ];
+  const options = parseCatalogOptions(new URLSearchParams('emotion=joy&category=Фильм'));
+  assert.deepEqual(filterCatalog(films, options, new Set()).map(f => f.id), [1]);
+  assert.equal(parseCatalogOptions(new URLSearchParams('emotion=unknown')).emotion, 'all');
+  assert.deepEqual(filterCatalog(films, { ...defaults, emotion: 'calm' }, new Set()).map(f => f.id), [2]);
 });

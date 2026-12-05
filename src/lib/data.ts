@@ -3,6 +3,8 @@ import { ExpiringResource } from '@/lib/expiring-resource';
 import { boundedInteger } from '@/lib/database-config';
 import { movieReadFields } from '@/lib/movie-read-fields';
 import { cache } from 'react';
+import { impressionsReady } from '@/lib/movie-impressions-server';
+import type { ViewingEmotion } from '@/lib/movie-impressions';
 import { summarizeRatings } from '@/lib/rating-summary';
 import { db } from '@/db';
 import { users, movies, watches, ratings, comments, bookmarks, friendships, notifications, gameScores, favorites, seriesSeasons } from '@/db/schema';
@@ -25,14 +27,29 @@ const catalogue = resources.__mgCatalogue ??= new ExpiringResource<Film[]>();
 const catalogueTtl = () => boundedInteger(process.env.CATALOG_CACHE_TTL_MS, 15000, 0, 60000, 'CATALOG_CACHE_TTL_MS');
 export function invalidateCatalogue() { catalogue.invalidate(); }
 
+// Aggregate public tags only; never expose identities or individual responses.
+// Older installations without impressions tables keep their catalogue available.
+async function loadEmotionTags(movieId?: number) {
+  if (!await impressionsReady(db)) return new Map<number, Partial<Record<ViewingEmotion, number>>>();
+  const result = await db.execute<{ movieId: number; votes: Partial<Record<ViewingEmotion, number>> }>(sql`
+    select movie_id as "movieId", json_object_agg(emotion, n) as votes from (
+      select movie_id, emotion, count(distinct user_id)::int n from mg_movie_emotions
+      cross join lateral unnest(emotions) emotion
+      ${movieId === undefined ? sql`` : sql`where movie_id=${movieId}`}
+      group by movie_id, emotion
+    ) counts group by movie_id`);
+  return new Map(result.rows.map(row => [row.movieId, row.votes]));
+}
+
 async function loadOverview(movieId?: number) {
-  const [films, favoriteGroups, ratingGroups, seasonGroups] = await Promise.all([
+  const [films, favoriteGroups, ratingGroups, seasonGroups, emotionTags] = await Promise.all([
     db.select(movieReadFields).from(movies).where(movieId === undefined ? undefined : eq(movies.id, movieId)).orderBy(desc(movies.createdAt)),
     db.select({ movieId: favorites.movieId, count: sql<number>`count(*)::int` })
       .from(favorites).where(movieId === undefined ? undefined : eq(favorites.movieId, movieId)).groupBy(favorites.movieId),
     db.select({ movieId: ratings.movieId, value: ratings.value, count: sql<number>`count(*)::int` })
       .from(ratings).where(movieId === undefined ? undefined : eq(ratings.movieId, movieId)).groupBy(ratings.movieId, ratings.value),
     db.select({movieId:seriesSeasons.movieId,count:sql<number>`count(*)::int`}).from(seriesSeasons).where(movieId === undefined ? undefined : eq(seriesSeasons.movieId, movieId)).groupBy(seriesSeasons.movieId),
+    loadEmotionTags(movieId),
   ]);
   const seasonMap = new Map(seasonGroups.map(row=>[row.movieId,row.count]));
   const favoriteMap = new Map(favoriteGroups.map(row => [row.movieId, row.count]));
@@ -40,7 +57,7 @@ async function loadOverview(movieId?: number) {
 
   return films.map(m => {
     const s = scoreMap.get(m.id);
-    return { ...m, seasonCount:seasonMap.get(m.id) ?? null, favoriteCount: favoriteMap.get(m.id) || 0, rating: s?.average || 0, ratingCount: s?.count || 0, ratingDist: s?.dist || {} };
+    return { ...m, emotionVotes: emotionTags.get(m.id) || {}, seasonCount:seasonMap.get(m.id) ?? null, favoriteCount: favoriteMap.get(m.id) || 0, rating: s?.average || 0, ratingCount: s?.count || 0, ratingDist: s?.dist || {} };
   });
 }
 
@@ -58,6 +75,7 @@ export type Film = {
   genre: string;
   studio: string | null;
   mood: string | null;
+  emotionVotes?: Partial<Record<ViewingEmotion, number>>;
   year: number;
   ageRating?: string | null;
   duration: number;

@@ -81,6 +81,7 @@ import {
 } from '@/lib/leaderboard';
 import { resolveSiteRoute } from '@/lib/site-routes';
 import { catalogTokens, filterCatalog, parseCatalogOptions, catalogGenreCounts, type CatalogOptions } from '@/lib/catalog-filter';
+import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
 import { CATALOG_MOODS, parseCatalogMood } from '@/lib/catalog-moods';
 import { MagneticButton, ReviewDrawer, MovieContextBar, AchievementReveal } from './cinema-interactions';
 import { useLiveUpdates } from './use-live-updates';
@@ -1085,7 +1086,7 @@ function TitleHeaderFacts({ film, go }: { film: FilmType; go: (url: string) => v
       <div className="detail-credit"><dt>Режиссёр</dt><dd>{film.director?.trim() ? <InfoInlineLinks value={film.director} go={go} /> : <span className="detail-credit-empty">Пока не указан</span>}</dd></div>
       {!!film.country?.trim() && <div className="detail-credit"><dt>Страна</dt><dd><InfoInlineLinks value={film.country} go={go} /></dd></div>}
       {!!film.franchise?.trim() && <div className="detail-credit detail-credit-wide"><dt>Франшиза</dt><dd><InfoInlineLinks value={film.franchise} go={go} /></dd></div>}
-      {!!film.cast?.trim() && <div className="detail-credit detail-credit-wide"><dt>В ролях</dt><dd>{creditList(film.cast, 'В ролях')}</dd></div>}
+      {!!film.cast?.trim() && <div className="detail-credit detail-credit-wide detail-credit-cast"><dt>В ролях</dt><dd>{creditList(film.cast, 'В ролях')}</dd></div>}
       {!!film.studio?.trim() && <div className="detail-credit detail-credit-wide"><dt>Студии</dt><dd>{creditList(film.studio, 'Студии', 'studio')}</dd></div>}
     </dl>
   </section>;
@@ -1604,6 +1605,14 @@ function Catalog({
         {CATALOG_MOODS.map(item => <button key={item.id} type="button" aria-pressed={mood === item.id} onClick={() => update('mood', mood === item.id ? 'all' : item.id)}>{en ? item.en : item.label}</button>)}
       </div>
       <p className="catalog-mood-note">{en ? 'Based on editorial mood tags; genres are used when a tag is missing.' : 'По настроению, указанному редактором; если его нет — по жанрам. Без скрытых рекомендаций.'}</p>
+      <details className="catalog-viewer-moods" open={options.emotion !== 'all' || undefined}>
+        <summary>{en ? 'Mood tags from viewers' : 'Настроение по впечатлениям зрителей'}</summary>
+        <div className="catalog-moods" role="group" aria-label={en ? 'Viewer mood tags' : 'Настроение зрителей'}>
+          <button type="button" aria-pressed={options.emotion === 'all'} onClick={() => update('emotion', 'all')}>{en ? 'Any impression' : 'Любое впечатление'}</button>
+          {VIEWING_EMOTIONS.map(item => <button key={item.id} type="button" aria-pressed={options.emotion === item.id} onClick={() => update('emotion', options.emotion === item.id ? 'all' : item.id)}>{item.icon} {item.label}</button>)}
+        </div>
+        <p className="catalog-mood-note">{en ? 'Based on saved viewer responses, not inferred from genres. All selected filters apply together.' : 'По сохранённым впечатлениям зрителей, а не по жанрам. Все выбранные фильтры работают вместе.'}</p>
+      </details>
       <div id="catalog-precise-filters" className="catalog-filter-panel" hidden={!filtersOpen}>
         <header><SlidersHorizontal size={18} /><div><h2>{en ? 'Fine-tune your selection' : 'Настроим точнее'}</h2><p>{en ? 'All conditions work together. Results update as you choose.' : 'Все условия работают вместе. Результат меняется сразу.'}</p></div></header>
         <div className="catalog-filter-fields">
@@ -1760,9 +1769,9 @@ function MovieDetailContent({
           <div className="detail-essential-meta"><span>{film.duration} мин{isSeries(film.category) ? ' / серия' : ''}</span>{film.ageRating && <span>{film.ageRating}</span>}{film.episodes ? <span>{film.episodes} серий</span> : null}</div>
           <DetailDescription key={film.id} text={film.description || ''} />
           <DetailTags genre={film.genre || ''} studio={film.studio || ''} go={go} />
-          <TitleHeaderFacts film={film} go={go} />
 
         </div>
+        <TitleHeaderFacts film={film} go={go} />
         <aside className="detail-ticket" aria-label="Твоё место в этой истории">
           <div className="detail-ticket-heading"><span className="eyebrow">ТВОЁ МЕСТО В ИСТОРИИ</span><span className="detail-ticket-status">{isWatched ? 'Уже в твоей истории' : saved ? 'В планах на вечер' : 'Новая глава'}</span></div>
           <div className="detail-rating">
@@ -1785,7 +1794,6 @@ function MovieDetailContent({
               {film.watchUrl && <a className="watch-external" href={film.watchUrl} target="_blank" rel="noopener noreferrer"><MonitorPlay size={17} /> Где посмотреть ещё <ExternalLink size={15} /></a>}
             </div>}
             {trailerSource(film.trailerUrl) && <button className="outline-btn" onClick={()=>setTrailerOpen(true)}><Play size={16}/>Трейлер</button>}
-            <button className="outline-btn" aria-haspopup="dialog" onClick={focusRating}><Star size={16}/>{myRating ? 'Изменить оценку' : 'Оценить по критериям'}</button>
 <button
   className={`outline-btn detail-watch-toggle ${isWatched ? 'watched-done' : ''}`}
   onClick={() =>
@@ -1845,10 +1853,10 @@ function MovieDetailContent({
 
           </div>
 
-          <IssueReportButton key={data.user?.id || 'guest'} movie={film} signedIn={!!data.user} auth={() => requireAuth(() => {})} />
-          <p className="detail-ticket-note">{myRating ? `Твой вердикт: ${myRating} / 10` : 'Сохрани на потом или вернись с впечатлениями после просмотра.'}</p>
         </aside>
-        {['admin', 'moderator'].includes(data.user?.role || '') && <div className="detail-hero-footer">
+        <div className="detail-hero-footer">
+          <IssueReportButton key={data.user?.id || 'guest'} movie={film} signedIn={!!data.user} auth={() => requireAuth(() => {})} />
+          {['admin', 'moderator'].includes(data.user?.role || '') && (
             <button
               className="outline-btn manage-film"
               onClick={() => edit(film)}
@@ -1856,7 +1864,8 @@ function MovieDetailContent({
               <Pencil size={16} />
               Редактировать материал
             </button>
-        </div>}
+          )}
+        </div>
       </div>
 
       <nav className="detail-chapters" aria-label="Разделы истории"><a href="#story-file"><span>01</span>О тайтле</a><a href="#story-verdict"><span>02</span>Оценка и впечатления</a>{related.length > 0 && <a href="#story-related"><span>03</span>Дальше в кадре</a>}</nav>
@@ -1864,8 +1873,9 @@ function MovieDetailContent({
 
       <div className="detail-lower">
         <div className="detail-main">
+          <div className="detail-response-workspace">
           <div className="rating-panel-advanced" id="story-verdict" tabIndex={-1}>
-            <MovieImpressions ref={ratingEditor} key={`${film.id}:${data.user?.id || 'guest'}`} movieId={film.id} category={film.category} signedIn={!!data.user} overall={myRating} rating={film.rating} ratingCount={film.ratingCount} ratingDist={film.ratingDist} auth={() => requireAuth(() => {})} rate={rate} />
+            <MovieImpressions ref={ratingEditor} key={`${film.id}:${data.user?.id || 'guest'}`} movieId={film.id} go={go} onTagsSaved={onSeriesUpdated} category={film.category} signedIn={!!data.user} overall={myRating} rating={film.rating} ratingCount={film.ratingCount} ratingDist={film.ratingDist} auth={() => requireAuth(() => {})} rate={rate} />
 
           </div>
 
@@ -1873,6 +1883,7 @@ function MovieDetailContent({
             <span className="detail-comment-icon"><MessageCircle size={24} /></span>
             <div><h3>Комментарии <span className="detail-comment-count">{movieComments.length}</span></h3><p>{movieComments.length ? 'Впечатления зрителей, ответы и обсуждения. Спойлеры скрыты.' : 'Здесь начнётся обсуждение. Поделись первым впечатлением.'}</p></div>
             <button type="button" className="outline-btn detail-comments-button" aria-haspopup="dialog" onClick={() => setReviewsOpen(true)}><MessageCircle size={17} />{movieComments.length ? 'Открыть комментарии' : 'Написать комментарий'}<ArrowRight size={16} /></button>
+          </div>
           </div>
           <ReviewDrawer open={reviewsOpen} close={() => setReviewsOpen(false)}>
           <div className="discussion">

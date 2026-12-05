@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql, eq, and } from 'drizzle-orm';
 import { db } from '@/db';
+import { invalidateCatalogue } from '@/lib/data';
 import { getUser } from '@/lib/auth';
 import { users, movies, movieEmotions } from '@/db/schema';
 import { requireImpressions, ImpressionsSchemaError } from '@/lib/movie-impressions-server';
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
       else await tx.insert(movieEmotions).values({ userId: user.id, movieId, emotions })
         .onConflictDoUpdate({ target: [movieEmotions.userId, movieEmotions.movieId], set: { emotions } });
     });
+    invalidateCatalogue();
     return NextResponse.json({ ok: true }, { headers });
   } catch (e) { return requestFailure(e); }
 }

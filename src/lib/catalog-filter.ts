@@ -1,3 +1,4 @@
+import { VIEWING_EMOTIONS, type ViewingEmotion } from './movie-impressions';
 import {
   parseCatalogLenses,
   matchesCatalogLenses,
@@ -21,6 +22,7 @@ type CatalogMaterial = {
   director?: string | null;
   cast?: string | null;
   mood?: string | null;
+  emotionVotes?: Partial<Record<ViewingEmotion, number>>;
   year: number;
   rating: number;
   views: number | null;
@@ -44,6 +46,7 @@ export type CatalogOptions = CatalogLensOptions & {
   minRating: string;
   watchFilter: string;
   mood: CatalogMood;
+  emotion: ViewingEmotion | 'all';
 };
 export function parseCatalogOptions(
   params: { get(key: string): string | null },
@@ -77,6 +80,7 @@ export function parseCatalogOptions(
       ? watchFilter
       : 'all',
     mood: parseCatalogMood(params.get('mood')),
+    emotion: VIEWING_EMOTIONS.find(item => item.id === params.get('emotion'))?.id ?? 'all',
   };
 }
 export function filterCatalog<T extends CatalogMaterial>(
@@ -92,6 +96,7 @@ export function filterCatalog<T extends CatalogMaterial>(
       (film) =>
         matchesCatalogLenses(film, options) &&
         matchesCatalogMood(film, mood) &&
+        (options.emotion === 'all' || (film.emotionVotes?.[options.emotion] ?? 0) > 0) &&
         (!query ||
           [
             film.title,
