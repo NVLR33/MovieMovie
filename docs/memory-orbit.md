@@ -67,8 +67,8 @@ Escape/кнопке/клику за пределами. Фокус возвра�
 ## Файлы и проверки
 
 - `src/lib/memory-orbit.ts`: подготовка, фильтры, вычисление глубины.
-- `src/components/memory-orbit.tsx` / `.css`: лента, список и диалог.
-- `tests/memory-orbit.test.ts`: сортировка/UTC/дубликаты, границы оценок, чужие
+- `src/components/profile/memory-orbit.tsx` / `.css`: лента, список и диалог.
+- `tests/unit/memory-orbit.test.ts`: сортировка/UTC/дубликаты, границы оценок, чужие
   отзывы/ответы, фильтры, ограничение глубины и пустые данные.
 - `npm run test:orbit:browser`: production Next + одноразовая локальная БД,
   28 фикстур; первая порция/пагинация, настоящее изменение translateZ при скролле,

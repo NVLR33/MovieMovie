@@ -1,0 +1,2948 @@
+'use client';
+import IssueReportButton from '../admin/issue-report-button';
+import MovieDetail from '../movie/movie-detail-page';
+import HomePage from '../home/home-page';
+import Avatar from '../shared/avatar';
+import { formatNumber as fmt } from '@/lib/format-number';
+import Catalog from '../catalog/catalog-page';
+import FilmGrid from '../movie/film-grid';
+import { CollectionProvider, useWatchedIds } from '../shared/collection-context';
+import SectionTitle from '../shared/section-title';
+import type { User, Watch, Leader, ProfileData, Data } from './app-types';
+import { trackAnalyticsGoal } from '@/lib/analytics';
+
+import CinemaRoulette from '../catalog/cinema-roulette';
+import GuestWelcome from '../shell/guest-welcome';
+import { RefreshQueue } from '@/lib/refresh-queue';
+import SiteJourneyHint from '../shell/site-journey-hint';
+import { showGuestWelcome } from '@/lib/welcome-journey';
+import PublicCinemaPet from '../pet/public-cinema-pet';
+import AuthModal from '../auth/auth-studio';
+import { HeaderLocation } from '../world/city-cinema';
+import ShowtimesPage from '../world/showtimes-page';
+import HeaderAccount from '../shell/header-account';
+import { SiteFooter } from '../shell/shell-navigation';
+import CinemaBackTop from '../shell/cinema-back-top';
+import CinemaNavigation from '../shell/cinema-navigation';
+import CatalogRoulette from '../catalog/catalog-roulette';
+import { CommunityDirectory, CommunityNavigation } from '../community/community-cinema';
+import CinemaChat, { CinemaChatDrawer } from '../community/cinema-chat';
+import CinemaComparison from '../community/cinema-comparison';
+import {CinemaLocalRoom,CinemaRoomLobby} from '../community/cinema-room';
+import {gameModes,buildPracticeRound,type PracticeQuestion} from '@/lib/cinema-practice';
+import {GameLobby,PlayNavigation,PracticeDialog} from '../games/cinema-play';
+import {achievementState,selectAchievements,nearestAchievement,challengeCatalogPath} from '@/lib/cinema-progression';
+import PersonalLibrary, { PersonalNextEvening, PersonalShelves } from '../profile/personal-cinema';
+import MovieQuickView, { useMovieQuickView } from '../movie/movie-quick-view';
+import { previewMovieId } from '@/lib/cinema-spaces';
+import { playbackSource } from '@/lib/playback-source';
+import MaterialCover, {type CoverFilm} from '../movie/material-cover';
+import {MAX_TRAILER_BYTES} from '@/lib/trailers';
+/* eslint-disable react-hooks/exhaustive-deps */
+import { MobileNavigation } from '../shell/mobile-experience';
+import AmbientCanvas from '../shell/ambient-canvas';
+import SiteSettings from '../shell/site-settings';
+import { ExperienceHud, ProfileHud, ProfileLevel } from '../shell/cinema-hud';
+import CinemaPassport from '../profile/cinema-passport';
+import MemoryOrbit from '../profile/memory-orbit';
+import ProfileTileBoard, { ProfileAtlas } from '../profile/profile-tile-board';
+import type { ProfileTileId } from '@/lib/profile-layout';
+import { canAccessAdmin, canCreateMaterial } from '@/lib/permissions';
+import { type MovieSuggestion } from '@/lib/movie-suggestions';
+import { authErrorMessage } from '@/lib/auth-errors';
+import { browserStorage, copyText } from '@/lib/browser-preferences';
+import React, { useEffect, useMemo, useRef, useState, useOptimistic, startTransition } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  Home, Clapperboard, Compass, Trophy, Gamepad2, Users, Bookmark, Shield, Search,
+  Bell, ChevronDown, ChevronRight, ArrowUpRight, ArrowRight, Play,
+  Plus, Star, Clock3, CalendarDays, Sparkles, Shuffle, Heart, MessageCircle,
+  Send, LogOut, X, Film, Flame, Eye, SlidersHorizontal, Check,
+  Pencil, Trash2, Upload, Copy, Share2, Crown, Zap, Award,
+  RotateCcw, ExternalLink, Volume2, Timer, Layers3, MonitorPlay, UserPlus,
+  CheckCircle2, LockKeyhole, TrendingUp, BarChart3, BookOpen, GitBranch, Globe2,
+  CircleHelp, Tv2, Link2, UsersRound, Orbit, Gift
+} from 'lucide-react';
+import type { Film as FilmType } from '@/lib/data';
+import CinemaYear from '../profile/cinema-year';
+import { BirthdayProvider, BirthdaySettings } from '../community/birthday-experience';
+import BirthdayCalendar, { UpcomingBirthdays, PublicBirthday } from '../community/birthday-calendar';
+import { SitePremiereProvider, PremiereHeaderLink, PremiereProfileAwards } from '../shell/site-premiere';
+import SitePremierePage from '../shell/site-premiere-page';
+import { AccountMethodsProvider, AccountBackupReminder, AccountMethodsSettings } from '../auth/account-methods';
+import {
+  getTopLeaders,
+  getLeaderboardPodium,
+  getLeaderboardSections,
+} from '@/lib/leaderboard';
+import { resolveSiteRoute } from '@/lib/site-routes';
+import { CATALOG_MOODS, parseCatalogMood } from '@/lib/catalog-moods';
+import { AchievementReveal } from '../shared/cinema-interactions';
+import { useLiveUpdates } from '../../hooks/use-live-updates';
+import { applyCollectionUpdate, type CollectionUpdate } from '@/lib/optimistic-collections';
+import { achievementDefs, ACHIEVEMENT_TIERS } from '@/lib/achievements';
+import OwnershipBadge from '../profile/ownership-badge';
+import { formatFilmRating } from '@/lib/rating-display';
+import TopMaterials from '../catalog/top-materials';
+import CollectionShowcase from '../profile/collection-showcase';
+import CollaborativeCollections from '../community/collaborative-collections';
+import CinemaCardStudio from '../profile/cinema-card-studio';
+import HiddenTrophies from '../profile/hidden-trophies';
+import UserTitleStudio from '../profile/user-titles';
+import UserTitleBadge from '../profile/user-title-badge';
+import { progressionTitle } from '@/lib/user-titles';
+import ShareCenter, { type ShareContent } from '../profile/share-modal';
+const AdminWorkspace = React.lazy(() => import('../admin/admin-workspace'));
+const WorldCinema = React.lazy(() => import('../world/world-cinema'));
+const CinemaPetStudio = React.lazy(() => import('../pet/cinema-pet-studio'));
+const ProfileAppearanceStudio = React.lazy(() => import('../profile/profile-appearance-studio'));
+
+
+// --- Constants & Helpers ---
+const categories = ['Все', 'Фильм', 'Сериал', 'Мультфильм', 'Мультсериал', 'Аниме-сериал', 'Аниме-фильм'];
+const blank: Data = {
+  films: [],
+  user: null,
+  people: [],
+  watches: [],
+  ratings: [],
+  comments: [],
+  bookmarks: [],
+  
+  suggestions: [],
+  pendingSuggestionsCount: 0,
+
+  // ❤️ Избранное
+  favorites: [],
+  favoriteIds: [],
+  favoriteCounts: {},
+
+  friends: [],
+  notifications: [],
+  scores: [],
+  leaderboard: [],
+  weeklyLeaders: [],
+  weeklyPulse: null,
+  dailyGame: null,
+  friendsActivity: [],
+  unreadMessages: 0,
+  lists: [],
+  club: null,
+  onThisDay: [],
+  cineDay: null,
+  monthlySummary: null,
+  hiddenAchievements: [],
+  achievementProgress: {},
+  achievementStats: {},
+  challenges: [],
+  season: null
+};
+const titleMinutes = (f: FilmType) => ['Сериал', 'Мультсериал', 'Аниме-сериал'].includes(f.category) ? f.duration * (f.episodes || 1) : f.duration;
+function titleFor(user: User | null, watches: number) {
+  if (!user) return 'Гость';
+  return user.displayTitle?.name || progressionTitle(watches);
+}
+
+/**
+ * PosterThumb — универсальная миниатюра.
+ * ВАЖНО: галочка "просмотрено" выключена по умолчанию.
+ * Если где-то она нужна — передай showBadge={true}.
+ */
+function PosterThumb({
+  movieId,
+  film,
+  src,
+  alt = '',
+  wrapClassName,
+  imgClassName,
+  wrapStyle,
+  showBadge = false, // <-- по умолчанию НЕ показываем галочку
+}: {
+  movieId?: number | null;
+  film?: CoverFilm;
+  src?: string | null;
+  alt?: string;
+  wrapClassName?: string;
+  imgClassName?: string;
+  wrapStyle?: React.CSSProperties;
+  showBadge?: boolean; // <-- новый проп
+}) {
+  // оптимизация: вообще не трогаем watchedIds, если бейдж не нужен
+  const watchedIds = useWatchedIds();
+  const watched = showBadge && typeof movieId === 'number' && watchedIds.has(movieId);
+
+  return (
+    <MaterialCover
+      film={film || {poster: src}}
+      alt={alt}
+      className={`poster-thumb ${wrapClassName || ''} ${imgClassName || ''}`}
+      style={wrapStyle}
+      badges={false}
+      preview={false}
+    >
+      {watched && (
+        <span
+          title="Просмотрено"
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            width: 22,
+            height: 22,
+            borderRadius: 999,
+            background: 'rgba(45, 212, 191, 0.95)',
+            color: '#071018',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 10px 25px rgba(0,0,0,.35)',
+            zIndex: 2,
+          }}
+        >
+          <CheckCircle2 size={14} />
+        </span>
+      )}
+    </MaterialCover>
+  );
+}
+
+
+type SeasonMode =
+  | 'auto'
+  | 'off'
+  | 'winter'
+  | 'spring'
+  | 'summer'
+  | 'autumn';
+
+function getCalendarSeason(): Exclude<SeasonMode, 'auto' | 'off'> {
+  const month = new Date().getMonth() + 1;
+
+  if (month === 12 || month <= 2) return 'winter';
+  if (month <= 5) return 'spring';
+  if (month <= 8) return 'summer';
+
+  return 'autumn';
+}
+
+// --- Main Shell Component ---
+export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialFilms: FilmType[]; initialSignedIn?: boolean }) {
+  const router = useRouter(), path = usePathname(), searchParams = useSearchParams();
+  const [serverData, setData] = useState<Data>({ ...blank, films: initialFilms });
+  const [data, addOptimistic] = useOptimistic(serverData, applyCollectionUpdate<Data>);
+  const quickView = useMovieQuickView();
+  const pendingActions = useRef(new Set<string>());
+  const refreshVersion = useRef(0);
+  const refreshQueue = useRef(new RefreshQueue());
+  const pulseQueue = useRef(new RefreshQueue());
+  const [loading, setLoading] = useState(true);
+  const [sessionResolved, setSessionResolved] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
+  const [hudPending, setHudPending] = useState(0);
+  const [theme, setTheme] = useState('dark');
+  const [lang, setLang] = useState('ru');
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  
+  // Сезонное оформление
+  const [seasonMode, setSeasonMode] = useState('auto');
+  const [seasonAnimations, setSeasonAnimations] = useState(true);
+  const [seasonGlow, setSeasonGlow] = useState(true);
+  const [seasonReady, setSeasonReady] = useState(false);
+  const [search, setSearch] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInput.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
+  const [authOpen, setAuthOpen] = useState(false);
+  const siteSettingsTrigger = useRef<HTMLButtonElement>(null);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [roulette, setRoulette] = useState(false);
+  const [toast, setToast] = useState('');
+  const [shareFilm, setShareFilm] = useState<FilmType | null>(null);
+  const [shareContent, setShareContent] = useState<ShareContent | null>(null);
+  const [editFilm, setEditFilm] = useState<FilmType | null | undefined>(undefined);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [reviewSuggestion, setReviewSuggestion] = useState<MovieSuggestion | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatPeerId, setChatPeerId] = useState<number | null>(null);
+
+
+  const openMovieShare = (film: FilmType) => {
+  setShareContent({
+    type: 'movie',
+    title: film.title,
+    description: film.description,
+    subtitle: `${film.year} · ${film.category} · ★ ${formatFilmRating(film)}`,
+    url: `/movie/${film.id}`,
+    image: film.poster,
+  });
+};
+
+  // оптимизация: один стабильный Set для watched
+  const watchedIds = useMemo(() => new Set<number>(data.watches.map(w => w.movieId)), [data.watches]);
+
+  const favoriteIds = useMemo(
+  () => new Set<number>(data.favoriteIds || []),
+  [data.favoriteIds]
+  );
+
+  const notify = (s: string) => { setToast(s); setTimeout(() => setToast(''), 3700); };
+
+  const refresh = async () => {
+    if (pendingActions.current.size) return;
+    return refreshQueue.current.run(async () => {
+      if (pendingActions.current.size) return;
+      const version = ++refreshVersion.current;
+      setHudPending(count => count + 1);
+      try {
+        const r = await fetch('/api/data', { cache: 'no-store', signal: AbortSignal.timeout(25000) });
+        if (r.ok) {
+          const d = await r.json();
+          if (version !== refreshVersion.current || pendingActions.current.size) return;
+          setData(d);
+          setSessionResolved(true);
+          setSnapshotError(false);
+          if (d.user) {
+            setTheme(browserStorage.getItem('mg_theme') || d.user.theme || 'dark');
+            setLang(browserStorage.getItem('mg_lang') || d.user.language || 'ru');
+          }
+        } else if (version === refreshVersion.current) {
+          setSnapshotError(true);
+        }
+      } catch {
+        if (version === refreshVersion.current) setSnapshotError(true);
+        notify('Не удалось обновить данные');
+      } finally {
+        setHudPending(count => Math.max(0, count - 1));
+        setLoading(false);
+      }
+    });
+  };
+
+  const refreshLive = async (channels: string[]) => {
+    if (loading || channels.some(channel => channel !== 'pulse')) { await refresh(); return; }
+    if (pendingActions.current.size) return;
+    return pulseQueue.current.run(async () => {
+      if (pendingActions.current.size) return;
+      const version = refreshVersion.current;
+      try {
+        const response = await fetch('/api/pulse', { cache: 'no-store', signal: AbortSignal.timeout(25000) });
+        if (!response.ok) return;
+        const snapshot = await response.json();
+        if (version === refreshVersion.current && !pendingActions.current.size && Array.isArray(snapshot.films)) {
+          setData(current => ({ ...current, films: snapshot.films, weeklyLeaders: snapshot.weeklyLeaders, weeklyPulse: snapshot.weeklyPulse ?? current.weeklyPulse }));
+        }
+      } catch { /* Keep the last valid public snapshot; reconnect/fallback will resync. */ }
+    });
+  };
+  const liveStatus = useLiveUpdates(data.user?.id, refreshLive);
+
+  useEffect(() => {
+    // Initial network synchronization; refresh updates state after the response.
+    void refresh();
+  }, []);
+
+  useEffect(() => {
+    if (searchParams.get('suggestions') === 'mine' && data.user?.id) {
+      // A moderation notification explicitly opens the author's proposal history.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSuggestOpen(true);
+    }
+  }, [searchParams, data.user?.id]);
+
+  useEffect(() => {
+    if (searchParams.get('auth')) {
+      // OAuth redirects are external events; synchronize the dialog once after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAuthOpen(true);
+      notify(authErrorMessage(searchParams.get('auth')));
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    // Browser-only preferences must be read after hydration, before persistence effects run.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTheme(browserStorage.getItem('mg_theme') || 'dark');
+    setLang(browserStorage.getItem('mg_lang') || 'ru');
+    setPreferencesReady(true);
+  }, []);
+  useEffect(() => { if (preferencesReady) { document.documentElement.dataset.theme = theme; browserStorage.setItem('mg_theme', theme); } }, [theme, preferencesReady]);
+  useEffect(() => { if (preferencesReady) { browserStorage.setItem('mg_lang', lang); document.documentElement.lang = lang; } }, [lang, preferencesReady]);
+
+  // Загружаем сезонные настройки из браузера
+useEffect(() => {
+  const savedMode = browserStorage.getItem('mg_season_mode');
+
+  const allowedModes = [
+    'auto',
+    'off',
+    'winter',
+    'spring',
+    'summer',
+    'autumn',
+  ];
+
+  if (savedMode && allowedModes.includes(savedMode)) {
+    // Restore browser-only seasonal preferences after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSeasonMode(savedMode);
+  }
+
+  setSeasonAnimations(
+    browserStorage.getItem('mg_season_animations') !== 'false'
+  );
+
+  setSeasonGlow(
+    browserStorage.getItem('mg_season_glow') !== 'false'
+  );
+
+  setSeasonReady(true);
+}, []);
+
+// Применяем сезонное оформление
+useEffect(() => {
+  if (!seasonReady) return;
+
+  const root = document.documentElement;
+
+  const activeSeason =
+    seasonMode === 'auto'
+      ? getCalendarSeason()
+      : seasonMode;
+
+  root.dataset.season = activeSeason;
+
+  root.dataset.seasonAnimations =
+    seasonAnimations ? 'on' : 'off';
+
+  root.dataset.seasonGlow =
+    seasonGlow ? 'on' : 'off';
+
+  browserStorage.setItem('mg_season_mode', seasonMode);
+
+  browserStorage.setItem(
+    'mg_season_animations',
+    String(seasonAnimations)
+  );
+
+  browserStorage.setItem(
+    'mg_season_glow',
+    String(seasonGlow)
+  );
+}, [seasonMode, seasonAnimations, seasonGlow, seasonReady]);
+
+  
+  const go = (url: string) => {
+    if (/^\/catalog\?/.test(url) && new URLSearchParams(url.split('?')[1]).get('search')?.trim()) trackAnalyticsGoal('search');
+    quickView.discard();
+    router.push(url);
+    setNoticeOpen(false);
+    setProfileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const browseGo = (url: string) => {
+    const id = previewMovieId(url);
+    if (id && data.films.some(film => film.id === id)) {
+      setSearchFocused(false); setNoticeOpen(false); setProfileOpen(false);
+      trackAnalyticsGoal('title_open');
+      quickView.open(id);
+    } else go(url);
+  };
+
+  const action = (payload: Record<string, unknown>, success?: string): Promise<boolean> => {
+    const name = String(payload.action), movieId = Number(payload.movieId);
+    const kind = name === 'unwatch' ? 'watch' : name === 'unfavorite' ? 'favorite' : name;
+    const optimistic = data.user && Number.isSafeInteger(movieId) && ['bookmark', 'favorite', 'watch', 'rate'].includes(kind);
+    const key = optimistic ? `${kind}:${movieId}` : '';
+    if (key && pendingActions.current.has(key)) return Promise.resolve(false);
+    const update: CollectionUpdate | null = optimistic ? {
+      movieId, kind: kind as CollectionUpdate['kind'],
+      enabled: kind === 'bookmark' ? !data.bookmarks.some(b => b.movieId === movieId) : !['unwatch', 'unfavorite'].includes(name),
+      value: Number(payload.value), watchedAt: new Date().toISOString(),
+    } : null;
+    if (key) { pendingActions.current.add(key); refreshVersion.current++; }
+    setHudPending(count => count + 1);
+    return new Promise(resolve => startTransition(async () => {
+      if (update) addOptimistic(update);
+      let ok = false;
+      try {
+        const r = await fetch('/api/action', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, ...(kind === 'bookmark' && update ? { saved: update.enabled } : {}), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          if (r.status === 401) setAuthOpen(true);
+          notify(d.error || 'Ошибка: изменение отменено');
+        } else {
+          ok = true;
+          if (kind === 'rate') trackAnalyticsGoal('rating_save');
+          if (kind === 'bookmark' && update?.enabled) trackAnalyticsGoal('watchlist_add');
+          if (update) setData(current => applyCollectionUpdate(current, update));
+          if (d.unlockedTrophies?.length) notify(d.unlockedTrophies.map((trophy: { icon: string; name: string }) => `${trophy.icon} Скрытый трофей: ${trophy.name}!`).join(' · '));
+          else if (success) notify(success);
+        }
+      } catch { notify('Ошибка соединения: изменение отменено. Можно повторить.'); }
+      finally {
+        if (key) pendingActions.current.delete(key);
+        if (ok) await refresh();
+        setHudPending(count => Math.max(0, count - 1));
+        resolve(ok);
+      }
+    }));
+  };
+
+  const requireAuth = (fn: () => void) => { if (!data.user) setAuthOpen(true); else fn(); };
+
+  const toggleFavorite = (movieId: number) => {
+    if (!data.user) {
+      setAuthOpen(true);
+      return;
+    }
+  
+    const isFavorite = favoriteIds.has(movieId);
+  
+    action(
+      {
+        action: isFavorite ? 'unfavorite' : 'favorite',
+        movieId,
+      },
+      isFavorite ? 'Удалено из любимого' : 'Добавлено в любимое'
+    );
+  };
+  
+  const changeTheme = async (t: string) => { setTheme(t); return data.user ? action({ action: 'profile', theme: t }) : true; };
+  const changeLang = async (next: string) => { setLang(next); return data.user ? action({ action: 'profile', language: next }) : true; };
+  const resetSiteSettings = async () => { setTheme('dark'); setLang('ru'); setSeasonMode('auto'); setSeasonAnimations(true); setSeasonGlow(true); return data.user ? action({ action: 'profile', theme: 'dark', language: 'ru' }) : true; };
+
+  const en = lang === 'en';
+  const words = {
+    home: en ? 'Home' : 'Главная',
+    catalog: en ? 'Catalog' : 'Каталог',
+    leaderboard: en ? 'Leaderboard' : 'Рейтинг',
+    achievements: en ? 'Achievements' : 'Достижения',
+    games: en ? 'Mini games' : 'Мини-игры',
+    friends: en ? 'Friends' : 'Друзья',
+    watchlist: en ? 'Watch later' : 'Буду смотреть',
+    profile: en ? 'My profile' : 'Мой профиль',
+    admin: en ? 'Admin panel' : 'Админ-панель',
+    search: en ? 'Find a film or series...' : 'Найти фильм или сериал...',
+    login: en ? 'Sign in' : 'Войти'
+  };
+
+  const route = resolveSiteRoute(path || '/');
+  const filmId = route?.page === 'movie' ? route.id || 0 : 0;
+  const viewUserId = route?.page === 'viewuser' ? route.id || 0 : 0;
+  const compareId = route?.page === 'compare' ? route.id || 0 : 0;
+  const roomId = route?.roomId || '';
+  const active = route?.page || 'not-found';
+  const openChat = (peerId: number) => { setChatPeerId(peerId); setChatOpen(true); };
+
+const nav = [
+  { id: 'home', label: words.home, icon: Home, url: '/' },
+  { id: 'catalog', label: words.catalog, icon: Compass, url: '/catalog' },
+  { id: 'top', label: en ? 'Best titles' : 'Лучшие материалы', icon: Crown, url: '/top' },
+  { id: 'watchlist', label: words.watchlist, icon: Bookmark, url: '/watchlist' },
+  { id: 'favorites', label: en ? 'Favorites' : 'Любимое', icon: Heart, url: '/favorites' },
+  { id: 'collab', label: en ? 'Lists' : 'Подборки', icon: Layers3, url: '/collab' },
+  { id: 'world', label: en ? 'Cinema atlas' : 'Кино-карта мира', icon: Globe2, url: '/world' },
+
+  { id: 'leaderboard', label: words.leaderboard, icon: BarChart3, url: '/leaderboard' },
+  { id: 'achievements', label: words.achievements, icon: Trophy, url: '/achievements' },
+  { id: 'challenges', label: en ? 'Challenges' : 'Челленджи', icon: Flame, url: '/challenges' },
+  { id: 'games', label: words.games, icon: Gamepad2, url: '/games' },
+  { id: 'watchroom', label: en ? 'Watch room' : 'Кинозал', icon: Tv2, url: '/watchroom' }
+];
+
+const startRoulette = () => setRoulette(true);
+const navigationGroups = [
+  { label: en ? 'DISCOVER' : 'ОТКРЫВАТЬ', items: [
+    nav[0], nav[1], nav[2], nav[6],
+    { id: 'showtimes', label: en ? 'Cinema showtimes' : 'Афиша и сеансы', icon: Clapperboard, url: '/showtimes' },
+  ] },
+  { label: en ? 'MY CINEMA' : 'МОЁ КИНО', items: [
+    { ...nav[3], count: data.bookmarks.length, requiresAuth: true },
+    { ...nav[4], count: data.favoriteIds.length, requiresAuth: true },
+    { id: 'profile', label: en ? 'My diary' : 'Мой дневник', icon: BookOpen, url: '/profile', requiresAuth: true },
+    { id: 'wrapped', label: en ? 'My cinema year' : 'Мой киногод', icon: CalendarDays, url: '/wrapped', requiresAuth: true },
+    nav[8], nav[9],
+  ] },
+  { label: en ? 'TOGETHER' : 'ВМЕСТЕ', items: [
+    nav[5],
+    { id: 'friends', label: words.friends, icon: UserPlus, url: '/friends', requiresAuth: true },
+    { id: 'chat', label: en ? 'Messages' : 'Переписка', icon: MessageCircle, url: '/chat', requiresAuth: true, count: data.unreadMessages },
+    nav[11],
+  ] },
+  { label: en ? 'MORE' : 'Ещё в moviemovie', items: [
+    nav[10], nav[7],
+    { id: 'premiere', label: en ? 'Site premiere' : 'День премьеры', icon: Clapperboard, url: '/premiere' },
+    { id: 'birthdays', label: en ? 'Birthdays' : 'Именинники', icon: CalendarDays, url: '/birthdays', requiresAuth: true },
+    ...(canAccessAdmin(data.user) ? [{ id: 'admin', label: words.admin, icon: Shield, url: '/admin' }] : []),
+    ...(data.user?.role === 'admin' ? [{ id: 'about-admin', label: en ? 'About the project' : 'О проекте', icon: BookOpen, url: '/about-admin' }] : []),
+  ] },
+];
+
+return (
+  <CollectionProvider watchedIds={watchedIds} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} isAuthenticated={!!data.user}>
+      <AccountMethodsProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} go={go} auth={() => setAuthOpen(true)} authOpen={authOpen}>
+      <BirthdayProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} username={data.user?.username}>
+      <SitePremiereProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} go={go}>
+      <div className={`app-shell shell-navigation cinema-design cinema-experience ${filmId ? 'has-cinema-atmosphere' : ''}`} data-live={liveStatus} data-hud-busy={hudPending > 0 || loading}>
+        <a className="skip-navigation" href="#main-content" onClick={event => {
+          event.preventDefault();
+          const main = document.getElementById('main-content');
+          main?.focus({ preventScroll: true });
+          main?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }}>{en ? 'Skip to content' : 'Перейти к содержимому'}</a>
+        {filmId > 0 && <AmbientCanvas poster={data.films.find(f => f.id === filmId)?.poster} backdrop={data.films.find(f => f.id === filmId)?.backdrop} />}
+
+
+        <div className="main-wrap">
+          <HeaderLocation key={`location:${path}`} en={en} go={go}/>
+          <PremiereHeaderLink go={go}/>
+          <AccountBackupReminder key={data.user?.id || 'guest'}/>
+          <header className="topbar">
+            <div id="movie-context-slot" />
+
+            <CinemaNavigation page={active} groups={navigationGroups} go={go} auth={() => setAuthOpen(true)} signedIn={!!data.user} en={en} />
+
+            <div className="top-search" role="search" onFocus={() => setSearchFocused(true)} onBlur={e => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setSearchFocused(false);
+            }}>
+              <button type="button" className="search-focus-button" aria-label={en ? 'Focus search' : 'Начать поиск'} onClick={() => searchInput.current?.focus()}><Search size={20} /></button>
+              <input
+                ref={searchInput}
+                type="search"
+                aria-label={en ? 'Find a film or series' : 'Найти фильм или сериал'}
+                aria-keyshortcuts="Meta+K Control+K"
+                aria-controls={searchFocused && search.trim().length >= 2 ? 'header-search-results' : undefined}
+                autoComplete="off"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') {
+                    setSearchFocused(false);
+                    e.currentTarget.blur();
+                  }
+                  if (e.key === 'Enter' && search.trim()) {
+                    go('/catalog?search=' + encodeURIComponent(search.trim()));
+                    setSearch('');
+                  }
+                }}
+                placeholder={words.search}
+              />
+              <kbd>⌘ K</kbd>
+
+              {search.trim() && (
+                <button type="button" className="search-submit-button" aria-label={en ? 'Show search results' : 'Показать результаты поиска'} onClick={() => { go('/catalog?search=' + encodeURIComponent(search.trim())); setSearch(''); }}>
+                  <ArrowRight size={17} />
+                </button>
+              )}
+
+              {searchFocused && search.trim().length >= 2 && (
+                <div id="header-search-results" className="hot-search-drop" onClick={e => e.stopPropagation()}>
+                  {(() => {
+                    const results = data.films
+                      .filter(f => f.title.toLowerCase().includes(search.trim().toLowerCase()))
+                      .slice(0, 5);
+
+                    return results.length ? results.map(f => (
+                      <button key={f.id} className="hot-search-item" onClick={() => { browseGo('/movie/' + f.id); setSearch(''); }}>
+                        <PosterThumb film={f} movieId={f.id} src={f.poster} alt={f.title} />
+                        <div className="hot-item-info">
+                          <b>{f.title}</b>
+                          <small>{f.year} · {f.category}</small>
+                        </div>
+                        <span className="hot-item-rating">{formatFilmRating(f)}</span>
+                      </button>
+                    )) : <div className="hot-search-empty">Ничего не найдено</div>;
+                  })()}
+
+                  <button className="hot-search-all" onClick={() => { go('/catalog?search=' + encodeURIComponent(search.trim())); setSearch(''); }}>
+                    Все результаты <ArrowRight size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="top-actions">
+              <button type="button" className="header-discover-button" aria-label={en?'Open cinema roulette':'Открыть кинорулетку'} title={en?'Choose a film for tonight':'Подобрать фильм на вечер'} onClick={startRoulette}><Shuffle size={17}/><span>{en?'Pick a film':'Выбрать фильм'}</span></button>
+              {data.user && <ExperienceHud key={data.user.id} xp={serverData.user?.xp ?? null} go={go} en={en} />}
+              <span className={`live-connection live-${liveStatus}`} role="status" title={liveStatus === 'live' ? 'Живые обновления подключены' : 'Восстанавливаем живые обновления; резервное обновление включено'}><i /><span>{liveStatus === 'live' ? 'Live' : 'Соединение…'}</span></span>
+              <IssueReportButton key={`report:${data.user?.id || 'guest'}`} compact signedIn={!!data.user} auth={() => setAuthOpen(true)} en={en} />
+              <SiteSettings key={`settings:${path}`} triggerRef={siteSettingsTrigger} onOpen={() => { setNoticeOpen(false); setProfileOpen(false); setSearchFocused(false); }} theme={theme} lang={lang} season={seasonMode} calendarSeason={getCalendarSeason()} animations={seasonAnimations} glow={seasonGlow} signedIn={!!data.user} onTheme={changeTheme} onLang={changeLang} onSeason={setSeasonMode} onAnimations={setSeasonAnimations} onGlow={setSeasonGlow} onReset={resetSiteSettings} onSync={async () => data.user ? action({ action: 'profile', theme, language: lang }) : true} onProfile={() => go('/profile')} />
+
+              <HeaderAccount key={data.user?.id || 'guest'} user={data.user} notices={data.notifications}
+                open={noticeOpen ? 'notifications' : profileOpen ? 'account' : null}
+                onOpen={panel => { setNoticeOpen(panel === 'notifications'); setProfileOpen(panel === 'account'); setSearchFocused(false); }}
+                go={go} action={action} auth={() => setAuthOpen(true)} en={en}
+                settings={() => { setProfileOpen(false); setNoticeOpen(false); requestAnimationFrame(() => siteSettingsTrigger.current?.click()); }}
+                counts={{ watchlist: data.bookmarks.length, favorites: data.favoriteIds.length }}
+                triggerAvatar={<Avatar name={data.user?.username || 'G'} src={data.user?.avatar} size={34} frame={data.user?.avatarFrame} />}
+                portrait={<Avatar name={data.user?.username || 'G'} src={data.user?.avatar} size={52} frame={data.user?.avatarFrame} />}
+                logout={async () => {
+                  if (pendingActions.current.size) throw new Error('Pending collection changes');
+                  const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) });
+                  if (!response.ok) throw new Error('Logout failed');
+                  refreshVersion.current++;
+                  setData({ ...blank, films: serverData.films });
+                  setNoticeOpen(false); setProfileOpen(false);
+                  go('/');
+                  await refresh();
+                }}
+              />
+            </div>
+          </header>
+
+          <main className="content" id="main-content" tabIndex={-1} key={`content:${path}`}>
+            {snapshotError && <aside className="site-journey-hint" role="status"><Orbit size={19} aria-hidden="true"/><div><strong>Не удалось обновить данные.</strong><p>{sessionResolved ? 'Последние загруженные данные остаются на экране. Попробуй обновить их чуть позже.' : 'Сервис временно не отвечает. Это не означает, что нужно заново регистрироваться.'}</p><button type="button" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить обновление</button></div></aside>}
+            <SiteJourneyHint page={active}/>
+            {showGuestWelcome(active, !!data.user, loading || (initialSignedIn === true && !sessionResolved), initialSignedIn) ? <GuestWelcome films={data.films} signedIn={!!data.user} auth={() => setAuthOpen(true)} />
+              : active === 'home' && !data.user && (loading || (initialSignedIn === true && !sessionResolved)) ? <div className="welcome-session-loading" role={loading ? "status" : "alert"}><Orbit size={26}/><p>{loading ? "Открываем твоё кино…" : "Не удалось загрузить твою главную."}</p>{!loading && <button type="button" className="outline-btn" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить загрузку главной</button>}</div>
+              : (active === 'home' || active === 'discover') ? <HomePage films={data.films} data={data} go={url => { if (url.startsWith('/catalog?genre=')) setSearch(''); browseGo(url); }} roulette={startRoulette} auth={() => setAuthOpen(true)} en={en} action={action} />
+              : active === 'catalog' ? (<Catalog key={`${searchParams.toString()}:${search}`} films={data.films} go={browseGo} searchValue={search} en={en} canAdd={canCreateMaterial(data.user)} onAdd={() => setEditFilm(null)} onSuggest={() => data.user ? setSuggestOpen(true) : setAuthOpen(true)} watchedIds={watchedIds} renderRoulette={films => <CatalogRoulette films={films} savedIds={new Set(data.bookmarks.map(item => item.movieId))} signedIn={!!data.user} en={en} open={id => browseGo('/movie/' + id)} auth={() => setAuthOpen(true)} bookmark={id => action({action: 'bookmark', movieId: id}, 'Добавлено в желаемое')}/>} />)
+              : active === 'showtimes' ? <ShowtimesPage en={en} />
+              : active === 'world' ? <React.Suspense fallback={<p role="status">Загружаем карту мира…</p>}><WorldCinema key={`${searchParams.get('mode')}:${searchParams.get('country')}:${data.user?.id || 'guest'}`} initialMode={searchParams.get('mode') || ''} initialCountry={searchParams.get('country') || ''} films={data.films} watchedIds={watchedIds} signedIn={!!data.user} go={browseGo} auth={() => setAuthOpen(true)} en={en} /></React.Suspense>
+              : active === 'top' ? <TopMaterials films={data.films} go={browseGo} en={en} watchedIds={watchedIds} signedIn={!!data.user} />
+              : active === 'movie' ? ( <MovieDetail film={data.films.find(f => f.id === filmId)} data={data} go={go} action={action} requireAuth={requireAuth} share={setShareFilm} onSocialShare={openMovieShare} edit={setEditFilm} onSeriesUpdated={refresh} />)
+              : active === 'profile' ? <Profile key={`${data.user?.id || 'guest'}:${searchParams.get('section') || ''}`} data={data} go={browseGo} action={action} notify={notify} auth={() => setAuthOpen(true)} en={en} />
+              : active === 'watchlist' ? <Watchlist data={data} go={browseGo} auth={() => setAuthOpen(true)} en={en} />
+              : active === 'favorites' ? <FavoritesPage data={data} go={browseGo} auth={() => setAuthOpen(true)} en={en} />
+              : active === 'leaderboard' ? <Leaderboard data={data} go={go} />
+              : active === 'achievements' ? <Achievements data={data} auth={() => setAuthOpen(true)} go={go} />
+              : active === 'challenges' ? <ChallengesPage data={data} go={go} action={action} auth={() => setAuthOpen(true)} />
+              : active === 'games' ? <Games key={data.user?.id || 'guest'} go={go} films={data.films} action={action} user={data.user} auth={() => setAuthOpen(true)} />
+              : active === 'premiere' ? <SitePremierePage key={data.user?.id || 'guest'} films={data.films} userId={data.user?.id || null} admin={data.user?.role === 'admin'} go={go} auth={() => setAuthOpen(true)}/>
+              : active === 'birthdays' ? (data.user ? <BirthdayCalendar key={data.user.id} go={go}/> : <Gate title="Созвездие именинников" description="Войди, чтобы увидеть именинников месяца и ближайшие дни рождения друзей." auth={() => setAuthOpen(true)}/>)
+              : active === 'friends' ? <Friends data={data} action={action} auth={() => setAuthOpen(true)} go={go} openChat={openChat} />
+              : active === 'viewuser' ? <ViewUserProfile key={`${viewUserId}:${data.user?.id ?? 'guest'}`} userId={viewUserId} data={data} go={browseGo} action={action} openChat={openChat} auth={() => setAuthOpen(true)} />
+              : active === 'compare' ? <ComparePage key={`${compareId}:${data.user?.id || 'guest'}`} data={data} compareId={compareId} go={browseGo} auth={() => setAuthOpen(true)} />
+              : active === 'wrapped' ? <WrappedPage data={data} go={browseGo} auth={() => setAuthOpen(true)} />
+              : active === 'collab' ? <CollectionShowcase films={data.films} go={browseGo} watchedIds={watchedIds} signedIn={!!data.user} personal={<CollabLists data={data} go={browseGo} action={action} auth={() => setAuthOpen(true)} />} />
+              : active === 'watchroom' ? <WatchRoomLobby data={data} go={go} action={action} auth={() => setAuthOpen(true)} />
+              : active === 'room' ? <WatchRoom roomId={roomId} data={data} go={go} auth={() => setAuthOpen(true)} />
+              : active === 'chat' ? <ChatPage initialPeer={Number(searchParams.get('with')) || null} data={data} go={go} auth={() => setAuthOpen(true)} />
+              : active === 'admin' ? <React.Suspense fallback={<p role="status">Загружаем центр управления…</p>}><AdminWorkspace data={data} go={go} action={action} edit={setEditFilm} review={setReviewSuggestion} refresh={refresh} /></React.Suspense>
+              : active === 'about-admin' ? <AboutAdmin data={data} go={go} />
+              : <div className="empty-state"><h1>Страница не найдена</h1><button className="primary-btn" onClick={() => go('/')}>На главную</button></div>
+            }
+          </main>
+
+          <SiteFooter go={go} en={en} onDiscover={startRoulette} report={<IssueReportButton key={data.user?.id || 'guest'} signedIn={!!data.user} auth={() => setAuthOpen(true)} en={en} />} />
+        </div>
+
+        <CinemaBackTop en={en} />
+        <MobileNavigation key={`mobile-nav:${path}`} page={active} go={go} auth={() => setAuthOpen(true)} signedIn={!!data.user} en={en} destinations={navigationGroups.flatMap(group => group.items)} />
+        {quickView.id !== null && <MovieQuickView key={quickView.id} film={data.films.find(film => film.id === quickView.id)} saved={data.bookmarks.some(item => item.movieId === quickView.id)} favorite={favoriteIds.has(quickView.id)} signedIn={!!data.user} action={action} en={en} close={quickView.close} auth={() => {quickView.close(); setAuthOpen(true);}} full={() => {
+          const id = quickView.id;
+          quickView.discard();
+          router.replace('/movie/' + id);
+          window.scrollTo({top: 0, behavior: 'instant'});
+        }} />}
+        {authOpen && <AuthModal close={() => setAuthOpen(false)} refresh={refresh} notify={notify} />}
+
+{roulette && <CinemaRoulette films={data.films} watchedIds={watchedIds} savedIds={new Set(data.bookmarks.map(item => item.movieId))} signedIn={!!data.user} en={en} close={() => setRoulette(false)} open={id => {setRoulette(false);go('/movie/' + id);}} auth={() => {setRoulette(false);setAuthOpen(true);}} bookmark={id => action({action: 'bookmark', movieId: id}, 'Добавлено в желаемое')}/>}
+
+{shareContent && (
+  <ShareCenter
+    content={shareContent}
+    onClose={() => setShareContent(null)}
+  />
+)}
+        
+       {shareFilm && ( 
+          <div className="modal-backdrop" onClick={() => setShareFilm(null)}>
+            <div className="glass-modal share-modal" onClick={e => e.stopPropagation()}>
+              <button className="modal-close" onClick={() => setShareFilm(null)}><X size={20} /></button>
+              <span className="eyebrow">ПОДЕЛИТЬСЯ ВПЕЧАТЛЕНИЕМ</span>
+              <h2>Расскажи друзьям</h2>
+              <p>«{shareFilm.title}» стоит увидеть.</p>
+              <button className="share-copy" onClick={async () => { notify(await copyText(window.location.origin + '/movie/' + shareFilm.id) ? 'Ссылка скопирована' : 'Не удалось скопировать ссылку'); }}>
+                <Copy size={17} /> Скопировать ссылку <ArrowRight size={16} />
+              </button>
+              <h4>Отправить пользователю</h4>
+              {data.people.filter(p => p.id !== data.user?.id).slice(0, 6).map(p => (
+                <button
+                  className="share-person"
+                  key={p.id}
+                  onClick={async () => { if (await action({ action: 'share', movieId: shareFilm.id, userId: p.id }, 'Рекомендация отправлена')) setShareFilm(null); }}
+                >
+                  <Avatar name={p.username} src={p.avatar} size={32} />
+                  {p.username}<Send size={15} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {suggestOpen && <MovieForm film={null} mode="suggest" suggestions={data.suggestions.filter(s => s.userId === data.user?.id)} close={() => setSuggestOpen(false)} action={action} notify={notify} onSaved={async () => {}} />}
+        {reviewSuggestion && <MovieForm film={null} suggestion={reviewSuggestion} close={() => setReviewSuggestion(null)} action={action} notify={notify} onSaved={async id => { await refresh(); go(`/movie/${id}`); router.refresh(); }} />}
+        {editFilm !== undefined && <MovieForm film={editFilm} close={() => setEditFilm(undefined)} action={action} notify={notify} onSaved={async id => { await refresh(); go(`/movie/${id}`); router.refresh(); }} />}
+{chatOpen && chatPeerId && data.user && (
+  <ChatDrawer
+    peerId={chatPeerId}
+    data={data}
+    go={go}
+    close={() => {
+      setChatOpen(false);
+      setChatPeerId(null);
+    }}
+  />
+)}
+
+{/* Сезонные атмосферные эффекты */}
+{seasonReady && (
+  <SeasonParticles
+    season={seasonMode}
+    enabled={seasonAnimations}
+  />
+)}
+
+{toast && (
+  <div className="toast" role="status" aria-live="polite">
+    <Sparkles size={16} />
+    <span>{toast}</span>
+    <button onClick={() => setToast('')}>
+      <X size={14} />
+    </button>
+  </div>
+)}
+
+{loading && <div className="loading-line" />}
+      </div>
+      </SitePremiereProvider>
+      </BirthdayProvider>
+      </AccountMethodsProvider>
+  </CollectionProvider>
+  );
+}
+
+
+// ==========================================
+// moviemovie — SEASON PARTICLES
+// ==========================================
+
+function SeasonParticles({
+  season,
+  enabled,
+}: {
+  season: string;
+  enabled: boolean;
+}) {
+  if (!enabled || season === 'off') return null;
+
+  const activeSeason =
+    season === 'auto'
+      ? getCalendarSeason()
+      : season;
+
+  const symbols: Record<string, string[]> = {
+    winter: ['❄', '❅', '❆'],
+    spring: ['🌸', '🌺', '✿'],
+    summer: ['✦', '✧', '•'],
+    autumn: ['🍂', '🍁', '🍃'],
+  };
+
+  const particles = symbols[activeSeason];
+
+  if (!particles) return null;
+
+  return (
+    <div
+      className={`season-particles season-particles-${activeSeason}`}
+      aria-hidden="true"
+    >
+      {Array.from({ length: 16 }, (_, i) => (
+        <span
+          key={i}
+          className="season-particle"
+          style={{
+            left: `${(i * 37 + 9) % 100}%`,
+            animationDelay: `-${(i * 1.7) % 18}s`,
+            animationDuration: `${12 + (i % 6) * 2}s`,
+            fontSize: `${12 + (i % 4) * 5}px`,
+            opacity: 0.25 + (i % 4) * 0.1,
+          }}
+        >
+          {particles[i % particles.length]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+
+
+// --- Helper Components ---
+
+function Gate({ title, description, auth }: { title: string; description: string; auth: () => void; }) {
+  return (
+    <div className="gate">
+      <div><LockKeyhole size={32} /></div>
+      <span className="eyebrow">ТОЛЬКО ДЛЯ УЧАСТНИКОВ</span>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <button className="primary-btn" onClick={auth}>Войти или зарегистрироваться <ArrowRight size={17} /></button>
+    </div>
+  );
+}
+
+// --- Pages ---
+
+function Profile({ data, go, action, notify, auth, en = false }: { data: Data; go: (s: string) => void; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; notify: (s: string) => void; auth: () => void; en?: boolean; }) {
+  const u = data.user;
+  const [editing, setEditing] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [statTab, setStatTab] = useState('all');
+  const profileParams = useSearchParams();
+  const [profileSection, setProfileSection] = useState(['birthday','security'].includes(profileParams.get('section') || '') ? profileParams.get('section')! : 'diary');
+  const upload = useRef<HTMLInputElement>(null);
+
+  if (!u) return <Gate title="Твоя киновселенная ждёт" description="Войди, чтобы вести историю просмотров, собирать достижения и создавать профиль мечты." auth={auth} />;
+
+  const watched = data.watches.map(w => ({ ...w, film: data.films.find(f => f.id === w.movieId) })).filter(x => x.film);
+  const minutes = watched.reduce((n, w) => n + (w.film ? titleMinutes(w.film) : 0), 0);
+  const achieved = achievementDefs.filter(a => (data.achievementProgress[a.id] ?? 0) >= a.targets[0]).length + (data.hiddenAchievements?.length || 0);
+  const categoryCounts = categories.slice(1).map(c => ({
+    name: c,
+    count: watched.filter(w => w.film?.category === c).length,
+    mins: watched.filter(w => w.film?.category === c).reduce((n, w) => n + (w.film ? titleMinutes(w.film) : 0), 0)
+  }));
+
+  const save = (payload: Record<string, unknown>) => action({ action: 'profile', ...payload }, 'Профиль обновлён');
+  const handleUpload = async (file?: File) => {
+    if (!file) return;
+    const fd = new FormData(); fd.append('file', file); fd.append('kind', 'avatar');
+    const r = await fetch('/api/upload', { method: 'POST', body: fd });
+    const v = await r.json();
+    if (r.ok) { notify('Аватар обновлён'); await fetch('/api/data').then(() => window.location.reload()); }
+    else notify(v.error || 'Не удалось загрузить');
+  };
+
+  const getCatGroup = (c: string) => { if (c.includes('Аниме')) return 'anime'; if (c.includes('Мульт')) return 'cartoon'; if (c.includes('Сериал')) return 'tv'; return 'movie'; };
+  const tabData = watched.filter(w => statTab === 'all' || getCatGroup(w.film?.category || '') === statTab);
+  const tabMins = tabData.reduce((n, w) => n + (w.film ? titleMinutes(w.film) : 0), 0);
+  const tabRatings = data.ratings.filter(r => tabData.some(w => w.movieId === r.movieId));
+  const tabAvgRating = tabRatings.length ? (tabRatings.reduce((a, b) => a + b.value, 0) / tabRatings.length).toFixed(1) : '—';
+  const tabGenres = new Map<string, number>();
+  tabData.forEach(w => w.film?.genre.split(',').forEach(g => tabGenres.set(g.trim(), (tabGenres.get(g.trim()) || 0) + 1)));
+  const tabTopGenre = [...tabGenres.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+
+  const savedFilms = data.films.filter(film=>data.bookmarks.some(bookmark=>bookmark.movieId===film.id));
+  const tiles: Record<ProfileTileId, React.ReactNode> = {
+    evening: <div className="profile-tile profile-evening-tile"><PersonalNextEvening films={savedFilms} go={go} en={en} compact /></div>,
+    level: <div className="profile-tile passport-level-banner"><ProfileLevel xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} /></div>,
+    atlas: <div className="profile-tile profile-atlas-tile" id="personal-atlas" tabIndex={-1}><ProfileAtlas><CinemaPassport films={data.films} watches={data.watches} go={go} onTitles={() => setProfileSection('titles')} /></ProfileAtlas></div>,
+    activity: <div className="profile-tile profile-activity-tile" id="personal-activity" tabIndex={-1}><ProfileHud showLevel={false} xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} watches={new Set(watched.map(watch => watch.movieId)).size} minutes={minutes} achieved={achieved} days={new Set(data.watches.map(w => new Date(w.watchedAt).toISOString().slice(0, 10))).size} progress={data.achievementProgress} go={go} /></div>,
+    stats: (
+      <div className="profile-tile">
+        <div className="tile-heading"><span><BarChart3 size={18} /> Детальная статистика</span></div>
+        <div className="stats-tabs" role="group" aria-label="Категория статистики">
+          <button type="button" aria-pressed={statTab === 'all'} className={statTab === 'all' ? 'active' : ''} onClick={() => setStatTab('all')}>Общая</button>
+          <button type="button" aria-pressed={statTab === 'movie'} className={statTab === 'movie' ? 'active' : ''} onClick={() => setStatTab('movie')}>Фильмы</button>
+          <button type="button" aria-pressed={statTab === 'tv'} className={statTab === 'tv' ? 'active' : ''} onClick={() => setStatTab('tv')}>Сериалы</button>
+          <button type="button" aria-pressed={statTab === 'anime'} className={statTab === 'anime' ? 'active' : ''} onClick={() => setStatTab('anime')}>Аниме</button>
+          <button type="button" aria-pressed={statTab === 'cartoon'} className={statTab === 'cartoon' ? 'active' : ''} onClick={() => setStatTab('cartoon')}>Мультфильмы</button>
+        </div>
+        <div className="profile-stats-grid expanded-stats">
+          <div><span className="stat-icon"><Clapperboard size={18} /></span><b>{tabData.length}</b><small>просмотров</small></div>
+          <div><span className="stat-icon amber"><Clock3 size={18} /></span><b>{Math.floor(tabMins / 60)}<small>ч</small> {tabMins % 60}<small>м</small></b><small>{statTab === 'all' ? 'в кино' : 'потрачено'}</small></div>
+          <div><span className="stat-icon pink-icon"><Star size={18} /></span><b>{tabAvgRating}</b><small>ср. оценка</small></div>
+          <div><span className="stat-icon green"><Sparkles size={18} /></span><b>{tabTopGenre}</b><small>топ-жанр</small></div>
+          <div><span className="stat-icon"><Film size={18} /></span><b>{new Set(tabData.map(w => w.movieId)).size}</b><small>уникальных</small></div>
+          <div><span className="stat-icon amber"><Trophy size={18} /></span><b>{tabRatings.length > 0 ? Math.max(...tabRatings.map(r => r.value)).toFixed(1) : '—'}</b><small>макс. оценка</small></div>
+          <div><span className="stat-icon green"><TrendingUp size={18} /></span><b>{tabData.length > 0 ? Math.round(tabMins / Math.max(1, tabData.length)) : 0}<small>м</small></b><small>ср. длительность</small></div>
+          <div><span className="stat-icon pink-icon"><Flame size={18} /></span><b>{new Set(tabData.map(w => new Date(w.watchedAt).toDateString())).size}</b><small>активных дней</small></div>
+        </div>
+      </div>
+    ),
+    genres: (
+      <div className="profile-tile">
+        <div className="tile-heading"><span><Layers3 size={18} /> По категориям</span></div>
+        <div className="category-bars">
+          {categoryCounts.map((c, i) => (
+            <div className="category-bar" key={c.name}>
+              <div><span>{c.name}</span><b>{c.count} <small>· {Math.floor(c.mins / 60)} ч {c.mins % 60} мин</small></b></div>
+              <div className="bar-track"><i style={{ width: `${watched.length ? Math.max(3, c.count / watched.length * 100) : 0}%`, background: ['#a78bfa', '#67d8c7', '#f8b687', '#f490bc', '#88acff', '#f9d37d'][i] }} /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    ),
+    history: (
+      <div className="profile-tile orbit-profile-tile">
+        <MemoryOrbit films={data.films} watches={data.watches} ratings={data.ratings} comments={data.comments} userId={u.id} editing={editing} go={go} />
+      </div>
+    ),
+    achievements: (
+      <div className="profile-tile">
+        <div className="tile-heading"><span><Trophy size={18} /> Достижения</span></div>
+        <div className="profile-badges">
+          {achievementDefs.slice(0, 4).map(a => (
+            <div key={a.id} role="button" tabIndex={0} aria-label={`Подробнее: ${a.name}`} onClick={() => go('/achievements')} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); go('/achievements'); } }} className={(data.achievementProgress[a.id] ?? 0) >= a.targets[0] ? 'earned' : ''}>
+              <span>{a.icon}</span><b>{a.name}</b><small>{(data.achievementProgress[a.id] ?? 0) >= a.targets[0] ? 'Открыто' : 'Не открыто'}</small>
+              <OwnershipBadge stats={data.achievementStats[a.id]?.[0]} tier={1} compact />
+            </div>
+          ))}
+        </div>
+        <HiddenTrophies awards={data.hiddenAchievements || []} compact />
+        <button className="tile-link" onClick={() => go('/achievements')}>Смотреть все достижения <ArrowRight size={15} /></button>
+      </div>
+    ),
+    friends: (
+      <div className="profile-tile">
+        <div className="tile-heading"><span><Users size={18} /> Друзья</span></div>
+        {data.friendsActivity.length ? (
+          <>
+            <div className="friends-stats-summary">
+              <div><b>{data.friendsActivity.length}</b><small>друзей</small></div>
+              <div><b>{data.friendsActivity.reduce((n, f) => n + f.commonFilms, 0)}</b><small>общих фильмов</small></div>
+              <div><b>{Math.floor(data.friendsActivity.reduce((n, f) => n + f.minutes, 0) / 60)}</b><small>часов у друзей</small></div>
+            </div>
+            <div className="friends-activity-list">
+              {data.friendsActivity.slice(0, 4).map(f => (
+                <button key={f.id} className="friend-activity-row" onClick={() => go('/user/' + f.id)}>
+                  <Avatar name={f.username} src={f.avatar} size={36} />
+                  <span className="friend-activity-info"><b>{f.username}</b><small>{f.watches} просмотров · {f.commonFilms} общих · {f.lastWatch ? `был(а) ${new Date(f.lastWatch).toLocaleDateString('ru-RU')}` : 'нет активности'}</small></span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : <div className="tile-empty">Добавь друзей, чтобы видеть их активность. <button onClick={() => go('/friends')}>Найти друзей →</button></div>}
+        <button className="tile-link" onClick={() => go('/friends')}>Все друзья <ArrowRight size={15} /></button>
+      </div>
+    )
+  };
+
+  return (
+    <div className="personal-profile">
+      {studioOpen && <React.Suspense fallback={<p role="status">Готовим студию оформления…</p>}><ProfileAppearanceStudio user={u} save={save} close={() => setStudioOpen(false)} /></React.Suspense>}
+      <PersonalShelves active="profile" savedCount={savedFilms.length} favoriteCount={data.films.filter(film=>data.favoriteIds.includes(film.id)).length} go={go} en={en}/>
+      <div className="personal-profile-stage">
+      <div className={`profile-cover hud-profile-cover header-style- effect-${u.profileEffect || 'none'} ${u.headerImage && u.headerStyle === 5 ? 'custom-header' : ''}`} style={u.headerImage && u.headerStyle === 5 ? { backgroundImage: `linear-gradient(120deg,rgba(10,12,18,.55),rgba(10,12,18,.2)),url(${u.headerImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} data-style={u.headerStyle || 1} data-frame={u.headerFrame || 'none'}>
+        <div className="cover-noise" />
+        <div className="cover-effect-layer" />
+        <span className="cover-label">moviemovie · ЛИЧНЫЙ КИНОПАСПОРТ</span>
+        <div className="cover-orbit">✦</div>
+        <div className="profile-cover-content">
+          <div className="cover-main">
+            <div className="cover-badges">
+              <span className="role-badge">{u.role === 'admin' ? 'АДМИНИСТРАТОР' : u.role === 'moderator' ? 'МОДЕРАТОР' : u.role === 'vip' ? 'VIP УЧАСТНИК' : 'УЧАСТНИК'}</span>
+              {u.displayTitle ? <UserTitleBadge title={u.displayTitle} /> : u.displayTitle !== null && <span className="title-badge">✦ {titleFor(u, watched.length)}</span>}
+            </div>
+            <h1 className={`profile-name name-fx-${u.nameEffect || 'none'} name-clr-${u.nameColor || 'default'}`}>{u.username}<span className="verified">✦</span></h1>
+            <p>{u.bio}</p>
+          </div>
+          <div className="cover-side">
+            <button type="button" className="avatar-edit" aria-label={en ? 'Upload avatar' : 'Загрузить аватар'} onClick={() => upload.current?.click()}>
+              <Avatar name={u.username} src={u.avatar} size={100} frame={u.avatarFrame} />
+              <span><Upload size={15} /></span>
+            </button>
+            <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => handleUpload(e.target.files?.[0])} />
+            <div className="cover-actions-bar">
+              <button className="cover-edit" onClick={() => go("/wrapped")}><Sparkles size={16} /> Итоги года</button>
+              <button className="cover-edit" onClick={() => { if (editing) setEditing(false); else setStudioOpen(true); setProfileSection('diary'); }}>{editing ? <><Check size={16} /> Готово</> : <><Pencil size={16} /> Настроить профиль</>}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      </div>
+
+      <nav className="profile-section-tabs" aria-label="Разделы профиля">{[
+        ['security', 'Способы входа', Shield], ['birthday', 'День рождения', Gift], ['diary', 'Кинодневник', BookOpen], ['pet', 'Кинопитомец и попкорн', Sparkles], ['card', 'Киновизитка', Clapperboard], ['titles', 'Титулы', Crown],
+      ].map(([id, label, Icon]) => { const TabIcon = Icon as typeof BookOpen; return <button key={String(id)} type="button" aria-pressed={profileSection === id} onClick={() => setProfileSection(String(id))}><TabIcon size={17} />{String(label)}</button>; })}</nav>
+      <PremiereProfileAwards go={go}/>
+      {profileSection === 'security' && <AccountMethodsSettings/>}
+      {profileSection === 'birthday' && <BirthdaySettings/>}
+      {profileSection === 'pet' && <React.Suspense fallback={<p role="status">Загружаем питомца…</p>}><CinemaPetStudio key={u.id} go={go} /></React.Suspense>}
+      {profileSection === 'card' && <CinemaCardStudio user={u} films={data.films} watches={data.watches} progress={data.achievementProgress} ownership={data.achievementStats} hiddenAchievements={data.hiddenAchievements} go={go} />}
+      {profileSection === 'titles' && <UserTitleStudio collection={data.titles} username={u.username} action={action} />}
+      {profileSection === 'diary' && <>
+      <ProfileTileBoard saved={u.tileOrder} editing={editing} tiles={tiles} save={tileOrder => save({ tileOrder })} onCustomize={() => setEditing(true)} />
+
+      </>}
+    </div>
+  );
+}
+
+// Both shelves use existing collection state and the shared quick-view/card actions.
+function FavoritesPage({ data, go, auth, en = false }: { data: Data; go: (s: string) => void; auth: () => void; en?: boolean }) {
+  if (!data.user) return <Gate title="Твои любимые истории" description="Войди в аккаунт, чтобы сохранять любимые фильмы, сериалы и аниме." auth={auth} />;
+  return <PersonalCollection data={data} go={go} kind="favorites" en={en} />;
+}
+function Watchlist({ data, go, auth, en = false }: { data: Data; go: (s: string) => void; auth: () => void; en?: boolean }) {
+  if (!data.user) return <Gate title="Буду смотреть" description="Войди, чтобы сохранять материалы, которые хочешь посмотреть позже." auth={auth} />;
+  return <PersonalCollection data={data} go={go} kind="saved" en={en} />;
+}
+function PersonalCollection({data,go,kind,en}:{data:Data;go:(s:string)=>void;kind:'saved'|'favorites';en:boolean}) {
+  const savedIds = new Set(data.bookmarks.map(item=>item.movieId));
+  const favoriteIds = new Set(data.favoriteIds);
+  const watched = new Set(data.watches.map(item=>item.movieId));
+  const ratings = new Map(data.ratings.map(item=>[item.movieId,item.value]));
+  const films = data.films.filter(film=>(kind==='saved'?savedIds:favoriteIds).has(film.id));
+  return <PersonalLibrary kind={kind} films={films} watched={watched} ratings={ratings} savedCount={data.films.filter(film=>savedIds.has(film.id)).length} favoriteCount={data.films.filter(film=>favoriteIds.has(film.id)).length} go={go} en={en} renderGrid={items=><FilmGrid films={items} go={go} watchedIds={watched} />} />;
+}
+
+
+function Leaderboard({ data, go }: { data: Data; go: (s: string) => void; }) {
+  const leaders = useMemo(() => getTopLeaders(data.leaderboard, 'minutes', 100), [data.leaderboard]);
+  const sections = useMemo(() => getLeaderboardSections(leaders), [leaders]);
+  const podium = getLeaderboardPodium(leaders);
+  const ownPlace = leaders.findIndex(person => person.id === data.user?.id);
+  const value = (p: Leader) => `${fmt(Math.floor(p.minutes / 60))} ч ${p.minutes % 60} мин`;
+
+  return (
+    <section className="community-cinema community-leaderboard">
+      <CommunityNavigation active="leaders" go={go}/>
+      <div className="community-ranking-stage">
+        <header className="community-intro">
+          <span className="eyebrow">ВМЕСТЕ / В МАСШТАБЕ КИНО</span>
+          <h1>Большое кино.<br/>Один <em>топ-100.</em></h1>
+          <p>Единый рейтинг по времени просмотра. От первого места до сотого — с видимыми границами топ-1, 3, 5, 10, 25 и 50.</p>
+          <div className="community-totals">
+            <div><b>{fmt(data.leaderboard.length)}</b><span>участников в рейтинге</span></div>
+            {data.user && <div><b>{ownPlace >= 0 ? '#'+(ownPlace+1) : '—'}</b><span>{ownPlace >= 0 ? 'твоё место в топ-100' : 'ты пока вне топ-100'}</span></div>}
+          </div>
+        </header>
+        <aside className="community-ranking-spotlight">
+          <span className="eyebrow">В ФОКУСЕ / ЧАСЫ ПРОСМОТРА</span>
+          {leaders[0] ? <>
+            <Avatar name={leaders[0].username} src={leaders[0].avatar} size={80} frame="gold"/>
+            <h2>{leaders[0].username}</h2><strong>{value(leaders[0])}</strong>
+            <p>Больше всего времени с кино. При равных значениях порядок определяется ID участника.</p>
+            <button type="button" className="outline-btn" onClick={()=>go('/user/'+leaders[0].id)}>Заглянуть в профиль <ArrowUpRight size={16}/></button>
+          </> : <><h2>Первая история впереди.</h2><p>В рейтинге пока нет участников.</p></>}
+        </aside>
+      </div>
+      <div className="community-rankings-workspace">
+        {podium.length > 0 && (
+          <div className={`podium ${podium.length === 1 ? 'podium-single' : ''}`} aria-label="Тройка лидеров">
+            {podium.map(({ person: p, place }) => (
+              <div key={p.id} className={`podium-person podium-${place === 1 ? 1 : place === 2 ? 0 : 2}`}>
+                <span className="podium-crown">{place === 1 ? <Crown size={22} fill="currentColor" /> : <Trophy size={18} />}</span>
+                <Avatar name={p.username} src={p.avatar} size={place === 1 ? 76 : 62} frame={place === 1 ? 'gold' : 'none'} />
+                <button type="button" className="community-podium-name" onClick={()=>go('/user/'+p.id)}>{p.username}</button><small>{titleFor({ xp: p.xp } as User, p.watches)}</small>
+                <strong>{value(p)}</strong>
+                <span className="podium-place">#{place}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="leaderboard-list-intro">
+          <div><span className="eyebrow">ОДНА ТАБЛИЦА / ВСЁ СООБЩЕСТВО</span><h2>Топ-100 зрителей</h2></div>
+          <p className="leader-result-count" role="status">Показано {leaders.length} из {data.leaderboard.length}</p>
+        </div>
+        <div className="rank-list leaderboard-rank-list">
+          <div className="rank-header"><span>МЕСТО / УЧАСТНИК</span><span>ЧАСЫ ПРОСМОТРА</span></div>
+          {sections.map(section => (
+            <section className="rank-tier" data-rank-tier={section.limit} key={section.limit} aria-labelledby={`rank-tier-${section.limit}`}>
+              <header className="rank-tier-heading">
+                <h3 id={`rank-tier-${section.limit}`}>{section.limit === 1 ? <Crown size={16}/> : <Trophy size={15}/>} Топ-{section.limit}</h3>
+                <span>{section.from === section.to ? `Место ${section.from}` : `Места ${section.from}–${section.to}`}</span>
+              </header>
+              <ol start={section.from} className="rank-tier-list" role="list">
+                {section.entries.map(({person:p,place}) => (
+                  <li className={`rank-row ${p.id === data.user?.id ? 'is-me' : ''}`} key={p.id} data-rank={place} data-user-id={p.id} aria-label={`Место ${place}: ${p.username}`}>
+                    <span className="rank-position" aria-hidden="true">{String(place).padStart(2, '0')}</span>
+                    <Avatar name={p.username} src={p.avatar} size={40} />
+                    <span className="rank-person"><b><button type="button" className="community-rank-name" onClick={()=>go('/user/'+p.id)}>{p.username}</button> {p.id === data.user?.id && <small>ТЫ</small>}</b><small>{p.role === 'admin' ? 'Администратор' : p.role === 'vip' ? 'VIP зритель' : titleFor({ xp: p.xp } as User, p.watches)}</small></span>
+                    <strong>{value(p)}</strong>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+          {leaders.length === 0 && <div className="empty-state"><Trophy size={32} /><h3>Рейтинг пока пуст</h3><p>Участники появятся здесь после регистрации.</p></div>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+function Achievements({
+  data,
+  auth,
+  go,
+}: {
+  data: Data;
+  auth: () => void;
+  go: (s: string) => void;
+}) {
+  const [expandedAch, setExpandedAch] = useState<string | null>(null);
+  const [query, setQuery] = useState(''),
+    [category, setCategory] = useState('all'),
+    [scope, setScope] = useState<'all' | 'locked' | 'unlocked' | 'maxed'>(
+      'all',
+    );
+  if (!data.user)
+    return (
+      <Gate
+        title="Собирай свою историю"
+        description="Открывай достижения, улучшай их от бронзы до платины и получай награды."
+        auth={auth}
+      />
+    );
+
+  const hiddenAwards = data.hiddenAchievements || [];
+  const unlocked =
+    hiddenAwards.length +
+    achievementDefs.filter(
+      (a) => (data.achievementProgress[a.id] ?? 0) >= a.targets[0],
+    ).length;
+  const total = achievementDefs.length + hiddenAwards.length;
+  const pct = Math.round((unlocked / total) * 100);
+  const cats = [...new Set(achievementDefs.map((a) => a.category))];
+  const visible = selectAchievements(
+    data.achievementProgress,
+    query,
+    category,
+    scope,
+  );
+  const focus = nearestAchievement(data.achievementProgress);
+  const reset = () => {
+    setQuery('');
+    setCategory('all');
+    setScope('all');
+  };
+
+  return (
+    <section className="cinema-achievements">
+      <PlayNavigation active="achievements" go={go} />
+      <div className="achievement-stage">
+        <header>
+          <span className="eyebrow">ПРОГРЕСС / ЛИЧНАЯ КОЛЛЕКЦИЯ</span>
+          <h1>
+            Не просто значки.
+            <br />
+            <em>Твой путь в кино.</em>
+          </h1>
+          <p>
+            Каждая история оставляет след. Четыре уровня обычных достижений — от
+            Бронзы до Платины — и трофеи, которые раскрываются со временем.
+          </p>
+          <div className="practice-numbers">
+            <div>
+              <b>
+                {unlocked} / {total}
+              </b>
+              <span>открыто, включая скрытые</span>
+            </div>
+            <div>
+              <b>{pct}%</b>
+              <span>коллекции</span>
+            </div>
+          </div>
+        </header>
+        <aside className="achievement-focus">
+          <span className="eyebrow">
+            {focus ? 'БЛИЖЕ К СЛЕДУЮЩЕМУ УРОВНЮ' : 'ВСЕ ОБЫЧНЫЕ УРОВНИ ОТКРЫТЫ'}
+          </span>
+          <span className="achievement-focus-icon">
+            <Trophy size={38} strokeWidth={1.3} />
+          </span>
+          <h2>{focus?.definition.name || 'Большой путь позади.'}</h2>
+          <p>
+            {focus?.definition.description ||
+              'Все обычные достижения достигли максимального уровня. Скрытые трофеи раскрываются по своим условиям.'}
+          </p>
+          {focus && (
+            <>
+              <strong>
+                {focus.value} / {focus.next}{' '}
+                <small>{focus.definition.unit}</small>
+              </strong>
+              <p>
+                Следующий уровень: {ACHIEVEMENT_TIERS[focus.tier]}. Выбран по
+                доле прогресса до следующего порога.
+              </p>
+              <button
+                className="outline-btn"
+                onClick={() => {
+                  setQuery('');
+                  setScope('all');
+                  setCategory(focus.definition.category);
+                  setExpandedAch(focus.definition.id);
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById('achievement-' + focus.definition.id)
+                      ?.focus(),
+                  );
+                }}
+              >
+                Рассмотреть достижение <ArrowUpRight size={16} />
+              </button>
+            </>
+          )}
+        </aside>
+      </div>
+      <div
+        className="achievement-library"
+        id="achievement-cabinet"
+        tabIndex={-1}
+      >
+        <aside className="achievement-tools">
+          <span className="eyebrow">СОБРАНО И ВПЕРЕДИ</span>
+          <h2>Твоя коллекция</h2>
+          <label>
+            <Search size={17} />
+            <input
+              aria-label="Найти достижение"
+              value={query}
+              placeholder="Название или условие…"
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>Состояние</span>
+            <select
+              aria-label="Состояние достижения"
+              value={scope}
+              onChange={(e) => setScope(e.target.value as typeof scope)}
+            >
+              <option value="all">Все достижения</option>
+              <option value="locked">Ещё закрыты</option>
+              <option value="unlocked">Открыты</option>
+              <option value="maxed">Платина</option>
+            </select>
+          </label>
+          <div
+            className="achievement-categories"
+            role="group"
+            aria-label="Категория достижений"
+          >
+            <button
+              type="button"
+              aria-pressed={category === 'all'}
+              onClick={() => setCategory('all')}
+            >
+              Все категории <small>{achievementDefs.length}</small>
+            </button>
+            {cats.map((cat) => (
+              <button
+                type="button"
+                key={cat}
+                aria-pressed={category === cat}
+                onClick={() => setCategory(cat)}
+              >
+                {cat}
+                <small>
+                  {achievementDefs.filter((a) => a.category === cat).length}
+                </small>
+              </button>
+            ))}
+          </div>
+          <button className="outline-btn" onClick={reset}>
+            Сбросить фильтры
+          </button>
+          <span role="status" className="practice-note">
+            Показано {visible.length} из {achievementDefs.length} обычных
+          </span>
+        </aside>
+        <div className="achievement-results">
+          <div className="rarity-guide">
+            <span>Обычная ≥50%</span>
+            <span>Необычная ≥20%</span>
+            <span>Редкая ≥10%</span>
+            <span>Эпическая ≥3%</span>
+            <span>Легендарная &lt;3%</span>
+          </div>
+          <p className="collectible-note">
+            Показана доля владельцев открытого тира, а для закрытого достижения
+            — Бронзы. Статистика обычных достижений пересчитывается по текущему
+            прогрессу; их календарные условия считаются по UTC.
+          </p>
+
+          <div className="ach-progress-outer">
+            <div className="ach-progress-inner" style={{ width: pct + '%' }} />
+          </div>
+
+          <p className="collectible-note">
+            Переворот открывает оформление уже заслуженного трофея на этом
+            устройстве. Награды и XP не начисляются повторно.
+          </p>
+          <HiddenTrophies awards={hiddenAwards} revealUserId={data.user.id} />
+
+          {cats.map((cat) => {
+            const catDefs = visible.filter((a) => a.category === cat);
+            if (!catDefs.length) return null;
+            return (
+              <div key={cat} className="ach-category-section">
+                <div className="ach-category-header">
+                  <h3>{cat}</h3>
+                  <span>
+                    {
+                      catDefs.filter(
+                        (a) =>
+                          (data.achievementProgress[a.id] ?? 0) >= a.targets[0],
+                      ).length
+                    }
+                    /{catDefs.length}
+                  </span>
+                </div>
+                <div className="achievement-grid">
+                  {catDefs.map((a) => {
+                    const {
+                      value,
+                      tier,
+                      next,
+                      percent: pctBar,
+                    } = achievementState(
+                      a.targets,
+                      data.achievementProgress[a.id] ?? 0,
+                    );
+
+                    return (
+                      <article
+                        id={'achievement-' + a.id}
+                        tabIndex={-1}
+                        className={`achievement-card ${tier ? 'unlocked' : 'locked'} ${tier === 4 ? 'maxed' : ''} achievement-level-${tier} ${expandedAch === a.id ? 'expanded' : ''}`}
+                        key={a.id}
+                      >
+                        <div className="achievement-top">
+                          <span className="achievement-icon">
+                            {tier ? (
+                              <AchievementReveal
+                                key={`${data.user!.id}:${a.id}:${tier}`}
+                                userId={data.user!.id}
+                                achievementId={a.id}
+                                tier={tier}
+                                icon={a.icon}
+                                name={`${a.name} · ${ACHIEVEMENT_TIERS[tier - 1]}`}
+                              />
+                            ) : (
+                              a.icon
+                            )}
+                          </span>
+                          <span className="achievement-tier">
+                            {tier
+                              ? `${tier === 4 ? '✦ ' : ''}${ACHIEVEMENT_TIERS[tier - 1]}`
+                              : 'ЗАКРЫТО'}
+                          </span>
+                        </div>
+                        <h3>{a.name}</h3>
+                        <p>{a.description}</p>
+                        <button
+                          type="button"
+                          className="achievement-detail-toggle"
+                          aria-label={'Уровни достижения: ' + a.name}
+                          aria-expanded={expandedAch === a.id}
+                          aria-controls={'achievement-detail-' + a.id}
+                          onClick={() =>
+                            setExpandedAch(expandedAch === a.id ? null : a.id)
+                          }
+                        >
+                          Уровни <ChevronDown size={15} />
+                        </button>
+                        <OwnershipBadge
+                          stats={
+                            data.achievementStats[a.id]?.[Math.max(0, tier - 1)]
+                          }
+                          tier={Math.max(1, tier)}
+                        />
+
+                        <div className="achievement-progress">
+                          <div>
+                            <span>
+                              {Math.min(value, next)} / {next} {a.unit}
+                            </span>
+                            <b>
+                              {tier === 4
+                                ? 'Максимальный уровень'
+                                : `Следующий: ${ACHIEVEMENT_TIERS[tier]}`}
+                            </b>
+                          </div>
+                          <div className="bar-track">
+                            <i style={{ width: `${pctBar}%` }} />
+                          </div>
+                        </div>
+
+                        <div className="tier-dots">
+                          {a.targets.map((t, i) => (
+                            <span
+                              key={t}
+                              className={value >= t ? 'filled' : ''}
+                            >
+                              {['I', 'II', 'III', 'IV'][i]}
+                            </span>
+                          ))}
+                        </div>
+
+                        {expandedAch === a.id && (
+                          <div
+                            className="ach-detail"
+                            id={'achievement-detail-' + a.id}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="ach-tiers-detail">
+                              {a.targets.map((t, i) => (
+                                <div
+                                  key={i}
+                                  className={`ach-tier-row ${value >= t ? 'done' : ''}`}
+                                >
+                                  <span>{ACHIEVEMENT_TIERS[i]}</span>
+                                  <b>
+                                    {t} {a.unit}
+                                  </b>
+                                  {value >= t ? (
+                                    <Check size={14} />
+                                  ) : (
+                                    <small>
+                                      {Math.max(0, t - value)} осталось
+                                    </small>
+                                  )}
+                                  <OwnershipBadge
+                                    stats={data.achievementStats[a.id]?.[i]}
+                                    tier={i + 1}
+                                    compact
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              className="outline-btn small"
+                              onClick={() =>
+                                go(
+                                  a.id === 'archaeologist'
+                                    ? '/catalog?category=' +
+                                        encodeURIComponent('Фильм') +
+                                        '&year=before1960'
+                                    : a.id === 'serial_completion'
+                                      ? '/catalog?category=' +
+                                        encodeURIComponent('Сериал')
+                                      : '/catalog',
+                                )
+                              }
+                            >
+                              <Compass size={14} /> Открыть каталог
+                            </button>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {!visible.length && (
+            <div className="empty-state">
+              <h3>Таких достижений не нашли</h3>
+              <p>
+                Измени состояние, категорию или запрос. Открытые скрытые трофеи
+                показаны отдельно.
+              </p>
+              <button className="outline-btn" onClick={reset}>
+                Показать все достижения
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Friends({ data, action, auth, go, openChat }: { data: Data; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; auth: () => void; go: (s: string) => void; openChat: (id: number) => void; }) {
+  if (!data.user) return <Gate title="Кино лучше вместе" description="Находи единомышленников, делись фильмами и собирай своё сообщество." auth={auth} />;
+  return <><CommunityDirectory key={data.user.id} viewerId={data.user.id} people={data.people} relations={data.friends} go={go} action={action} openChat={openChat} avatar={person=><Avatar name={person.username} src={person.avatar} size={56}/>} /><UpcomingBirthdays key={data.friends.map(f => `${f.id}:${f.status}`).join(',')} go={go}/></>;
+}
+
+
+function Games({
+  films,
+  action,
+  user,
+  auth,
+  go,
+}: {
+  go: (href: string) => void;
+  films: FilmType[];
+  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
+  user: User | null;
+  auth: () => void;
+}) {
+  const [mode, setMode] = useState<(typeof gameModes)[number] | null>(null);
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [gameError, setGameError] = useState('');
+  const gameErrorRef = useRef<HTMLParagraphElement>(null);
+  const finishingGame = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle');
+  const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
+  const make = (id: string) => {
+    if (finishingGame.current) return;
+    setGameError('');
+    const roundQuestions = buildPracticeRound(films, id);
+    if (!roundQuestions.length) {
+      setGameError(
+        'Для этого режима недостаточно данных: нужны четыре разных ответа на каждый вопрос. Попробуй другой режим.',
+      );
+      requestAnimationFrame(() => gameErrorRef.current?.focus());
+      return;
+    }
+    setQuestions(roundQuestions);
+    setMode(gameModes.find((g) => g.id === id) || null);
+    setRound(0);
+    setScore(0);
+    setChoice(null);
+    setSaved('idle');
+  };
+  const saveResult = async () => {
+    if (!user || finishingGame.current || saved === 'saved') return;
+    finishingGame.current = true;
+    setSaving(true);
+    try {
+      const ok = await action(
+        { action: 'game', game: mode?.id, score },
+        'Результат тренировки сохранён',
+      );
+      setSaved(ok ? 'saved' : 'failed');
+    } catch {
+      setSaved('failed');
+    } finally {
+      finishingGame.current = false;
+      setSaving(false);
+    }
+  };
+
+  const next = async () => {
+    if (finishingGame.current) return;
+    if (round === 4) {
+      await saveResult();
+      setRound(5);
+    } else {
+      setRound((value) => value + 1);
+      setChoice(null);
+    }
+  };
+
+  return (
+    <section className="cinema-games">
+      <PlayNavigation active="games" go={go} />
+      {gameError && (
+        <p
+          className="practice-error"
+          ref={gameErrorRef}
+          tabIndex={-1}
+          role="alert"
+        >
+          {gameError}
+        </p>
+      )}
+      <GameLobby start={make} busy={saving} />
+      {mode && (
+        <PracticeDialog close={() => setMode(null)} label={mode.name}>
+          <span className="eyebrow">
+            {mode.icon} {mode.name.toUpperCase()}
+          </span>
+
+          {round < 5 && questions[round] ? (
+            <>
+              <div className="game-counter" aria-live="polite">
+                <span>ВОПРОС {round + 1} / 5</span>
+                <b>{score} ОЧКОВ</b>
+              </div>
+              <div className="game-progress">
+                <i style={{ width: `${(round + 1) * 20}%` }} />
+              </div>
+
+              {questions[round].poster && (
+                <PosterThumb
+                  movieId={questions[round].movieId}
+                  src={questions[round].poster}
+                  alt="Загадочный постер"
+                  imgClassName="game-poster"
+                  wrapStyle={{ display: 'block' }}
+                />
+              )}
+
+              <h2>{questions[round].question}</h2>
+
+              <div className="game-options">
+                {questions[round].options.map((option, i) => (
+                  <button
+                    key={i}
+                    disabled={choice !== null}
+                    className={
+                      choice !== null
+                        ? option === questions[round].correct
+                          ? 'correct'
+                          : choice === option
+                            ? 'incorrect'
+                            : ''
+                        : ''
+                    }
+                    onClick={() => {
+                      if (choice !== null) return;
+                      setChoice(option);
+                      if (option === questions[round].correct)
+                        setScore(score + 1);
+                    }}
+                  >
+                    <span>{String.fromCharCode(65 + i)}</span>
+                    {option}
+                    {choice !== null && option === questions[round].correct && (
+                      <Check size={18} />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {choice !== null && (
+                <div className="game-next">
+                  <span>
+                    {choice === questions[round].correct
+                      ? 'Верно! Ты знаешь своё кино ✨'
+                      : 'Не совсем. Но теперь ты знаешь ответ!'}
+                  </span>
+                  <button
+                    className="primary-btn small"
+                    disabled={saving}
+                    onClick={next}
+                  >
+                    {round === 4 ? 'Результат' : 'Следующий вопрос'}{' '}
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="game-result">
+              <span>🏆</span>
+              <h2>Игра окончена!</h2>
+              <p>
+                Ты ответил правильно на <b>{score} из 5</b> вопросов.
+              </p>
+              <div className="result-points">{score} / 5</div>
+              {!user && <p>Войди, чтобы сохранять результаты тренировок.</p>}
+              {user && (
+                <p role="status">
+                  {saved === 'saved'
+                    ? 'Результат сохранён. XP за тренировку не начисляется.'
+                    : saved === 'failed'
+                      ? 'Результат не сохранён. Можно повторить отправку.'
+                      : 'Сохраняем результат…'}
+                </p>
+              )}
+              {saved === 'failed' && (
+                <button
+                  type="button"
+                  className="outline-btn"
+                  disabled={saving}
+                  onClick={saveResult}
+                >
+                  {saving ? 'Сохраняем…' : 'Повторить сохранение'}
+                </button>
+              )}
+              <button className="primary-btn" onClick={() => make(mode.id)}>
+                <RotateCcw size={17} /> Сыграть ещё
+              </button>
+              <button
+                className="text-link"
+                onClick={() => {
+                  setMode(null);
+                  if (!user) auth();
+                }}
+              >
+                {user ? 'К другим играм' : 'Войти в аккаунт'}
+              </button>
+            </div>
+          )}
+        </PracticeDialog>
+      )}
+    </section>
+  );
+}
+
+function MovieForm({
+  film,
+  mode = 'edit',
+  suggestion,
+  suggestions = [],
+  close,
+  action,
+  onSaved,
+  notify
+}: {
+  film: FilmType | null;
+  mode?: 'edit' | 'suggest';
+  suggestion?: MovieSuggestion;
+  suggestions?: MovieSuggestion[];
+  close: () => void;
+  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
+  notify: (s: string) => void;
+  onSaved: (id: number) => Promise<void>;
+}) {
+  const initial: Partial<FilmType> & { endYear?: number | null; ongoing?: boolean } = suggestion
+    ? { ...suggestion.material, title: suggestion.title, year: suggestion.year, genre: suggestion.genre, category: suggestion.category }
+    : film || {};
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pending = useRef(false);
+  const [uploading, setUploading] = useState(false);
+  const uploadPending = useRef(false);
+  const dirty = useRef(false);
+  const requestClose = () => { if (!pending.current && !uploadPending.current && (!dirty.current || window.confirm('Закрыть форму? Несохранённые изменения будут потеряны.'))) close(); };
+  useEffect(() => {
+    const element = dialog.current!;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    element.showModal();
+    return () => { element.close(); document.body.style.overflow = overflow; };
+  }, []);
+  const [trailerUploading,setTrailerUploading] = useState(false);
+  const [form, setForm] = useState({
+    title: initial.title || '',
+    originalTitle: initial.originalTitle || '',
+    description: initial.description || '',
+    category: initial.category || 'Фильм',
+    genre: initial.genre || '',
+    studio: initial.studio || '',
+    year: initial.year || new Date().getFullYear(),
+    ageRating: initial.ageRating || '',
+    endYear: initial.endYear ?? '',
+    ongoing: initial.ongoing ?? false,
+    duration: initial.duration || 90,
+    episodes: initial.episodes || 0,
+    mood: initial.mood || '',
+    poster: initial.poster || '',
+    backdrop: initial.backdrop || '',
+    watchUrl: initial.watchUrl || '',
+    playbackUrl: initial.playbackUrl || '',
+    trailerUrl: initial.trailerUrl || '',
+    director: initial.director || '',
+    cast: initial.cast || '',
+    franchise: initial.franchise || '',
+    festivalRecognized: initial.festivalRecognized || false,
+    country: initial.country || ''
+  });
+
+  const [busy, setBusy] = useState(false);
+
+  const isSeries =
+    form.category.toLowerCase().includes('сериал') ||
+    form.category.toLowerCase().includes('series');
+
+  const field = (
+    key: keyof typeof form,
+    value: string | number | boolean
+  ) => {
+    dirty.current = true;
+    setForm(v => ({ ...v, [key]: value }));
+  };
+
+  const uploadImage = async (kind: 'poster' | 'backdrop', file?: File) => {
+    if (!file || uploadPending.current || pending.current) return;
+    if (file.size > 4 * 1024 * 1024) { setError('Максимальный размер изображения — 4 МБ'); return; }
+    uploadPending.current = true; setUploading(true); setError('');
+    const fd = new FormData(); fd.append('file', file);
+    fd.append('kind', mode === 'suggest' ? kind === 'poster' ? 'suggestionPoster' : 'suggestionBackdrop' : kind);
+    try {
+      const response = await fetch('/api/upload', { method: 'POST', body: fd });
+      const result = await response.json();
+      if (!response.ok || !result.url) throw new Error(result.error || 'Ошибка загрузки');
+      field(kind, result.url);
+      notify('Изображение загружено');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Ошибка загрузки'); }
+    finally { uploadPending.current = false; setUploading(false); }
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (pending.current || uploadPending.current) return;
+
+    if (isSeries && !form.ongoing && form.endYear !== '') {
+      if (Number(form.endYear) < Number(form.year)) {
+        notify('Год окончания не может быть меньше года начала');
+        return;
+      }
+    }
+
+    pending.current = true;
+    setBusy(true); setError('');
+
+    const material = { ...form, endYear: isSeries && !form.ongoing && form.endYear !== '' ? Number(form.endYear) : null, ongoing: isSeries ? form.ongoing : false };
+    try {
+      if (mode === 'suggest') {
+        const ok = await action({ action: 'suggestMovie', ...material, comment }, 'Предложение отправлено на рассмотрение 🎬');
+        if (ok) close();
+        else setError('Предложение не отправлено. Проверь поля и сообщение сервера; введённые данные сохранены в форме.');
+        return;
+      }
+      const response = await fetch('/api/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(suggestion ? { action: 'approveSuggestion', id: suggestion.id, material } : { action: 'movieSave', id: film?.id, ...material })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.error || 'Ошибка сохранения материала');
+        return;
+      }
+
+      notify(suggestion ? 'Предложение принято, материал опубликован' : film ? 'Материал обновлён' : 'Материал опубликован');
+
+      close();
+
+      if (result.movieId) {
+        await onSaved(result.movieId);
+      } else {
+        notify('Сервер не вернул ID материала. Обнови каталог.');
+      }
+    } catch {
+      setError('Ошибка соединения с сервером. Данные остались в форме, попробуй ещё раз.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+
+  const uploadTrailer = async (file?: File) => {
+    if (!file || uploadPending.current || pending.current) return;
+    if (!['video/mp4', 'video/webm'].includes(file.type) || !file.size || file.size > MAX_TRAILER_BYTES) {
+      notify('Нужен MP4 или WebM, от 1 байта до 40 МБ');
+      return;
+    }
+    uploadPending.current = true;
+    setTrailerUploading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/trailers', {
+        method: 'POST', headers: { 'Content-Type': file.type }, body: file,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.url) throw new Error(result.error || 'Ошибка загрузки');
+      field('trailerUrl', result.url);
+      notify('Трейлер загружен. Сохрани материал.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Не удалось загрузить трейлер');
+    } finally {
+      uploadPending.current = false;
+      setTrailerUploading(false);
+    }
+  };
+  return (
+    <dialog className="material-editor-dialog" ref={dialog} aria-labelledby="material-editor-title" onCancel={event => { event.preventDefault(); requestClose(); }} onClick={event => { if (event.target === event.currentTarget) requestClose(); }}>
+      <div
+        className="glass-modal editor-modal"
+        onClick={e => e.stopPropagation()}
+      >
+        <button type="button" aria-label="Закрыть форму материала" className="modal-close" disabled={busy || uploading || trailerUploading} onClick={requestClose}>
+          <X size={20} />
+        </button>
+
+        <span className="eyebrow">{mode === 'suggest' ? 'ТВОЯ ИДЕЯ ДЛЯ КАТАЛОГА' : 'КУРАТОР КАТАЛОГА'}</span>
+        <h2 id="material-editor-title">{mode === 'suggest' ? 'Предложить кино' : suggestion ? 'Проверка предложения' : film ? 'Редактировать историю' : 'Новая история'}</h2>
+        <p>{mode === 'suggest' ? 'Заполни карточку как для каталога. После одобрения она станет материалом, а ты получишь уведомление. Одновременно — до 5 заявок.' : suggestion ? `Заявка от ${suggestion.author?.username || 'пользователя'}. Исправь данные перед публикацией. Материал и решение сохранятся вместе.` : 'Поля со звёздочкой обязательны.'}</p>
+        {suggestion && !suggestion.material && <p className="suggestion-legacy">Это старая краткая заявка. Дополните обязательные поля — повторно отправлять её не нужно.</p>}
+        {mode === 'suggest' && suggestions.length > 0 && <details className="my-suggestions"><summary>Мои предложения · {suggestions.filter(s => s.status === 'pending').length} на рассмотрении</summary>{suggestions.slice(0, 20).map(s => <div key={s.id}><b>{s.title} · {s.year}</b><span>{s.status === 'pending' ? 'На рассмотрении' : s.status === 'approved' ? 'Принято' : 'Отклонено'}</span>{s.reviewReason && <p>{s.reviewReason}</p>}{s.movieId && <a href={`/movie/${s.movieId}`}>Открыть материал →</a>}</div>)}</details>}
+        <details className="material-preview"><summary>Предпросмотр карточки</summary><div><MaterialCover film={form} preview={false} className="editor-cover" alt="Предпросмотр постера" /><section><h3>{form.title || 'Название материала'}</h3><small>{form.category} · {form.year} · {form.duration} мин</small><p>{form.description || 'Здесь появится описание'}</p></section></div></details>
+
+        <form onSubmit={submit} className="editor-form">
+          <fieldset disabled={busy || uploading || trailerUploading} className="material-fields">
+
+          <div className="form-two">
+            <label>
+              Название *
+              <input
+                required minLength={2} maxLength={150}
+                value={form.title}
+                onChange={e => field('title', e.target.value)}
+              />
+            </label>
+
+            <label>
+              Оригинальное название
+              <input
+                maxLength={200}
+                value={form.originalTitle}
+                onChange={e => field('originalTitle', e.target.value)}
+              />
+            </label>
+          </div>
+
+          <label>
+            Описание *
+            <textarea
+              required
+              rows={3} maxLength={3000} aria-label="Описание материала"
+              value={form.description}
+              onChange={e => field('description', e.target.value)}
+            />
+          </label>
+
+          <div className="form-three">
+            <label>
+              Категория *
+              <select
+                value={form.category}
+                onChange={e => field('category', e.target.value)}
+              >
+                {categories.slice(1).map(c => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              {isSeries ? 'Год начала' : 'Год выпуска'}
+              <input
+                type="number"
+                required
+                min="1888"
+                max="2100"
+                value={form.year}
+                onChange={e => field('year', Number(e.target.value))}
+              />
+            </label>
+
+            <label>
+  Возрастной рейтинг
+  <input
+    type="text"
+    value={form.ageRating}
+    onChange={e => field('ageRating', e.target.value)}
+    placeholder="Например, 16+"
+    maxLength={3}
+    pattern="[0-9]{1,2}\+"
+    title="Введите возрастной рейтинг в формате 0+, 6+, 12+, 16+ или 18+"
+  />
+</label>
+
+            <label>
+              Минуты
+              <input
+                type="number"
+                min="1" max="10000" required
+                value={form.duration}
+                onChange={e => field('duration', Number(e.target.value))}
+              />
+            </label>
+
+            <label>
+              Серии
+              <input
+                type="number"
+                min="0" max="100000" disabled={!isSeries}
+                value={form.episodes}
+                onChange={e => field('episodes', Number(e.target.value))}
+              />
+            </label>
+          </div>
+
+          {isSeries && (
+            <div className="series-period-fields">
+              <label className="series-ongoing-toggle">
+                <input
+                  type="checkbox"
+                  checked={form.ongoing}
+                  onChange={e => field('ongoing', e.target.checked)}
+                />
+                <span>Выходит сейчас</span>
+              </label>
+
+              {!form.ongoing && (
+                <label>
+                  Год окончания
+                  <input
+                    type="number"
+                    min={form.year}
+                    max="2100"
+                    value={form.endYear}
+                    placeholder="Например, 2024"
+                    onChange={e =>
+                      field(
+                        'endYear',
+                        e.target.value === '' ? '' : Number(e.target.value)
+                      )
+                    }
+                  />
+                  <small className="label-help">
+                    Оставь пустым, если год окончания неизвестен
+                  </small>
+                </label>
+              )}
+            </div>
+          )}
+
+          <div className="form-two">
+            <label>
+              Настроение
+              <select
+                value={form.mood}
+                onChange={e => field('mood', e.target.value)}
+              >
+                <option value="">Без настроения</option>
+                {form.mood && !CATALOG_MOODS.some(item => item.id === form.mood) && <option value={form.mood}>{CATALOG_MOODS.find(item => item.id === parseCatalogMood(form.mood))?.label || form.mood}</option>}
+                {CATALOG_MOODS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className="form-two">
+            <label>
+              Жанры (через запятую)
+              <input
+                maxLength={200}
+                value={form.genre}
+                onChange={e => field('genre', e.target.value)}
+              />
+            </label>
+
+            <label>
+              Студия
+              <input
+                value={form.studio}
+                onChange={e => field('studio', e.target.value)}
+                placeholder="Warner Bros / MAPPA / Pixar"
+              />
+            </label>
+          </div>
+
+          <div className="form-two">
+            <label>
+              Режиссёр
+              <input
+                value={form.director}
+                onChange={e => field('director', e.target.value)}
+              />
+            </label>
+
+            <label>
+              Страна
+              <input
+                value={form.country}
+                onChange={e => field('country', e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="form-two">
+            <label>Франшиза<input value={form.franchise} maxLength={150} onChange={e => field('franchise', e.target.value)} placeholder="Marvel" /><small>Точное название. Для «Адвоката Marvel» укажи Marvel.</small></label>
+            <label className="movie-festival-toggle"><input type="checkbox" checked={form.festivalRecognized} onChange={e => field('festivalRecognized', e.target.checked)} />Фестивальное кино<small>Редакционная отметка об участии или наградах на фестивалях.</small></label>
+          </div>
+
+          <label>
+            Актёры
+            <textarea value={form.cast} maxLength={4000} onChange={e => field('cast', e.target.value)} placeholder="Том Харди, Киллиан Мёрфи, Эмили Блант" />
+            <small>Имена через запятую или с новой строки. Используются для кино-визиток.</small>
+          </label>
+
+          <div className="form-two">
+            <label>
+              Внешняя ссылка «Где посмотреть ещё»
+              <input
+                type="url"
+                value={form.watchUrl}
+                onChange={e => field('watchUrl', e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="material-player-field">
+            <label htmlFor="material-playback-url">Источник просмотра на сайте</label>
+            <input id="material-playback-url" type="url" maxLength={4096} value={form.playbackUrl} onChange={e => field('playbackUrl', e.target.value)} placeholder="HTTPS: видео VK, Rutube или прямой MP4" aria-describedby="material-playback-help" />
+            <small id="material-playback-help">Отдельно от трейлера и внешней ссылки. Только свои видео или контент с разрешением на показ. Вставляйте ссылку, не HTML-код. Видео хранится у источника; ссылка будет доступна посетителям. Не используйте секретные или временные персональные ссылки.</small>
+            {form.playbackUrl && <small role="status">{playbackSource(form.playbackUrl) ? `Источник распознан: ${playbackSource(form.playbackUrl)!.provider}. Подключается только после согласия зрителя.` : 'Неподдерживаемый источник. Нужна ссылка на видео VK, Rutube или прямой MP4.'}</small>}
+          </div>
+
+          <div className="material-trailer-field">
+            <label htmlFor="material-trailer-url">Трейлер</label>
+            <input id="material-trailer-url" aria-describedby="material-trailer-help" type="url" value={form.trailerUrl} maxLength={4096} onChange={e => field('trailerUrl', e.target.value)} placeholder="HTTPS: MP4/WebM, YouTube, Rutube или VK embed" />
+            <small id="material-trailer-help">Отдельно от ссылки на фильм. На компьютере — короткий предпросмотр без звука; на телефоне — кнопка «Трейлер». Rutube/VK открываются по кнопке, без фоновой загрузки.</small>
+            {mode !== 'suggest' && <label className="upload-button">
+              {trailerUploading ? 'Загрузка трейлера…' : 'Загрузить MP4 / WebM (до 40 МБ)'}
+              <input type="file" accept="video/mp4,video/webm" disabled={trailerUploading} aria-label="Загрузить трейлер" onChange={e => {
+                const file = e.target.files?.[0]; e.target.value = ''; void uploadTrailer(file);
+              }} />
+            </label>}
+          </div>
+          <label>
+            Обложка *
+            <span className="label-help">
+              URL или загрузи файл
+            </span>
+
+            <div className="upload-input">
+              <input
+                required
+                value={form.poster}
+                onChange={e => field('poster', e.target.value)}
+                placeholder="https://... или загрузить →"
+              />
+
+              <label className="upload-button">
+                <Upload size={17} />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={e => void uploadImage('poster', e.target.files?.[0])}
+                />
+              </label>
+            </div>
+          </label>
+
+          <label>
+            Фоновое изображение
+            <span className="label-help">
+              URL или загрузи файл
+            </span>
+
+            <div className="upload-input">
+              <input
+                type="text"
+                value={form.backdrop}
+                onChange={e => field('backdrop', e.target.value)}
+                placeholder="https://... или загрузить фон →"
+              />
+
+              <label
+                className="upload-button"
+                title="Загрузить фон"
+              >
+                <Upload size={17} />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={e => void uploadImage('backdrop', e.target.files?.[0])}
+                />
+              </label>
+            </div>
+          </label>
+
+          {mode === 'suggest' && <label>Комментарий для редакции<textarea maxLength={1000} rows={3} value={comment} onChange={e => { dirty.current = true; setComment(e.target.value); }} placeholder="Почему стоит добавить или что нужно проверить (не публикуется в описании)" /></label>}
+          </fieldset>
+          {error && <p className="material-form-error" role="alert">{error}</p>}
+          {uploading && <p role="status">Загружаем изображение…</p>}
+          <button
+            className="primary-btn auth-submit"
+            disabled={busy || uploading || trailerUploading}
+          >
+            {busy ? 'Сохранение…' : mode === 'suggest' ? 'Отправить предложение' : suggestion ? 'Одобрить и открыть материал' : 'Сохранить материал'}
+            <Check size={17} />
+          </button>
+
+        </form>
+      </div>
+    </dialog>
+  );
+}
+
+function ViewUserProfile({ userId, data, go, action, openChat, auth }: { userId: number; data: Data; go: (s: string) => void; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; openChat: (id: number) => void; auth: () => void; }) {
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const relationship = data.friends.find(f=>(f.fromId===userId && f.toId===data.user?.id)||(f.toId===userId && f.fromId===data.user?.id));
+  const relationshipKey = `${relationship?.id || ''}:${relationship?.status || ''}`;
+  const retry = () => { setLoading(true); setReload(n=>n+1); };
+  const changeFriendship = async () => {
+    if (busy || !profile) return;
+    setBusy(true);
+    try {
+      const incoming = profile.friendship.status==='pending' && profile.friendship.direction==='incoming';
+      if (await action(incoming ? {action:'friendAccept',id:profile.friendship.id} : {action:'friend',userId},incoming?'Заявка принята':'Заявка отправлена')) setReload(n=>n+1);
+    } finally { setBusy(false); }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/profile?id=' + userId, { signal: controller.signal, cache: 'no-store' }).then(async response => {
+      if (!response.ok) throw new Error(response.status===404 ? 'Пользователь не найден' : 'Не удалось загрузить профиль. Попробуй ещё раз.');
+      const snapshot = await response.json();
+      if (!controller.signal.aborted) { setProfile(snapshot.profile ? snapshot : null); setError(snapshot.profile ? '' : 'Пользователь не найден'); }
+    }).catch(error => { if (!controller.signal.aborted) { setProfile(null); setError(error instanceof Error ? error.message : 'Не удалось загрузить профиль'); } }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [userId, data.user?.id, relationshipKey, reload]);
+
+  if (loading) return <div className="empty-state" role="status"><h3>Загрузка профиля…</h3></div>;
+  if (!profile) return <div className="empty-state" role="alert"><h3>{error || 'Не удалось загрузить профиль'}</h3><button className="outline-btn" onClick={retry}>Повторить</button><button className="primary-btn" onClick={() => go('/friends')}>Назад к друзьям</button></div>;
+
+  const p = profile.profile;
+  const s = profile.stats;
+  const level = s.level;
+
+  const commonFilms = profile.commonFilms ?? 0;
+  const commonFilmForm = new Intl.PluralRules('ru').select(commonFilms);
+
+  return (
+    <section className="public-profile community-cinema community-public-profile" aria-label="Профиль участника">
+      <PublicBirthday userId={userId}/>
+      <CommunityNavigation active="profile" go={go}/>
+      <button className="back-link" onClick={() => go('/friends')}>← Назад к друзьям</button>
+
+      <div className="community-profile-stage">
+      <div className={`profile-cover header-style- effect-${p.profileEffect || 'none'} ${p.headerImage && p.headerStyle === 5 ? 'custom-header' : ''}`} style={p.headerImage && p.headerStyle === 5 ? { backgroundImage: `linear-gradient(120deg,rgba(10,12,18,.55),rgba(10,12,18,.2)),url(${p.headerImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} data-style={p.headerStyle || 1} data-frame={p.headerFrame || 'none'}>
+        <div className="cover-noise" />
+        <div className="cover-effect-layer" />
+        <span className="cover-label">moviemovie · ПРОФИЛЬ УЧАСТНИКА</span>
+        <div className="cover-orbit">✦</div>
+        <div className="profile-cover-content">
+          <Avatar name={p.username} src={p.avatar} size={90} frame={p.avatarFrame} />
+          <div className="cover-identity">
+            <div className="cover-badges">
+              <span className="role-badge">{p.role === 'admin' ? 'АДМИНИСТРАТОР' : p.role === 'moderator' ? 'МОДЕРАТОР' : p.role === 'vip' ? 'VIP УЧАСТНИК' : 'УЧАСТНИК'}</span>
+              {p.displayTitle ? <UserTitleBadge title={p.displayTitle} /> : p.displayTitle !== null && <span className="title-badge">✦ {progressionTitle(s.uniqueFilms)}</span>}
+            </div>
+            <h1 className={`profile-name name-fx-${p.nameEffect || 'none'} name-clr-${p.nameColor || 'default'}`}>{p.username}</h1>
+            <p>{p.bio}</p>
+          </div>
+          <div className="cover-actions">
+            {profile.friendship.status === 'accepted' ? (
+              <>
+                <button className="cover-edit" onClick={() => openChat(p.id)}><MessageCircle size={16} /> Написать</button>
+                <button className="cover-edit" onClick={() => go('/chat')}><Send size={16} /> Чат</button>
+                <button className="cover-edit" onClick={() => go("/compare/" + p.id)}><Zap size={16} /> Кино-Баттл</button>
+              </>
+            ) : profile.friendship.status === 'pending' ? (
+              profile.friendship.direction === 'incoming' ? <button className="cover-edit" disabled={busy} onClick={changeFriendship}><UserPlus size={16}/>Принять заявку</button> : <span className="cover-edit" role="status">⏳ Заявка отправлена</span>
+            ) : !profile.isSelf && data.user ? (
+              <button className="cover-edit" disabled={busy} onClick={changeFriendship}><UserPlus size={16} /> Добавить в друзья</button>
+            ) : !data.user ? (
+              <button className="cover-edit" onClick={auth}>Войти</button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <aside className="community-profile-connection">
+          {data.user && !profile.isSelf && (
+            <div className="profile-tile common-films-tile">
+              <span className="eyebrow">МЕЖДУ ВАМИ</span><h3 className="tile-heading"><span><Heart size={18} /> Кино-связь</span></h3>
+              <div className="common-films-visual">
+                <Avatar name={data.user.username} src={data.user.avatar} size={50} />
+                <div className="common-heart"><Heart size={20} fill="var(--accent)" /></div>
+                <Avatar name={p.username} src={p.avatar} size={50} />
+              </div>
+              <p className="common-count">У вас <b>{commonFilms}</b> {commonFilmForm === 'one' ? 'общий фильм' : commonFilmForm === 'few' ? 'общих фильма' : 'общих фильмов'}.</p>
+              <p className="public-compatibility-label">Индекс сходства по текущим данным: <b>{profile.compatibility}%</b></p><div className="public-compatibility-track" aria-hidden="true"><i style={{width:`${Math.min(100, Math.max(0, profile.compatibility || 0))}%`}} /></div>
+              {profile.friendship.status==='accepted' && <button type="button" className="outline-btn" onClick={()=>go('/compare/'+p.id)}>Сравнить вкусы <ArrowUpRight size={16}/></button>}
+            </div>
+          )}
+      {(!data.user || profile.isSelf) && <div className="profile-tile"><span className="eyebrow">ЗРИТЕЛЬСКИЙ ПОЧЕРК</span><h2>Кино оставляет след.</h2><p>Истории, оценки и жанры — личный маршрут зрителя, а не соревнование вкусов.</p><button type="button" className="outline-btn" onClick={()=>go(profile.isSelf?'/profile':'/friends')}>{profile.isSelf?'Мой кинодневник':'Найти своих людей'} <ArrowUpRight size={16}/></button></div>}
+      </aside>
+      </div>
+      <nav className="public-profile-jump-links" aria-label="В профиле участника"><a href="#friend-overview">Обзор <ChevronDown size={13}/></a><a href="#friend-cinema">Киновкусы <ChevronDown size={13}/></a><a href="#friend-history">Последние просмотры <ChevronDown size={13}/></a></nav>
+      <div className="community-public-chapters"><span className="eyebrow">ЗРИТЕЛЬ КРУПНЫМ ПЛАНОМ</span><h2>Истории и привычки</h2><p>Просмотры, жанры и оценки участника — в одном кадре.</p></div>
+      <div className="public-profile-diary" id="friend-overview" tabIndex={-1}>
+        <PublicCinemaPet key={p.id} userId={p.id} />
+        <div className="profile-level-row">
+          <div className="level-card">
+            <div className="level-emblem"><Zap size={23} fill="currentColor" /></div>
+            <div>
+              <span>УРОВЕНЬ {level} · {progressionTitle(s.uniqueFilms)}</span>
+              <div className="level-track" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin={0} aria-valuemax={500} aria-valuenow={(p.xp || 0) % 500}><i style={{ width: `${((p.xp || 0) % 500) / 5}%` }} /></div>
+              <small>{fmt(p.xp || 0)} XP</small>
+            </div>
+          </div>
+          <div className="profile-mini-stat"><Trophy size={21} /><b>{s.totalRatings}</b><small>оценок</small></div>
+          <div className="profile-mini-stat"><Flame size={21} /><b>{s.activeDays}</b><small>активных дней</small></div>
+        </div>
+
+        <div className="profile-columns" id="friend-cinema" tabIndex={-1}>
+          <div className="profile-column" data-public-column="numbers">
+            <div className="profile-tile community-public-statistics" data-public-panel="stats">
+              <h3 className="tile-heading"><span><BarChart3 size={18} /> Развернутая статистика</span></h3>
+              <div className="profile-stats-grid expanded-stats">
+                <div><span className="stat-icon"><Clapperboard size={18} /></span><b>{s.totalWatches}</b><small>просмотров</small></div>
+                <div><span className="stat-icon amber"><Clock3 size={18} /></span><b>{Math.floor(s.totalMinutes / 60)}ч {s.totalMinutes % 60}м</b><small>времени</small></div>
+                <div><span className="stat-icon pink-icon"><Star size={18} /></span><b>{s.totalRatings}</b><small>оценок</small></div>
+                <div><span className="stat-icon green"><MessageCircle size={18} /></span><b>{s.totalComments}</b><small>отзывов</small></div>
+                <div><span className="stat-icon"><Bookmark size={18} /></span><b>{s.totalBookmarks}</b><small>в списке</small></div>
+                <div><span className="stat-icon amber"><TrendingUp size={18} /></span><b>{s.totalWatches > 0 ? Math.round(s.totalMinutes / s.totalWatches) : 0}м</b><small>ср. время</small></div>
+                <div><span className="stat-icon green"><Zap size={18} /></span><b>{p.xp}</b><small>опыт XP</small></div>
+                <div><span className="stat-icon pink-icon"><Flame size={18} /></span><b>{s.activeDays}</b><small>активных дней</small></div>
+              </div>
+            </div>
+
+            <div className="profile-tile" data-public-panel="categories">
+              <h3 className="tile-heading"><span><Layers3 size={18} /> Распределение по категориям</span></h3>
+              <div className="category-bars">
+                {!s.categories.some(c => c.count > 0) && <div className="tile-empty">Распределение появится после первого просмотра.</div>}
+                {s.categories.filter(c => c.count > 0).map((c, i) => (
+                  <div className="category-bar" key={c.name}>
+                    <div><span>{c.name}</span><b>{c.count} ({Math.floor(c.minutes / 60)}ч)</b></div>
+                    <div className="bar-track"><i style={{ width: `${s.totalWatches ? Math.min(100, c.count / s.totalWatches * 100) : 0}%`, background: ['#a78bfa', '#67d8c7', '#f8b687', '#f490bc', '#88acff', '#f9d37d'][i % 6] }} /></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="profile-column" data-public-column="stories">
+            <div className="profile-tile public-genres-panel" data-public-panel="genres">
+              <h3 className="tile-heading"><span><Sparkles size={18} /> Жанровые предпочтения</span></h3>
+              <p className="public-panel-caption">Доля просмотров с жанром. У одной истории их может быть несколько.</p>
+              <div className="top-genres-list">
+                {!s.topGenres.length && <div className="tile-empty">Пока нет просмотров для определения жанров.</div>}
+                {s.topGenres.map(g => (
+                  <div className="top-genre-item" key={g.genre}>
+                    <span>{g.genre}</span>
+                    <div className="bar-track"><i style={{ width: `${Math.min(100, g.count / Math.max(1, s.totalWatches) * 100)}%` }} /></div>
+                    <b>{Math.round(g.count / Math.max(1, s.totalWatches) * 100)}%</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="profile-tile public-ratings-panel" data-public-panel="ratings">
+              <h3 className="tile-heading"><span><TrendingUp size={18} /> Лучшее из просмотренного</span></h3>
+              <div className="history-list">
+                {[...profile.ratings].sort((a, b) => b.value - a.value).slice(0, 5).map((r) => (
+                  <button key={r.movieId} onClick={() => go('/movie/' + r.movieId)}>
+                    <PosterThumb movieId={r.movieId} src={data.films.find(f => f.id === r.movieId)?.poster} alt="" />
+                    <span><b>{r.title}</b><small>Личная оценка участника</small></span>
+                    <span className="public-rating-score"><Star size={13} />{r.value.toFixed(1)}</span>
+                  </button>
+                ))}
+                {!profile.ratings.length && <div className="tile-empty">Здесь появятся любимые истории, когда участник поставит первые оценки.</div>}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="profile-tile community-public-history" id="friend-history" tabIndex={-1} data-public-panel="history">
+          <h3 className="tile-heading"><span><Clock3 size={18} /> История просмотров</span></h3>
+          {profile.recentWatches.length ? (
+            <div className="history-list">
+              {profile.recentWatches.map((w, i) => w.film && (
+                <button key={i} onClick={() => go('/movie/' + w.film!.id)}>
+                  <PosterThumb film={w.film!} movieId={w.film!.id} src={w.film!.poster} alt="" />
+                  <span><b>{w.film!.title}</b><small>{new Date(w.watchedAt).toLocaleDateString('ru-RU')} · {w.film!.category}</small></span>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+            </div>
+          ) : <div className="tile-empty">Дневник пока чист. Первые отмеченные просмотры появятся здесь.</div>}
+        </div>
+
+      </div>
+    </section>
+  );
+}
+
+function ChatPage({ data, go, auth, initialPeer }: { data: Data; go: (s: string) => void; auth: () => void; initialPeer: number | null; }) {
+  if (!data.user) return <Gate title="Общайся с друзьями" description="Войди, чтобы писать друзьям и делиться впечатлениями." auth={auth} />;
+  return <CinemaChat key={`${data.user.id}:${initialPeer}`} initialPeer={initialPeer} viewerId={data.user.id} people={data.people} relations={data.friends} films={data.films} go={go} avatar={(person,size)=><Avatar name={person.username} src={person.avatar} size={size}/>} poster={film=><PosterThumb film={film} movieId={film.id} src={film.poster} alt=""/>}/>;
+}
+
+function ChatDrawer({ peerId, data, go, close }: { peerId: number; data: Data; go: (s: string) => void; close: () => void; }) {
+  if (!data.user) return null;
+  return <CinemaChatDrawer key={`${data.user.id}:${peerId}`} peerId={peerId} close={close} viewerId={data.user.id} people={data.people} relations={data.friends} films={data.films} go={go} avatar={(person,size)=><Avatar name={person.username} src={person.avatar} size={size}/>} poster={film=><PosterThumb film={film} movieId={film.id} src={film.poster} alt=""/>}/>;
+}
+
+function ComparePage({ data, compareId, go, auth }: { data: Data; compareId: number; go: (s: string) => void; auth: () => void; }) {
+  if (!data.user) return <Gate title="Битва вкусов" description="Войди, чтобы сравнить свои вкусы с друзьями." auth={auth} />;
+  return <CinemaComparison viewer={data.user} compareId={compareId} ratings={data.ratings} films={data.films} go={go} avatar={(person,size)=><Avatar name={person.username} src={person.avatar} size={size}/>} poster={film=><PosterThumb film={film} movieId={film.id} src={film.poster} alt=""/>}/>;
+}
+
+/* ============================================
+   moviemovie WRAPPED 2.0 + SHARE STUDIO
+============================================ */
+
+function WrappedPage({
+  data,
+  go,
+  auth,
+}: {
+  data: Data;
+  go: (s: string) => void;
+  auth: () => void;
+}) {
+  if (!data.user) {
+    return (
+      <Gate
+        title="Итоги Киногода"
+        description="Твой год в кино заслуживает отдельной истории. Войди в аккаунт, чтобы увидеть персональный Wrapped."
+        auth={auth}
+      />
+    );
+  }
+
+  return <CinemaYear key={data.user.id} go={go} />;
+}
+
+function CollabLists({ data, go, action, auth }: { data: Data; go: (s: string) => void; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; auth: () => void; }) {
+  if (!data.user) return <Gate title="Совместные подборки" description="Создавай списки и выбирай фильмы вместе с друзьями." auth={auth} />;
+  return <CollaborativeCollections films={data.films} lists={data.lists || []} go={go} action={action} />;
+}
+
+function WatchRoom({ roomId, data, go, auth }: { roomId: string; data: Data; go: (s: string) => void; auth: () => void; }) {
+  const params=useSearchParams();
+  const movieId=Number(params.get('movie'))||null;
+  if (!data.user) return <Gate title="Локальный кинозал" description="Войди, чтобы подготовить плеер. Синхронный просмотр пока недоступен." auth={auth} />;
+  return <CinemaLocalRoom key={`${data.user.id}:${roomId}:${movieId}`} roomId={roomId} movieId={movieId} films={data.films} viewer={data.user} go={go}/>;
+}
+
+function AboutAdmin({ data, go }: { data: Data; go: (s: string) => void; }) {
+  if (data.user?.role !== 'admin') return <div className="gate"><LockKeyhole size={40} /><h1>Только для администраторов</h1><p>Этот раздел содержит закрытую документацию проекта.</p><button className="primary-btn" onClick={() => go('/')}>На главную</button></div>;
+
+  const stats = [
+    { icon: '🎬', label: 'Материалов в каталоге', value: data.films.length },
+    { icon: '👥', label: 'Зарегистрированных участников', value: data.people.length },
+    { icon: '👁️', label: 'Всего просмотров', value: data.leaderboard.reduce((n, p) => n + p.watches, 0) },
+    { icon: '⭐', label: 'Поставлено оценок', value: data.leaderboard.reduce((n, p) => n + p.ratings, 0) },
+    { icon: '💬', label: 'Комментариев', value: data.comments.length },
+    { icon: '🏆', label: 'Активных челленджей', value: data.challenges.filter((c: any) => c.current).length },
+    { icon: '✉️', label: 'Сообщений в чате', value: '-' },
+    { icon: '🤝', label: 'Дружеских связей', value: data.leaderboard.length }
+  ];
+
+  const sections = [
+    { id: 'catalog', icon: <Film size={20} />, color: 'violet', title: 'Каталог материалов', subtitle: 'Хранилище всего контента проекта', items: ['12+ материалов в стартовом каталоге', '6 категорий: Фильм, Сериал, Мультфильм, Мультсериал, Аниме-сериал, Аниме-фильм', 'Поиск по названию, жанру, режиссёру, описанию', 'Фильтры: год, жанр, минимальный рейтинг, категория', 'Сортировка: популярные, по рейтингу, новые, старые', 'Рейтинговые цвета карточек: золото (8.5+), бирюза (7+), синий (5+), красный', 'Счётчик уникальных просмотров страниц материала', 'Поле «Серии» для сериалов и аниме', 'Тег настроения (mood) для фильтров', 'Кнопка «Добавить материал» в каталоге для admin/moderator'] },
+    { id: 'auth', icon: <Shield size={20} />, color: 'amber', title: 'Система аккаунтов', subtitle: 'Многоуровневая авторизация и роли', items: ['Регистрация по email + пароль (bcryptjs, стойкость 12)', 'Вход через Telegram Login Widget (NEXT_PUBLIC_TELEGRAM_BOT_NAME)', 'OAuth Яндекс (authorization code flow)', 'Сессии: подписанные JWT, httpOnly cookie, 30 дней', '5 ролей: Гость → Посетитель → VIP → Модератор → Администратор', 'Дополнительный титул по статистике (Легенда экрана, Мастер кадров...)', 'Защита маршрутов: requireAuth на клиенте, проверка роли на сервере', 'Telegram ID привязывается к аккаунту без email'] },
+    { id: 'profile', icon: <Users size={20} />, color: 'blue', title: 'Личный кабинет', subtitle: 'Кастомизируемый профиль с прогрессией', items: ['5 уникальных шаблонов шапки профиля', '4 рамки аватара: Золото (500 XP), Неон (1500 XP), Аметист (2500 XP)', '4 рамки шапки профиля с теми же условиями', 'Загрузка аватара: JPG, PNG, WebP до 4 МБ', 'Перетаскиваемые живые виджеты (drag and drop)', '5 виджетов: Статистика, Категории, История, Достижения, Друзья', 'XP-система: 500 XP = 1 уровень', 'Начисление XP: просмотр +35, оценка +10, комментарий +15; игры — тренировочные, без XP', 'Прогресс-бар уровня в профиле', 'Отображение стрика активных дней'] },
+    { id: 'social', icon: <Users size={20} />, color: 'green', title: 'Социальные функции', subtitle: 'Сообщество, дружба и общение', items: ['Система друзей: заявки, принятие, отклонение', 'Личный чат: переписка между друзьями в реальном времени', 'SSE-инвалидации для обновления переписки', 'Поделиться фильмом в чате (прикреплённая карточка)', 'Плавающий Chat Drawer из любого места сайта', 'Страница сравнения /compare/:id — «Кино-Баттл»', 'Просмотр публичных профилей: /user/:id', 'Процент кино-совместимости (алгоритм: просмотры + оценки + жанры)', 'Уведомления: ответ на комментарий, лайк, заявка в друзья, рекомендация', 'Рекомендация фильма другу из карточки или чата', 'Счётчик непрочитанных сообщений в навигации'] },
+    { id: 'stats', icon: <BarChart3 size={20} />, color: 'pink', title: 'Статистика и аналитика', subtitle: 'Детальная картина активности', items: ['Общее количество просмотров, уникальных историй, часов', 'Разбивка по 6 категориям материалов с минутами', 'Топ-жанры пользователя с прогресс-барами', 'История просмотров с датами и деталями', 'Лидерборд: 6 метрик (часы, просмотры, стрик, XP, оценки, игры)', 'Пьедестал почёта с визуализацией трёх лидеров', 'Статистика активности друзей в профиле', 'Общие фильмы с конкретным другом', 'Сравнение оценок: споры и совпадения', 'Итоги месяца (Monthly Wrap-Up)', 'Итоги года moviemovie Wrapped (9 глав)'] },
+    { id: 'games', icon: <Gamepad2 size={20} />, color: 'violet', title: 'Мини-игры', subtitle: '16 режимов в тематике кино', items: ['Угадай по сюжету — описание → название', 'Год премьеры — выбор из 4 вариантов', 'Кто режиссёр — режиссёр фильма', 'Жанровый детектив — жанр по названию', 'Угадай по постеру — название по обложке', 'Хронометраж — длительность фильма', 'Карта кино — страна производства', 'Оригинальное название — перевод названия', 'Тип истории — категория материала', 'Рейтинговая битва — у кого оценка выше', '🟩 Кино-Вордли — угадай по подсказкам', '🔡 Поле Чудес — по буквам', '🔀 Анаграмма — собери буквы', '🤥 Две правды, одна ложь — найди фальшивый факт', '⏳ Хроно-Слайдер — хронология фильмов', '🧩 Кино-Связи — группы по признаку', '5 вопросов за сессию, история тренировок без XP'] },
+    { id: 'gamification', icon: <Trophy size={20} />, color: 'amber', title: 'Геймификация', subtitle: 'Достижения, челленджи, прогрессия', items: ['33 достижения: Бронза, Серебро, Золото и Платина', 'Тиры открываются прогрессивно по порогу прогресса', 'Ежемесячные челленджи — по 3–5 на каждый месяц года', 'Разнообразие: жанровые, категорийные, социальные, ночные, скоростные', 'Прогресс-бар челленджа с процентом выполнения', 'Страница /challenges с навигацией по всем 12 месяцам', 'Сводная панель: выполнено / XP заработано / всего закрыто', 'Season Pass с миссиями', 'Коллаборативные подборки с голосованием'] },
+    { id: 'discovery', icon: <Compass size={20} />, color: 'blue', title: 'Виджеты и контент', subtitle: 'Умные рекомендации и память', items: ['Кино-День: тематический фильтр по дате календаря', '«В этот день» — ретроспектива просмотров и юбилеев фильмов', 'Виджет «Капсула времени» — случайный день из истории', 'Итоги прошлого месяца в профиле', 'Рулетка материалов — анимированный выбор случайного фильма', 'Пульс недели: лучший, худший, новинка, высокий рейтинг', 'Лента «Что сейчас смотрят» по просмотрам', 'Лента «Свежие находки» по году', 'Похожие фильмы на странице материала по жанру', 'Виджет челленджей на главной', 'Сезонный Pass-виджет'] },
+    { id: 'tech', icon: <BarChart3 size={20} />, color: 'green', title: 'Техническая архитектура', subtitle: 'Стек и устройство системы', items: ['Next.js 16 App Router — SSR + клиентские компоненты', 'PostgreSQL + Drizzle ORM — типобезопасные запросы', '31 таблица БД: users, movies, watches, ratings, comments, reactions, bookmarks, friendships, notifications, messages, challenges...', 'JWT-сессии: jose + httpOnly cookie', 'bcryptjs для паролей (стойкость 12)', 'Единый интерфейс moviemovie на React', 'REST API: /api/auth, /api/data, /api/action, /api/chat, /api/profile, /api/upload, /api/visit, /api/oauth', 'Загрузка изображений в Supabase Storage; в PostgreSQL только URL', 'Подсчёт совместимости: взвешенный алгоритм (40% просмотры + 30% рейтинги + 30% жанры)', 'SSE: приватные события чата/друзей и обновления Кинопульса, восстановление соединения'] },
+    { id: 'design', icon: <Sparkles size={20} />, color: 'pink', title: 'Дизайн-система', subtitle: 'Glassmorphism + 5 тем + адаптив', items: ['Шрифт Inter (Google Fonts): 400–900', 'Glassmorphism: backdrop-filter blur(40px) saturate(1.5) на всех поверхностях', 'CSS-переменные: --bg, --surface, --surface2, --surface3, --border, --accent...', '5 тем: Тёмная, Светлая, Розовая, Фиолетовая, Жёлтая', 'Акцент сохраняется в localStorage + синхронизируется с профилем', 'CSS-анимации: pulse-glow, toast-in, orbit-spin, flyUp, loading', 'Адаптивность: 4 брейкпоинта (1300/1050/760/520px)', 'Компактный сайдбар на планшете (68px), drawer на мобиле', 'Стили рейтинга: золото/бирюза/синий/красный на рамках постеров', 'Рамки аватара с box-shadow свечением', 'Drag & drop для виджетов профиля (native HTML5)'] },
+  ];
+
+  const roles = [
+    { role: 'Гость', icon: '🌐', access: 'Просмотр главной, каталога, карточек материалов' },
+    { role: 'Посетитель', icon: '👤', access: 'Все функции + профиль, оценки, комментарии, достижения, друзья, чат, игры' },
+    { role: 'VIP', icon: '💎', access: 'Всё что посетитель + приоритет в поддержке и особый значок' },
+    { role: 'Модератор', icon: '🛡️', access: 'Всё + добавление и редактирование материалов в каталоге' },
+    { role: 'Администратор', icon: '👑', access: 'Полный доступ + удаление материалов, управление ролями, страница О проекте' }
+  ];
+
+  const techStack = [
+    { label: 'Framework', value: 'Next.js 16 App Router', sub: 'React 19 + TypeScript 5' },
+    { label: 'Database', value: 'PostgreSQL 16', sub: 'Drizzle ORM 0.45' },
+    { label: 'Auth', value: 'JWT + bcryptjs', sub: 'jose, Telegram, Яндекс OAuth' },
+    { label: 'Styling', value: 'Custom CSS + Tailwind', sub: 'Inter + glassmorphism' },
+    { label: 'Storage', value: 'Supabase Storage', sub: 'В БД только URL' },
+    { label: 'State', value: 'React useState + REST', sub: 'Polling interval 4s' }
+  ];
+
+  return (
+    <div className="about-page">
+      <div className="about-hero">
+        <div className="about-hero-bg" />
+        <div className="about-hero-content">
+          <div className="about-logo"><Clapperboard size={32} strokeWidth={2.2} /><span>movie<b>{"//"}</b>go</span></div>
+          <span className="eyebrow"><LockKeyhole size={12} /> ДОКУМЕНТАЦИЯ ПРОЕКТА · ТОЛЬКО ДЛЯ АДМИНИСТРАТОРОВ</span>
+          <h1>Movie<span>{"//"}</span>Go</h1>
+          <p className="about-tagline">Полноценная платформа для ведения личного киноархива с социальными функциями, геймификацией и глубокой статистикой</p>
+          <div className="about-hero-meta"><span>Версия 2.0</span><span>·</span><span>2026 год</span><span>·</span><span>Next.js 16</span><span>·</span><span>PostgreSQL</span></div>
+        </div>
+      </div>
+
+      <div className="about-live-stats">
+        <div className="als-header"><span className="eyebrow"><Globe2 size={13} /> LIVE-СТАТИСТИКА СИСТЕМЫ</span></div>
+        <div className="als-grid">
+          {stats.map((s, i) => (
+            <div className="als-card" key={i}>
+              <span className="als-icon">{s.icon}</span>
+              <div>
+                <b>{typeof s.value === 'number' ? new Intl.NumberFormat('ru-RU').format(s.value) : s.value}</b>
+                <small>{s.label}</small>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="about-sections">
+        <div className="about-section-label"><span className="eyebrow"><GitBranch size={13} /> ФУНКЦИОНАЛЬНЫЕ МОДУЛИ</span></div>
+        <div className="as-grid">
+          {sections.map(sec => (
+            <div className={`as-card as-${sec.color}`} key={sec.id}>
+              <div className="as-card-head"><div className={`as-icon as-icon-${sec.color}`}>{sec.icon}</div><div><h3>{sec.title}</h3><p>{sec.subtitle}</p></div></div>
+              <ul className="as-list">{sec.items.map((item, i) => <li key={i}><Check size={12} />{item}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="about-roles">
+        <div className="about-section-label"><span className="eyebrow"><Shield size={13} /> СИСТЕМА РОЛЕЙ</span></div>
+        <div className="roles-table">
+          <div className="roles-header"><span>Роль</span><span>Доступ</span></div>
+          {roles.map((r, i) => (
+            <div className="roles-row" key={i}>
+              <div className="role-cell"><span>{r.icon}</span><div><b>{r.role}</b></div></div>
+              <div className="role-access">{r.access}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="about-stack">
+        <div className="about-section-label"><span className="eyebrow"><BarChart3 size={13} /> ТЕХНИЧЕСКИЙ СТЕК</span></div>
+        <div className="stack-grid">
+          {techStack.map((t, i) => <div className="stack-card" key={i}><small>{t.label}</small><b>{t.value}</b><span>{t.sub}</span></div>)}
+        </div>
+      </div>
+
+      <div className="about-accounts">
+        <div className="about-section-label"><span className="eyebrow"><Globe2 size={13} /> АККАУНТ В <span className="brand-name">moviemovie</span></span></div>
+        <p>Создай аккаунт через регистрацию. Права редактора и модератора назначает администратор. Для входа используй собственные учётные данные.</p>
+      </div>
+
+      <div className="about-footer-note">
+        <Sparkles size={18} />
+        <div>
+          <h3>moviemovie — это живой проект</h3>
+          <p>Архитектура модульная и расширяемая. Каждый компонент задокументирован тегами [SECTION:NAME] для удобного поиска и редактирования. БД управляется Drizzle ORM — добавление новых таблиц через <code>npx drizzle-kit push</code>.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WatchRoomLobby({ data, go, action, auth }: { data: Data; go: (s: string) => void; action: (p: Record<string, unknown>) => Promise<boolean>; auth: () => void; }) {
+  if (!data.user) return <Gate title="Локальный кинозал" description="Войди, чтобы выбрать фильм и подготовить плеер. Общая комната и синхронизация пока не реализованы." auth={auth} />;
+  return <CinemaRoomLobby key={data.user.id} films={data.films} viewer={data.user} people={data.people} relations={data.friends} go={go} action={action} avatar={person=><Avatar name={person.username} src={person.avatar} size={36}/>} />;
+}
+
+function ChallengesPage({
+  data,
+  go,
+  action,
+  auth,
+}: {
+  data: Data;
+  go: (s: string) => void;
+  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
+  auth: () => void;
+}) {
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().getUTCMonth() + 1,
+  );
+  const [challengeScope, setChallengeScope] = useState<'all' | 'todo' | 'done'>(
+    'all',
+  );
+  const months = [
+    'Январь',
+    'Февраль',
+    'Март',
+    'Апрель',
+    'Май',
+    'Июнь',
+    'Июль',
+    'Август',
+    'Сентябрь',
+    'Октябрь',
+    'Ноябрь',
+    'Декабрь',
+  ];
+  const currentMonth = new Date().getUTCMonth() + 1;
+
+  if (!data.user)
+    return (
+      <Gate
+        title="Испытания ждут"
+        description="Войди, чтобы принять вызов и заработать XP за каждый челлендж."
+        auth={auth}
+      />
+    );
+
+  const monthChallenges = data.challenges.filter(
+    (c: any) => c.month === selectedMonth,
+  );
+  const filtered = monthChallenges.filter(
+    (c: any) =>
+      challengeScope === 'all' ||
+      (challengeScope === 'done' ? c.completed : !c.completed),
+  );
+  const focus = data.challenges
+    .filter((c: any) => c.current && !c.completed && c.target > 0)
+    .sort(
+      (a: any, b: any) =>
+        b.progress / b.target - a.progress / a.target ||
+        String(a.id).localeCompare(String(b.id)),
+    )[0];
+  const totalCurrent = data.challenges.filter((c: any) => c.current).length;
+  const completedCurrent = data.challenges.filter(
+    (c: any) => c.current && c.completed,
+  ).length;
+  const totalXP = data.challenges
+    .filter((c: any) => c.completed)
+    .reduce((n: number, c: any) => n + c.xpReward, 0);
+
+  return (
+    <section className="cinema-challenges">
+      <PlayNavigation active="challenges" go={go} />
+      <div className="challenge-stage">
+        <header>
+          <span className="eyebrow">ПРОГРЕСС / КАЛЕНДАРЬ ВПЕЧАТЛЕНИЙ</span>
+          <h1>
+            У месяца
+            <br />
+            <em>свой сюжет.</em>
+          </h1>
+          <p>
+            Не список обязательств, а повод открыть новую историю. Календарь,
+            условия и твой реальный прогресс — перед глазами.
+          </p>
+          <div className="practice-numbers">
+            <div>
+              <b>
+                {completedCurrent} / {totalCurrent}
+              </b>
+              <span>выполнено сейчас</span>
+            </div>
+            <div>
+              <b>{data.challenges.length}</b>
+              <span>испытаний в календаре</span>
+            </div>
+          </div>
+        </header>
+        <aside className="challenge-focus">
+          <span className="eyebrow">
+            {focus ? 'В ЭТОМ МЕСЯЦЕ' : 'ТЕКУЩИЙ МЕСЯЦ'}
+          </span>
+          <span className="achievement-focus-icon">
+            <Flame size={38} strokeWidth={1.3} />
+          </span>
+          <h2>
+            {focus?.title ||
+              (totalCurrent
+                ? 'Все текущие испытания закрыты.'
+                : 'Свободный маршрут.')}
+          </h2>
+          <p>
+            {focus?.description ||
+              'Выбирай другой месяц или продолжай смотреть кино в своём ритме.'}
+          </p>
+          {focus && (
+            <strong>
+              {focus.progress} / {focus.target}
+            </strong>
+          )}
+          <button
+            className="outline-btn"
+            onClick={() => {
+              setSelectedMonth(currentMonth);
+              setChallengeScope('all');
+              requestAnimationFrame(() =>
+                document.getElementById('challenge-calendar')?.focus(),
+              );
+            }}
+          >
+            К текущему месяцу <ArrowUpRight size={16} />
+          </button>
+        </aside>
+      </div>
+      <div className="challenge-overview">
+        <div className="challenge-overview-card">
+          <span className="challenge-ov-icon">🔥</span>
+          <div>
+            <b>
+              {completedCurrent} / {totalCurrent}
+            </b>
+            <small>выполнено в этом месяце</small>
+          </div>
+        </div>
+        <div className="challenge-overview-card">
+          <span className="challenge-ov-icon">⚡</span>
+          <div>
+            <b>{totalXP} XP</b>
+            <small>заработано за все челленджи</small>
+          </div>
+        </div>
+        <div className="challenge-overview-card">
+          <span className="challenge-ov-icon">🏆</span>
+          <div>
+            <b>{data.challenges.filter((c: any) => c.completed).length}</b>
+            <small>челленджей закрыто</small>
+          </div>
+        </div>
+        <div className="challenge-overview-card">
+          <span className="challenge-ov-icon">📅</span>
+          <div>
+            <b>{data.challenges.length}</b>
+            <small>доступно за весь год</small>
+          </div>
+        </div>
+      </div>
+
+      <p className="collectible-note">
+        Редкость и процент выполнения рассчитаны среди всех зарегистрированных
+        пользователей за{' '}
+        {data.challenges[0]?.year || new Date().getUTCFullYear()} год. Повторные
+        записи одного участника не увеличивают процент.
+      </p>
+
+      <div className="challenge-calendar" id="challenge-calendar" tabIndex={-1}>
+        <aside className="challenge-month-index">
+          <span className="eyebrow">ВЕСЬ ГОД / UTC</span>
+          <h2>Двенадцать глав</h2>
+          <div
+            className="challenge-month-tabs"
+            role="group"
+            aria-label="Месяц челленджей"
+          >
+            {months.map((m, i) => (
+              <button
+                type="button"
+                aria-pressed={selectedMonth === i + 1}
+                key={i}
+                className={`challenge-month-tab ${selectedMonth === i + 1 ? 'active' : ''} ${i + 1 === currentMonth ? 'current' : ''}`}
+                onClick={() => setSelectedMonth(i + 1)}
+              >
+                <span className="month-num">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                {m}
+                {i + 1 === currentMonth && (
+                  <span className="month-now">сейчас</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </aside>
+        <section
+          className="challenge-month-content"
+          aria-label="Испытания выбранного месяца"
+        >
+          <header>
+            <div>
+              <span className="eyebrow">
+                {data.challenges[0]?.year || new Date().getUTCFullYear()}
+              </span>
+              <h2>{months[selectedMonth - 1]}</h2>
+            </div>
+            <span role="status">
+              {filtered.length} / {monthChallenges.length}
+            </span>
+          </header>
+          <div
+            className="challenge-scope"
+            role="group"
+            aria-label="Состояние челленджей"
+          >
+            {(
+              [
+                ['all', 'Все испытания'],
+                ['todo', 'Не выполнены'],
+                ['done', 'Выполнены'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={challengeScope === id}
+                onClick={() => setChallengeScope(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="challenge-grid">
+            {filtered.length ? (
+              filtered.map((c: any) => {
+                const pct = c.target
+                  ? Math.min(100, Math.round((c.progress / c.target) * 100))
+                  : 0;
+                return (
+                  <div
+                    className={`challenge-card ${c.completed ? 'challenge-done' : ''} ${c.current ? 'challenge-active' : ''}`}
+                    key={c.id}
+                  >
+                    <div className="challenge-card-top">
+                      <span className="challenge-card-icon">{c.icon}</span>
+                      <div className="challenge-card-reward">
+                        <Zap size={13} /> +{c.xpReward} XP
+                      </div>
+                    </div>
+                    <h3>{c.title}</h3>
+                    <p>{c.description}</p>
+                    <OwnershipBadge stats={c.community} completed />
+                    {(c.filterGenre || c.filterCategory) && (
+                      <div className="challenge-req-hint">
+                        <b>Смотреть:</b>{' '}
+                        {c.filterGenre ? `Жанр «${c.filterGenre}»` : ''}
+                        {c.filterGenre && c.filterCategory ? ' и ' : ''}
+                        {c.filterCategory
+                          ? `Категория «${c.filterCategory}»`
+                          : ''}
+                      </div>
+                    )}
+                    <div className="challenge-progress-section">
+                      <div className="challenge-progress-header">
+                        <span>
+                          {c.progress} / {c.target}
+                        </span>
+                        <b>{pct}%</b>
+                      </div>
+                      <div className="challenge-track">
+                        <i style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                    {c.completed ? (
+                      <div className="challenge-badge">
+                        <CheckCircle2 size={16} /> Выполнено!
+                      </div>
+                    ) : c.current ? (
+                      <div className="challenge-status-row">
+                        <div className="challenge-status">
+                          <Flame size={14} /> Активный
+                        </div>
+                        <button
+                          className="challenge-catalog-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            go(challengeCatalogPath(c));
+                          }}
+                        >
+                          <Compass size={13} /> В каталог
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="challenge-status muted">
+                        <CalendarDays size={14} /> {months[c.month - 1]}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="challenge-empty">
+                <p>
+                  {monthChallenges.length
+                    ? 'Под этот фильтр испытаний нет.'
+                    : `В ${months[selectedMonth - 1].toLowerCase()} пока нет челленджей.`}
+                </p>
+                {challengeScope !== 'all' && (
+                  <button
+                    className="outline-btn"
+                    onClick={() => setChallengeScope('all')}
+                  >
+                    Показать все испытания
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </section>
+  );
+}

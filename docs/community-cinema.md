@@ -20,7 +20,7 @@ Existing profile failure/retry, relationship refresh, chat and comparison action
 
 ## Validation
 
-- `tests/community-directory.test.ts`: viewer exclusion, ID deduplication, direction-sensitive scopes, unrelated-pair isolation, search intersections and immutability.
+- `tests/unit/community-directory.test.ts`: viewer exclusion, ID deduplication, direction-sensitive scopes, unrelated-pair isolation, search intersections and immutability.
 - `test:community-cinema:browser`: actual production app against a marker-guarded disposable local PostgreSQL database. Creates only its own short-lived users, relationship and movie fixtures and cleans them up. Real send/accept, failed-action retry, search/reset/scopes, chat/profile/comparison navigation, one hours-based top-100, all seven disjoint rank bands, sparse/large snapshots (0–150 people), cap/order/continuous numbering/no duplicates/current-viewer place, empty snapshots, guest boundaries, no automatic watches. Geometry matrix: five themes × eight widths × three routes. Screenshots outside Git: `/tmp/mm-community-cinema-screenshots`.
 - Existing regression suites remain separate: public profiles (including five cover skins, long identities, full-history common count and retry), ranking library, homepage community, shared responsive UI.
 

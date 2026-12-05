@@ -27,11 +27,11 @@ Selection is pure, non-mutating and deduplicates ownership by movie ID. Rating-s
 
 ## Files and verification
 
-- `src/components/personal-cinema.tsx`: shared shelf navigation, manual saved-story entry, owned-library workspace.
-- `src/components/personal-cinema.css`: scoped responsive compositions, preserving feature colors and cover customization.
+- `src/components/profile/personal-cinema.tsx`: shared shelf navigation, manual saved-story entry, owned-library workspace.
+- `src/components/profile/personal-cinema.css`: scoped responsive compositions, preserving feature colors and cover customization.
 - `src/lib/personal-library.ts`: pure filtering/sorting helper.
-- `tests/personal-library.test.ts`: source-only selection, intersections, personal/public rating distinction, deterministic order and non-mutation checks.
-- `tests/integration/browser-personal-cinema.mjs`: marker-guarded isolated production-browser verification; wired into CI as `test:personal:browser`. Real own/peer collection fixtures, mutations/rollback, profile text persistence, guest/empty states, focus and five themes × eight widths × three pages. Screenshots live outside Git in `/tmp/mm-personal-screenshots`.
+- `tests/unit/personal-library.test.ts`: source-only selection, intersections, personal/public rating distinction, deterministic order and non-mutation checks.
+- `tests/browser/browser-personal-cinema.mjs`: marker-guarded isolated production-browser verification; wired into CI as `test:personal:browser`. Real own/peer collection fixtures, mutations/rollback, profile text persistence, guest/empty states, focus and five themes × eight widths × three pages. Screenshots live outside Git in `/tmp/mm-personal-screenshots`.
 
 The public-profile regression's old 1480px canvas expectation is updated to the already-shipped 1720px cinema shell. The old assertion no longer described the current app; the overflow, content bounds, all cover skins, actions and privacy checks remain in the suite. GitHub's latest PR25 annotations identify this suite as failing; the new changes still require a fresh remote run after publication.
 

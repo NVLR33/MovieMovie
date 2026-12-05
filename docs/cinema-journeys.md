@@ -23,7 +23,7 @@ A visual redesign of the existing `/world` and `/showtimes` routes, with shared 
 
 ## Verification
 
-- Unit coverage in `tests/cinema-journeys.test.ts`: grouping by provider ID, cinema/address separation, delimiter-safe keys, filters, stable chronological ordering, immutable snapshots and real atlas selection counts/co-productions/unknowns.
+- Unit coverage in `tests/unit/cinema-journeys.test.ts`: grouping by provider ID, cinema/address separation, delimiter-safe keys, filters, stable chronological ordering, immutable snapshots and real atlas selection counts/co-productions/unknowns.
 - `test:journeys:browser`: actual production app, a marker-guarded disposable local database, and intercepted deterministic schedule responses. Covers atlas auth gate, country deep links including unknowns, co-productions, personal/catalog/unseen/category filters, zoom/reset/keyboard navigation, pagination, quick-view state retention, city/date/cinema/search/local-time behavior, empty/unsupported/error/partial states, and five themes × eight widths × two routes.
 - Browser tests do not request real GPS or book tickets. Schedule interception verifies presentation, not the live KudaGo service. Temporary users/movies/watches are cleaned up. Screenshots belong in `/tmp/mm-journeys-screenshots`, not Git.
 - Existing location/showtime, geography/passport, route, shell and responsive suites provide regression checks. The new browser suite is registered in CI.

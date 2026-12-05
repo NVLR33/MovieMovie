@@ -4,7 +4,7 @@ import { DEFAULT_SITE_URL } from '@/lib/brand';
 import { resolveSiteRoute } from '@/lib/site-routes';
 import type { Metadata } from 'next';
 import { getOverview, getFilmOverview, db, users, eq } from '@/lib/data';
-import MovieGoApp from '@/components/movie-go-app';
+import MovieGoApp from '@/components/app/movie-go-app';
 
 export const dynamic = 'force-dynamic';
 

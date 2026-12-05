@@ -36,12 +36,12 @@ async function main() {
     );
     assert.equal(
       reads,
-      4,
-      "20 concurrent catalogue reads share four SQL statements",
+      6,
+      "20 concurrent catalogue reads share six SQL statements (including viewer tag readiness/aggregation)",
     );
     assert(first.every((value) => value === first[0]));
     for (let i = 0; i < 20; i++) await data.getOverview();
-    assert.equal(reads, 4, "Warm catalogue reads issue no SQL");
+    assert.equal(reads, 6, "Warm catalogue reads issue no SQL");
     await fixture.query(
       "update mg_movies set title='Updated performance fixture' where id=$1",
       [movieId],
@@ -57,7 +57,7 @@ async function main() {
     );
     assert.equal(
       reads,
-      8,
+      12,
       "One invalidation loads exactly one fresh catalogue",
     );
     const film = await data.getFilmOverview(movieId!);
@@ -68,11 +68,11 @@ async function main() {
     assert.equal(await data.getFilmOverview(NaN), null);
     assert.equal(
       reads,
-      16,
+      24,
       "Detail reads use filtered queries, including not-found",
     );
     console.log(
-      "PASS performance: 40 catalogue reads reduced from 160 SQL statements to 4 (97.5%); explicit invalidation; filtered detail/not-found; no private snapshot cached. This is a query-count test, not a production latency benchmark.",
+      "PASS performance: 40 catalogue reads reduced to one six-statement load (including viewer tags); explicit invalidation; filtered detail/not-found; no private snapshot cached. This is a query-count test, not a production latency benchmark.",
     );
   } finally {
     if (movieId)

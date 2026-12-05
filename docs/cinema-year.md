@@ -19,7 +19,7 @@ The existing five canvas card designs and three PNG sizes are retained: story 10
 
 ## Validation
 
-- `tests/cinema-year.test.ts`: chapter ordering, API-aligned year range, bounded chapter entry and initial export-card mapping.
+- `tests/unit/cinema-year.test.ts`: chapter ordering, API-aligned year range, bounded chapter entry and initial export-card mapping.
 - `npm run test:year:browser`: marker-guarded isolated local database and real production app/API. Covers own-user UTC data, repeats, episodic duration, current ratings, year switching, no-data years, delayed responses, load/story retry, all nine chapters at five widths, keyboard/select behavior, nested focus/Escape, year synchronization, actual downloaded PNG signatures and dimensions for all three formats, all five card previews, export retry, route exit, guest access and no watch/XP/wallet mutations. The overview is checked in five themes at eight widths. Optional `YEAR_SCREENSHOTS=1` writes captures outside Git under `/tmp/mm-year-screenshots`.
 - Registered in the existing sequential isolated CI browser job.
 

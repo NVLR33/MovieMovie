@@ -94,9 +94,9 @@ Wheel-listener установлен **только на SVG** с `passive:false`
 
 ## Проверки
 
-- `tests/profile-appearance.test.ts`: каталог, пороги, diff, defaults, закрытые варианты,
+- `tests/unit/profile-appearance.test.ts`: каталог, пороги, diff, defaults, закрытые варианты,
   редактирование текста при ранее надетом дорогом стиле.
-- `tests/map-gestures.test.ts`: якорь масштаба, bounds, ограничения, нормализация wheel,
+- `tests/unit/map-gestures.test.ts`: якорь масштаба, bounds, ограничения, нормализация wheel,
   обе оси и полюса глобуса.
 - `npm run test:appearance:browser`: настоящая регистрация и marker-guarded одноразовая
   БД, черновик/сравнение, закрытая примерка и серверный отказ, ошибка/повтор сохранения,

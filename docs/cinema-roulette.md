@@ -33,7 +33,7 @@ The native portal dialog retains named headings, Escape/backdrop close, focus tr
 ## Verification
 
 - `npm run typecheck`
-- `npm test` (including `tests/roulette-presentation.test.ts` and the existing eligibility/history tests)
+- `npm test` (including `tests/unit/roulette-presentation.test.ts` and the existing eligibility/history tests)
 - ESLint on changed TypeScript and browser tests
 - `npm run build` with the isolated local database
 - `npm run test:roulette:browser` against that production build: actual watched/watchlist filtering and saving; no repeats; single-title, empty and guest states; all four models at 320/390/768/1440 px in light/dark themes; exact wheel pointer, triple-reel and projector result alignment; natural completion of every animation, skip, resize, preference changes, keyboard and close cleanup.

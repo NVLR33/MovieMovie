@@ -38,7 +38,7 @@ Existing friend-only server GET/POST authorization is unchanged. Guest chat/comp
 
 ## Verification
 
-- `tests/cinema-comparison.test.ts`: common-only selection, positive/finite ratings, symmetry, exact agreement thresholds, gap/ID ordering, duplicate IDs and immutability.
+- `tests/unit/cinema-comparison.test.ts`: common-only selection, positive/finite ratings, symmetry, exact agreement thresholds, gap/ID ordering, duplicate IDs and immutability.
 - `test:conversations:browser`: marker-guarded disposable PostgreSQL + production app; real send/film share/unread marking, per-recipient drafts, duplicate guard/in-flight editing, initial-load retry and failed-send preservation, nonfriend rejection, comparison scopes/search/empty/retry/quick view, native mini-chat Tab/Escape/focus/expansion, mobile contact return and guest boundaries.
 - Responsive matrix: five themes × eight widths × inbox/thread/comparison, plus eight mini-chat widths and a mobile composer/navigation boundary check. Screenshots remain outside Git: `/tmp/mm-conversations-screenshots`.
 - Existing public-profile, community-cinema and responsive-UI regressions remain separate checks.

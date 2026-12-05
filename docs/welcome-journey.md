@@ -26,7 +26,7 @@ Tabs support arrows, Home/End, roving focus and a labelled panel; next/back move
 
 ## Validation
 
-- `tests/welcome-journey.test.ts`: storage validation, bounded indices, prototype-key protection, real hint destinations, guest/deep-link/session routing decisions.
+- `tests/unit/welcome-journey.test.ts`: storage validation, bounded indices, prototype-key protection, real hint destinations, guest/deep-link/session routing decisions.
 - `npm run test:welcome:browser`: disposable marker-guarded local database; guest SSR, member delayed-data/no welcome flash, replay/skip, four interactive chapters, no action or XP/account mutations, real mood links, hint defaults/opt-in/dismiss/disable/persistence, blocked storage, native auth/focus, keyboard/reduced motion, five themes × nine widths × four panels.
 - Existing guest tests for discovery-specific content explicitly use `/discover` rather than expecting it on the new guest `/` entry. Authenticated homepage behavior is unchanged.
 - Screenshots are temporary diagnostics under `/tmp/mm-welcome-screenshots`; no generated test artifacts belong in Git.

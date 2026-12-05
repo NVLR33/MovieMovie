@@ -2,7 +2,7 @@
 
 ## Границы изменения
 
-`src/components/auth-studio.tsx` заменяет прежний встроенный AuthModal. Новый интерфейс открывается теми же действиями приложения, включая гостевые ограничения и OAuth callback. Десктопная колонка знакомит с личной киностудией; на телефоне остаётся компактная форма. Стили изолированы в `auth-studio.css`, включая портал вне `.cinema-design`, пять тем, короткий viewport, reduced motion/transparency и forced colors.
+`src/components/auth/auth-studio.tsx` заменяет прежний встроенный AuthModal. Новый интерфейс открывается теми же действиями приложения, включая гостевые ограничения и OAuth callback. Десктопная колонка знакомит с личной киностудией; на телефоне остаётся компактная форма. Стили изолированы в `auth-studio.css`, включая портал вне `.cinema-design`, пять тем, короткий viewport, reduced motion/transparency и forced colors.
 
 Серверные `/api/auth`, OAuth, подпись Telegram, httpOnly cookie, сессии и схема БД не изменены. Яндекс остаётся обычной ссылкой на `/api/oauth/yandex`, не клиентским fetch. Настройка провайдеров описана в [auth-troubleshooting.md](auth-troubleshooting.md).
 
@@ -24,7 +24,7 @@
 
 ## Проверки
 
-- `tests/auth-form.test.ts`: совместимость коротких старых паролей, UTF8-границы без усечения, имя/email, ошибочные ответы, настоящий URL/атрибуты виджета, forwarding payload, callback ownership/cleanup, blocked/no-frame/timeout.
+- `tests/unit/auth-form.test.ts`: совместимость коротких старых паролей, UTF8-границы без усечения, имя/email, ошибочные ответы, настоящий URL/атрибуты виджета, forwarding payload, callback ownership/cleanup, blocked/no-frame/timeout.
 - `npm run test:auth:browser`: production app с marker-guarded одноразовой локальной SQL-базой. Пять тем × шесть ширин × два режима, контраст основной кнопки ≥4.5:1, 320×480, клавиатура/фокус, очистка черновика, visibility/autocomplete/UTF8, постоянные OAuth-диагностики, network/malformed/20s timeout, дедупликация и запрет закрытия во время запроса. Настоящие неправильный пароль, вход, регистрация, конфликт email и httpOnly session.
 - В browser-тесте только сбои транспорта подменяются на HTTP-границе; реальные вход и регистрация идут через существующий сервер. Сценарии виджета в unit-тесте не обращаются к внешнему Telegram. `AUTH_SCREENSHOTS=1` сохраняет изображения в `/tmp/mm-auth-screenshots`, вне Git.
 - Существующая CI-регистрация `test:auth:browser` сохранена; диагностические артефакты используют общий browser-audit helper.

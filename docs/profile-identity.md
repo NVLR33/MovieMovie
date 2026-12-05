@@ -22,7 +22,7 @@ The existing **Киновизитка** and **Титулы** profile tabs now us
 
 ## Validation
 
-- `tests/profile-identity.test.ts`: filtering/counts without mutation, permanent ownership, missing viewer ranks, completed progression and empty locked collection.
+- `tests/unit/profile-identity.test.ts`: filtering/counts without mutation, permanent ownership, missing viewer ranks, completed progression and empty locked collection.
 - `npm run test:identity:browser`: production UI and real API backed by a marker-guarded isolated local database. Covers filter counts, server rejection of a locked title, failed-save retry, persisted title/automatic/hidden choices, permanent ownership after removal of history, completed collection, actual PNG downloads in all six design/format combinations, logo and encoding retry, sharing/clipboard capability boundaries, native modal focus and scroll restoration, guest access and no watch/XP/popcorn mutations. Title layout is checked in five site themes at six viewport widths; card layout is checked in dark/light at the same six widths. Optional `IDENTITY_SCREENSHOTS=1` writes captures to `/tmp/mm-identity-screenshots`, outside Git.
 - The browser suite runs sequentially in the existing isolated CI job.
 

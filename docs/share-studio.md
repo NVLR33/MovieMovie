@@ -32,7 +32,7 @@ Desktop uses a sticky preview beside controls. Tablets/phones stack the preview 
 
 ## Validation
 
-- `tests/share-card.test.ts`: safe URLs/social parameters, original/new dimensions, Unicode line breaking, escaping, self-contained assets, plot/query exclusion and all existing content types.
+- `tests/unit/share-card.test.ts`: safe URLs/social parameters, original/new dimensions, Unicode line breaking, escaping, self-contained assets, plot/query exclusion and all existing content types.
 - `npm run test:share:browser`: real production app with marker-guarded isolated SQL fixtures, no external publication. Exercises six downloaded PNG signatures/dimensions and SHA-256 equality with the preview blob, five themes × six widths × two formats, long titles, guest sharing, native modal keyboard/focus, clipboard/manual/native-share capabilities, cancellation/duplicate-send guard, PNG retry, poster/brand fallbacks, asset retry and abort during close. Sharing creates no action/watch/rating mutations.
 - Native OS share and clipboard capability boundaries are stubbed only at the browser API; artwork, UI, downloads and data loading are real.
 - Shared browser audit diagnostics and sequential CI registration are retained. Optional `SHARE_SCREENSHOTS=1` writes captures outside Git under `/tmp/mm-share-screenshots`.
