@@ -59,6 +59,10 @@ jobs:
         shell: bash
         env:
           AWS_EXECUTION_ENV: AWS_Lambda_nodejs22.x
+          # The PGlite socket fixture shares one backend; concurrent pg sessions
+          # can invalidate each other's unnamed prepared statements (26000).
+          # Serialize only this emulator's app pool, not production PostgreSQL.
+          DB_POOL_MAX: '1'
         run: |
           set -euo pipefail
           run_suite() {

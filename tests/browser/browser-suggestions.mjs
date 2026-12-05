@@ -52,7 +52,7 @@ try {
   await page.goto(base+'/admin?tab=suggestions'); await page.getByRole('region',{name:'Очередь предложений'}).waitFor(); await page.getByLabel('Поиск заявок',{exact:true}).fill(String(suffix)); assert.equal(await page.locator('.suggestion-rich-card').count(),0);
   await page.getByRole('button',{name:/^Принято /}).click(); assert.equal(await page.locator('.suggestion-rich-card').count(),1);
   // Real HTTP concurrency: replayed approvals cannot create a second film/reward.
-  const repeated=await Promise.all([1,2,3].map(()=>context.request.post(base+'/api/action',{data:{action:'approveSuggestion',id:suggestion.id}}))); for(const response of repeated) assert.equal(response.status(),200);
+  const repeated=await Promise.all([1,2,3].map(()=>context.request.post(base+'/api/action',{data:{action:'approveSuggestion',id:suggestion.id}}))); for(const response of repeated) assert.equal(response.status(),200,`Replayed approval: ${await response.text()}`);
   assert.equal((await db.query('SELECT count(*)::int n FROM mg_movies WHERE title=$1',[material.title])).rows[0].n,1);
   assert.equal((await db.query("SELECT count(*)::int n FROM mg_popcorn_ledger WHERE user_id=$1 AND kind='catalog'",[author.id])).rows[0].n,1);
   // Another proposal exercises native rejection dialog, cancellation and history.

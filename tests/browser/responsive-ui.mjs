@@ -105,8 +105,21 @@ await open('/collab');assert.equal(await page.locator('.collection-shelf').count
 await open('/profile');assert.equal(await page.locator('.cinema-pet-studio').count(),0);assert.equal(await page.locator('.cinema-studio').count(),0);assert.equal(await page.locator('.profile-tiles').count(),1);
 for(const width of widths){await page.setViewportSize({width,height:1000});await noOverflow('profile')}
 await page.setViewportSize({width:390,height:1000});await page.screenshot({path:join(artifacts, 'profile-mobile.png'),fullPage:true});
+const animeStats = page.getByRole('group', { name: 'Категория статистики', exact: true }).getByRole('button', { name: 'Аниме', exact: true });
+await animeStats.click();
+assert.equal(await animeStats.getAttribute('aria-pressed'), 'true');
 await page.getByRole('button',{name:'Кинопитомец и попкорн',exact:true}).click();await page.locator('.cinema-pet-studio').waitFor();assert.equal(await page.locator('.cinema-pet-studio').count(),1);assert.equal(await page.locator('.profile-tiles').count(),0);
 await page.getByRole('button',{name:'Кинодневник',exact:true}).click();assert.equal(await page.locator('.cinema-pet-studio').count(),0);assert.equal(await page.locator('.profile-tiles').count(),1);
+assert.equal(await animeStats.getAttribute('aria-pressed'), 'true', 'statistics selection survives section unmount/remount');
+await page.getByRole('button', { name: 'Титулы', exact: true }).click();
+assert.equal(await page.locator('.profile-tiles').count(), 0);
+await page.getByRole('button', { name: 'Кинодневник', exact: true }).click();
+assert.equal(await animeStats.getAttribute('aria-pressed'), 'true');
+await page.evaluate(() => { history.pushState(null, '', '/catalog'); window.dispatchEvent(new Event('fixture:navigate')); });
+await page.locator('.catalog-workspace').waitFor();
+await page.evaluate(() => { history.pushState(null, '', '/profile'); window.dispatchEvent(new Event('fixture:navigate')); });
+await page.locator('.profile-tiles').waitFor();
+assert.equal(await page.getByRole('group', { name: 'Категория статистики', exact: true }).getByRole('button', { name: 'Общая', exact: true }).getAttribute('aria-pressed'), 'true', 'leaving profile resets local statistics selection');
 await open('/movie/1');assert.equal(await page.locator('.cinema-atmosphere').count(),1);assert.equal(await page.locator('.cinema-atmosphere').getAttribute('aria-hidden'),'true');
 for(const width of widths){await page.setViewportSize({width,height:1000});await noOverflow('movie')}
 const reviews=page.getByRole('button',{name:'Открыть комментарии',exact:true});await reviews.click();await page.getByRole('dialog',{name:'Комментарии',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');assert.equal(await page.getByText('Секретный поворот сюжета',{exact:true}).count(),0);await page.locator('.comment-spoiler-cover').click();assert.equal(await page.getByText('Секретный поворот сюжета',{exact:true}).count(),1);await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).fill('Мой черновик');for(let i=0;i<12;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.querySelector('dialog').contains(document.activeElement)))}await page.keyboard.press('Escape');assert.equal(await page.locator('dialog').count(),0);assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.includes('комментарии')),true);await reviews.click();assert.equal(await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).inputValue(),'Мой черновик');
@@ -165,5 +178,5 @@ await page.mouse.move(0,0);await poster.dispatchEvent('pointermove',{pointerType
 
 await open('/movie/1?guest=1');await page.getByRole('button',{name:'Открыть комментарии',exact:true}).click();await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).fill('Отзыв гостя');await page.getByRole('button',{name:'Опубликовать',exact:true}).click();assert.equal(await page.locator('.review-drawer').count(),0);assert.equal(await page.locator('.auth-modal').count(),1);
 await open('/chat-test');const chats=await page.evaluate(()=>window.__fetches.length);await page.waitForTimeout(4400);assert.equal(await page.evaluate(()=>window.__fetches.length),chats);await page.evaluate(()=>window.dispatchEvent(new CustomEvent('moviemovie:live',{detail:{channels:['chat']}})));await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.__fetches.length),chats+1);
-assert.deepEqual(errors,[]);console.log('Passed responsive actual-app UI: compact quiz/community, time capsule history/rating/close/navigation/guest isolation, profile category mounting, atmosphere, optimistic instant Watch later across navigation + rollback/success, coalesced single SSE and chat invalidation; mood filters + drawer focus/spoilers/replies/reactions/auth, failed comment draft/reply/spoiler persistence and duplicate-submit guard; contextual header; achievement reveal persistence; unified covers/criteria save failure draft + success/reduced-motion; 8 widths 320–1920.');
+assert.deepEqual(errors,[]);console.log('Passed responsive actual-app UI: compact quiz/community, time capsule history/rating/close/navigation/guest isolation, profile category mounting and statistics state persistence/reset, atmosphere, optimistic instant Watch later across navigation + rollback/success, coalesced single SSE and chat invalidation; mood filters + drawer focus/spoilers/replies/reactions/auth, failed comment draft/reply/spoiler persistence and duplicate-submit guard; contextual header; achievement reveal persistence; unified covers/criteria save failure draft + success/reduced-motion; 8 widths 320–1920.');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
