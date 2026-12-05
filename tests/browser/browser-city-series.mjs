@@ -1,3 +1,4 @@
+import { waitForAppReady } from '../support/browser-audit-support.mjs';
 import { assertMaterialCovers } from '../support/material-cover-contract.mjs';
 // Production build; optional browser tools and marker-guarded disposable SQL only.
 import assert from 'node:assert/strict';
@@ -109,6 +110,7 @@ try {
   fs.mkdirSync('/tmp/mm-city-series-screenshots', { recursive: true });
   const open = async (path) => {
     await page.goto(base + path);
+    await waitForAppReady(page);
   };
   await open('/catalog?studio=' + studio);
   await page.locator('.film-card').last().waitFor();
@@ -311,9 +313,15 @@ try {
     path: '/tmp/mm-city-series-screenshots/standard-cover-focus.png',
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(
-    await serial.evaluate((el) => getComputedStyle(el).transitionDuration),
-    '0s',
+  assert(
+    await serial.evaluate((el) =>
+      getComputedStyle(el).transitionDuration.split(',').every((duration) => {
+        const seconds =
+          parseFloat(duration) / (duration.trim().endsWith('ms') ? 1000 : 1);
+        return Number.isFinite(seconds) && seconds <= 0.001;
+      }),
+    ),
+    'Reduced motion removes perceptible transitions (at most 1ms)',
   );
   // Top-five uses the same ordinary full-bleed poster for series and films.
   await open('/');

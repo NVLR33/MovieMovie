@@ -115,7 +115,8 @@ try {
       writes.push(r.postData());
   });
   const open = async (path = "/discover") => {
-    await page.goto(base + path);
+    const response = await page.goto(base + path);
+    assert(response?.ok(), `Frame route ${path}: HTTP ${response?.status()}`);
     await page.locator(".cinema-design").waitFor();
     await page.waitForFunction(
       () =>
