@@ -17,7 +17,7 @@ try {
   assert.deepEqual(audit.rows.filter(r => r.result !== 'OK'), []);
   await pg.exec(`INSERT INTO mg_users(id,email,username,role,xp) VALUES(1,'one@test','One','visitor',0),(2,'two@test','Two','visitor',0); INSERT INTO mg_movies(id,title,description,category,genre,year,duration,poster) VALUES(1,'Film','Story','Фильм','Драма',2020,90,''),(2,'Old film','Old','Фильм','Драма',2000,90,'');INSERT INTO mg_ratings(user_id,movie_id,value) VALUES(1,2,7.5);`);
   global.__impressionsDb = drizzle(pg); global.__impressionsUser = null;
-  const bundled = await build({ stdin: { contents: `export { POST as action } from './src/app/api/action/route';export { GET as get, POST as post } from './src/app/api/impressions/route';`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', plugins: [{ name: 'isolated', setup(b) {
+  const bundled = await build({ stdin: { contents: `export { POST as action } from './src/app/api/action/route';export { GET as get, POST as post } from './src/app/api/impressions/route';export { getOverview, getFilmOverview, invalidateCatalogue } from './src/lib/data';`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', plugins: [{ name: 'isolated', setup(b) {
     b.onResolve({ filter: /^@\/db$/ }, () => ({ path: 'db', namespace: 'fixture' }));
     b.onResolve({ filter: /^@\/lib\/auth$/ }, () => ({ path: 'auth', namespace: 'fixture' }));
     b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path === 'db' ? 'export const db=globalThis.__impressionsDb;' : 'export const getUser=async()=>globalThis.__impressionsUser;export const publicUser=u=>u;', loader: 'js' }));
@@ -49,11 +49,14 @@ try {
   await call(api.post, '/api/impressions', { movieId: 1, emotions: ['joy'] }, 403, 'https://evil.test');
   await mood(['joy', 'moved']); await mood(['joy', 'scared']); s = await get();
   assert.equal(s.emotionCount, 1); assert.deepEqual(s.emotions, ['joy', 'scared']); assert.deepEqual(s.emotionVotes, { joy: 1, scared: 1 });
+  assert.deepEqual((await api.getOverview()).find(f => f.id === 1).emotionVotes, { joy: 1, scared: 1 });
+  assert.deepEqual((await api.getFilmOverview(1)).emotionVotes, { joy: 1, scared: 1 });
   assert.equal((await pg.query('select xp from mg_users where id=1')).rows[0].xp, xp);
   global.__impressionsUser = { id: 2, username: 'Two', role: 'visitor' };
   s = await get(); assert.equal(s.mine, null); assert.deepEqual(s.emotions, []); // no private answer leakage
   await mood(['joy']); await rate({ story: 10, visuals: 10, sound: 10, acting: 10, atmosphere: 10 });
   s = await get(); assert.equal(s.detailedCount, 2); assert.equal(s.emotionCount, 2); assert.equal(s.emotionVotes.joy, 2); assert.equal(s.emotionVotes.scared, 1);
+  assert.deepEqual((await api.getOverview()).find(f => f.id === 1).emotionVotes, { joy: 2, scared: 1 });
   await mood([]); s = await get(); assert.equal(s.emotionCount, 1); assert.deepEqual(s.emotions, []);
   global.__impressionsUser = null;
   s = await get(); assert.equal(s.mine, null); assert.deepEqual(s.emotions, []); assert.equal(s.detailedCount, 2);
@@ -61,6 +64,8 @@ try {
   global.__impressionsUser = { id: 1, username: 'One', role: 'visitor' };
   const before = (await pg.query('select value from mg_ratings where user_id=1 and movie_id=1')).rows[0].value;
   await pg.exec('ALTER TABLE mg_rating_details RENAME TO mg_rating_details_hidden');
+  api.invalidateCatalogue();
+  assert.deepEqual((await api.getOverview()).find(f => f.id === 1).emotionVotes, {});
   await rate(scores, 10, 503);
   assert.equal((await call(api.get, '/api/impressions?movieId=1', undefined, 503)).code, 'IMPRESSIONS_SCHEMA_NOT_READY');
   assert.equal((await pg.query('select value from mg_ratings where user_id=1 and movie_id=1')).rows[0].value, before);

@@ -21,6 +21,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
+import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
 import { CATALOG_MOODS } from '@/lib/catalog-moods';
 import type { CatalogOptions } from '@/lib/catalog-filter';
 import { CATALOG_RUNTIME, CATALOG_ERAS } from '@/lib/catalog-lenses';
@@ -296,6 +297,8 @@ export function CatalogActiveFilters({
           en ? 'en' : 'label'
         ] ?? options.mood,
     });
+  if (options.emotion !== 'all')
+    filters.push({ key: 'emotion', label: en ? 'Viewer mood' : 'Настроение зрителей', value: VIEWING_EMOTIONS.find(item => item.id === options.emotion)?.label ?? options.emotion });
   if (options.studio !== 'Все студии')
     filters.push({
       key: 'studio',
