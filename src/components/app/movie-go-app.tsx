@@ -1,14 +1,14 @@
 'use client';
+import IssueReportButton from '../admin/issue-report-button';
+import MovieDetail from '../movie/movie-detail-page';
+import Avatar from '../shared/avatar';
+import { formatNumber as fmt } from '@/lib/format-number';
 import Catalog from '../catalog/catalog-page';
 import FilmGrid from '../movie/film-grid';
-import { CollectionProvider, useFavoriteIds, useWatchedIds } from '../shared/collection-context';
+import { CollectionProvider, useWatchedIds } from '../shared/collection-context';
 import SectionTitle from '../shared/section-title';
-import { InfoInlineLinks, TitleHeaderFacts } from '../movie/title-header-facts';
-import type { User, Watch, Comment, Leader, ProfileData, Data } from './app-types';
+import type { User, Watch, Leader, ProfileData, Data } from './app-types';
 import { trackAnalyticsGoal } from '@/lib/analytics';
-import IssueReportButton from '../admin/issue-report-button';
-import MovieImpressions, { type MovieImpressionsHandle } from '../movie/movie-impressions';
-import { type CriteriaScores } from '@/lib/movie-impressions';
 
 import CinemaRoulette from '../catalog/cinema-roulette';
 import GuestWelcome from '../shell/guest-welcome';
@@ -36,15 +36,11 @@ import {achievementState,selectAchievements,nearestAchievement,challengeCatalogP
 import PersonalLibrary, { PersonalNextEvening, PersonalShelves } from '../profile/personal-cinema';
 import MovieQuickView, { useMovieQuickView } from '../movie/movie-quick-view';
 import { previewMovieId } from '@/lib/cinema-spaces';
-import { DetailDescription, DetailTags, detailTitleStyle } from '../movie/material-detail-parts';
-import MaterialPlayer from '../movie/material-player';
 import { playbackSource } from '@/lib/playback-source';
 import MaterialCover, {type CoverFilm} from '../movie/material-cover';
-import {TrailerDialog} from '../movie/trailer-preview';
-import {materialTone,trailerSource,MAX_TRAILER_BYTES} from '@/lib/trailers';
-/* eslint-disable @next/next/no-img-element */
+import {MAX_TRAILER_BYTES} from '@/lib/trailers';
 /* eslint-disable react-hooks/exhaustive-deps */
-import { MobileNavigation, MobileMovieActions } from '../shell/mobile-experience';
+import { MobileNavigation } from '../shell/mobile-experience';
 import AmbientCanvas from '../shell/ambient-canvas';
 import SiteSettings from '../shell/site-settings';
 import { ExperienceHud, ProfileHud, ProfileLevel } from '../shell/cinema-hud';
@@ -82,13 +78,11 @@ import {
 } from '@/lib/leaderboard';
 import { resolveSiteRoute } from '@/lib/site-routes';
 import { CATALOG_MOODS, parseCatalogMood } from '@/lib/catalog-moods';
-import { MagneticButton, ReviewDrawer, MovieContextBar, AchievementReveal } from '../shared/cinema-interactions';
+import { AchievementReveal } from '../shared/cinema-interactions';
 import { useLiveUpdates } from '../../hooks/use-live-updates';
 import { applyCollectionUpdate, type CollectionUpdate } from '@/lib/optimistic-collections';
 import { achievementDefs, ACHIEVEMENT_TIERS } from '@/lib/achievements';
 import OwnershipBadge from '../profile/ownership-badge';
-import SeriesPanel from '../movie/series-panel';
-import { isSeries } from '@/lib/series';
 import DailyGame from '../games/daily-game';
 import type { WeeklyLeader } from '@/lib/weekly-leaderboard';
 import WeeklyCinemaPulse from '../community/weekly-cinema-pulse';
@@ -99,7 +93,8 @@ import CollectionShowcase from '../profile/collection-showcase';
 import CollaborativeCollections from '../community/collaborative-collections';
 import CinemaCardStudio from '../profile/cinema-card-studio';
 import HiddenTrophies from '../profile/hidden-trophies';
-import UserTitleStudio, { UserTitleBadge } from '../profile/user-titles';
+import UserTitleStudio from '../profile/user-titles';
+import UserTitleBadge from '../profile/user-title-badge';
 import { progressionTitle } from '@/lib/user-titles';
 import ShareCenter, { type ShareContent } from '../profile/share-modal';
 const AdminWorkspace = React.lazy(() => import('../admin/admin-workspace'));
@@ -148,19 +143,9 @@ const blank: Data = {
   season: null
 };
 const titleMinutes = (f: FilmType) => ['Сериал', 'Мультсериал', 'Аниме-сериал'].includes(f.category) ? f.duration * (f.episodes || 1) : f.duration;
-const fmt = (n: number) => new Intl.NumberFormat('ru-RU').format(n);
-function initials(s: string) { return s.slice(0, 2).toUpperCase(); }
 function titleFor(user: User | null, watches: number) {
   if (!user) return 'Гость';
   return user.displayTitle?.name || progressionTitle(watches);
-}
-
-function Avatar({ name, src, size = 36, frame = 'none' }: { name: string; src?: string | null; size?: number; frame?: string | null; }) {
-  return (
-    <span className={`avatar avatar-${frame || 'none'}`} style={{ width: size, height: size, fontSize: size * 0.28 }}>
-      {src ? <img src={src} alt={name} /> : initials(name)}
-    </span>
-  );
 }
 
 /**
@@ -1221,496 +1206,6 @@ function WeeklyLeaders({ leaders, go, en, currentUserId }: {
           </a>
         </li>)}
       </ol> : <p className="weekly-empty">{en ? 'No views in the last 7 days. Watch a film and be the first!' : 'За последние 7 дней пока нет просмотров. Посмотри фильм — стань первым!'}</p>}
-    </div>
-  );
-}
-
-function MovieDetail(props: Omit<React.ComponentProps<typeof MovieDetailContent>, 'film'> & { film?: FilmType }) {
-  if (!props.film) return <div className="empty-state"><h2>История не найдена</h2><button className="primary-btn" onClick={() => props.go('/catalog')}>К каталогу</button></div>;
-  return <MovieDetailContent {...props} film={props.film} key={props.film.id} />;
-}
-
-function MovieDetailContent({
-  film,
-  data,
-  go,
-  action,
-  requireAuth: requestAuth,
-  share,
-  onSocialShare,
-  edit,
-  onSeriesUpdated
-}: {
-  film: FilmType;
-  data: Data;
-  go: (s: string) => void;
-  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
-  requireAuth: (f: () => void) => void;
-  share: (f: FilmType) => void;
-  onSocialShare: (f: FilmType) => void;
-  edit: (f: FilmType) => void;
-  onSeriesUpdated: () => Promise<void>;
-}) {
-  const posterAnchor = useRef<HTMLDivElement>(null);
-  const [reviewsOpen, setReviewsOpen] = useState(false);
-  const requireAuth = (callback: () => void) => { if (!data.user) setReviewsOpen(false); requestAuth(callback); };
-  const ratingEditor = useRef<MovieImpressionsHandle>(null);
-  const focusRating = () => ratingEditor.current?.open();
-  const submittingComment = useRef(false);
-  const ratingInFlight = useRef(false);
-  const [comment, setComment] = useState('');
-  const [commentSpoiler, setCommentSpoiler] = useState(false);
-  const [reply, setReply] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (film) fetch('/api/visit?movieId=' + film.id).catch(() => {});
-  }, [film?.id]);
-
-
-  const saved = useMemo(() => data.bookmarks.some(b => b.movieId === film.id), [data.bookmarks, film.id]);
-  // ❤️ Состояние избранного
-  const { ids: favoriteIds, toggle: toggleFavorite } = useFavoriteIds();
-  const isFavorite = favoriteIds.has(film.id);
-  const myRating = useMemo(() => data.ratings.find(r => r.movieId === film.id)?.value || 0, [data.ratings, film.id]);
-  const isWatched = useMemo(() => data.watches.some(w => w.movieId === film.id), [data.watches, film.id]);
-
-  const movieComments = useMemo(() => data.comments.filter(c => c.movieId === film.id), [data.comments, film.id]);
-  const topComments = useMemo(() => movieComments.filter(c => !c.parentId), [movieComments]);
-
-  const [trailerOpen,setTrailerOpen] = useState(false);
-  const related = useMemo(() => {
-    const genres = new Set(film.genre.split(',').map(x => x.trim()).filter(Boolean));
-    return data.films
-      .filter(f => f.id !== film.id && f.genre.split(',').some(g => genres.has(g.trim())))
-      .slice(0, 5);
-  }, [data.films, film.id, film.genre]);
-
-  const rate = async (criteria: CriteriaScores) => {
-    if (!data.user) { requireAuth(() => {}); return false; }
-    if (ratingInFlight.current) return false;
-    ratingInFlight.current = true;
-    try { return await action({ action: 'rate', movieId: film.id, criteria }, 'Оценка сохранена'); }
-    finally { ratingInFlight.current = false; }
-  };
-  const submit = async () => {
-    if (!comment.trim() || submittingComment.current) return;
-    submittingComment.current = true;
-    try {
-      if (await action({ action: 'comment', movieId: film.id, text: comment, parentId: reply, spoiler: commentSpoiler }, 'Комментарий опубликован')) {
-        setComment('');
-        setCommentSpoiler(false);
-        setReply(null);
-      }
-    } finally { submittingComment.current = false; }
-  };
-
-  return (
-    <div className={`movie-detail-page ${film.title.length > 75 ? 'detail-long-title' : ''}`}>
-      {trailerOpen && film.trailerUrl && <TrailerDialog url={film.trailerUrl} title={film.title} close={()=>setTrailerOpen(false)} />}
-      <MobileMovieActions title={film.title} rating={myRating} saved={saved} rate={focusRating} reviews={() => setReviewsOpen(true)} bookmark={() => requireAuth(() => action({ action: 'bookmark', movieId: film.id }, saved ? 'Удалено из желаемого' : 'Добавлено в желаемое'))} />
-      <MovieContextBar anchor={posterAnchor} title={film.title} rating={formatFilmRating(film)} saved={saved} bookmark={() => requireAuth(() => action({ action: 'bookmark', movieId: film.id }, saved ? 'Удалено из желаемого' : 'Добавлено в желаемое'))} />
-      <div className="movie-page-toolbar"><button className="back-link" onClick={() => go('/catalog')}>← Назад в каталог</button><span className="detail-edition-label">Фильм · впечатления · обсуждение</span>
-      </div>
-
-      <div className={`detail-hero tone-${materialTone(film)}`} style={{ '--movie-backdrop': `url(${JSON.stringify(film.backdrop || film.poster)})`, backgroundImage: 'none' } as React.CSSProperties}>
-        {isSeries(film.category) && <div className="detail-hero-tools">{isSeries(film.category) && <SeriesPanel key={`${film.id}:${data.user?.id || 'guest'}`} title={film.title} movieId={film.id} userId={data.user?.id ?? null} auth={() => requireAuth(() => {})} onUpdated={onSeriesUpdated} />}</div>}
-        <div className="detail-poster" ref={posterAnchor}>
-          <MaterialCover film={film} preview={false} className="detail-series-cover" alt={film.title}/>
-        </div>
-
-        <div className="detail-intro">
-          <div className="detail-badges"><span className="eyebrow"><InfoInlineLinks value={film.category} param="category" go={go} /></span><span aria-hidden="true">·</span><span><InfoInlineLinks value={String(film.year)} param="year" go={go} /></span></div>
-          <h1 style={detailTitleStyle(film.title)}>{film.title}</h1>
-          {film.originalTitle && film.originalTitle !== film.title && <p className="original-title">{film.originalTitle}</p>}
-
-          <div className="detail-essential-meta"><span>{film.duration} мин{isSeries(film.category) ? ' / серия' : ''}</span>{film.ageRating && <span>{film.ageRating}</span>}{film.episodes ? <span>{film.episodes} серий</span> : null}</div>
-          <DetailDescription key={film.id} text={film.description || ''} />
-          <DetailTags genre={film.genre || ''} studio={film.studio || ''} go={go} />
-
-        </div>
-        <TitleHeaderFacts film={film} go={go} />
-        <aside className="detail-ticket" aria-label="Твоё место в этой истории">
-          <div className="detail-ticket-heading"><span className="eyebrow">ТВОЁ МЕСТО В ИСТОРИИ</span><span className="detail-ticket-status">{isWatched ? 'Уже в твоей истории' : saved ? 'В планах на вечер' : 'Новая глава'}</span></div>
-          <div className="detail-rating">
-            <div className="detail-community-rating">
-              <span className="big-rating"><Star size={22} fill="currentColor" />{formatFilmRating(film)}</span>
-              <span className="rating-of">/ 10<br /><small>рейтинг сообщества</small></span>
-            </div>
-            <div className="detail-statistics">
-              <span className="detail-views"><Eye size={17} /><span>{fmt(film.views || 0)} просмотров</span></span>
-              <span className="detail-views" title="Сколько пользователей добавили материал в любимое">
-                <Heart size={17} fill="#fb7185" color="#fb7185" />
-                <span>{fmt(data.favoriteCounts?.[film.id] || 0)} в любимом</span>
-              </span>
-            </div>
-          </div>
-
-          <div className="detail-actions">
-            {(film.playbackUrl || film.watchUrl) && <div className="detail-play-actions">
-              <MaterialPlayer url={film.playbackUrl} title={film.title} />
-              {film.watchUrl && <a className="watch-external" href={film.watchUrl} target="_blank" rel="noopener noreferrer"><MonitorPlay size={17} /> Где посмотреть ещё <ExternalLink size={15} /></a>}
-            </div>}
-            {trailerSource(film.trailerUrl) && <button className="outline-btn" onClick={()=>setTrailerOpen(true)}><Play size={16}/>Трейлер</button>}
-<button
-  className={`outline-btn detail-watch-toggle ${isWatched ? 'watched-done' : ''}`}
-  onClick={() =>
-    requireAuth(() =>
-      action(
-        {
-          action: isWatched ? 'unwatch' : 'watch',
-          movieId: film.id
-        },
-        isWatched ? 'Просмотр убран' : 'Просмотр добавлен'
-      )
-    )
-  }
->
-  <CheckCircle2 size={17} />
-  {isWatched ? 'Просмотрено' : 'Я посмотрел'}
-</button>
-
-          </div>
-          <div className="detail-library-actions" role="group" aria-label="Личная коллекция">
-            <MagneticButton active={saved} kind="bookmark"
-              className="outline-btn"
-              onClick={() =>
-                requireAuth(() =>
-                  action(
-                    { action: 'bookmark', movieId: film.id },
-                    saved ? 'Удалено из желаемого' : 'Добавлено в желаемое'
-                  )
-                )
-              }
-            >
-              <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} />
-              {saved ? 'В желаемом' : 'В желаемое'}
-            </MagneticButton>
-
-            <MagneticButton active={isFavorite} kind="heart"
-              type="button"
-              className={`outline-btn detail-favorite-btn ${isFavorite ? 'is-favorite' : ''}`}
-              onClick={() => toggleFavorite(film.id)}
-            >
-              <Heart
-                size={17}
-                fill={isFavorite ? 'currentColor' : 'none'}
-              />
-              {isFavorite ? 'В любимом' : 'В любимое'}
-            </MagneticButton>
-
-            <button
-              type="button"
-              className="square-btn"
-              onClick={() => onSocialShare(film)}
-              title="Поделиться в соцсетях"
-              aria-label="Поделиться в соцсетях"
-            >
-              <Share2 size={18} />
-            </button>
-
-          </div>
-
-        </aside>
-        <div className="detail-hero-footer">
-          <IssueReportButton key={data.user?.id || 'guest'} movie={film} signedIn={!!data.user} auth={() => requireAuth(() => {})} />
-          {['admin', 'moderator'].includes(data.user?.role || '') && (
-            <button
-              className="outline-btn manage-film"
-              onClick={() => edit(film)}
-            >
-              <Pencil size={16} />
-              Редактировать материал
-            </button>
-          )}
-        </div>
-      </div>
-
-      <nav className="detail-chapters" aria-label="Разделы истории"><a href="#story-file"><span>01</span>О тайтле</a><a href="#story-verdict"><span>02</span>Оценка и впечатления</a>{related.length > 0 && <a href="#story-related"><span>03</span>Дальше в кадре</a>}</nav>
-      <div className="detail-body-workspace">
-
-      <div className="detail-lower">
-        <div className="detail-main">
-          <div className="detail-response-workspace">
-          <div className="rating-panel-advanced" id="story-verdict" tabIndex={-1}>
-            <MovieImpressions ref={ratingEditor} key={`${film.id}:${data.user?.id || 'guest'}`} movieId={film.id} go={go} onTagsSaved={onSeriesUpdated} category={film.category} signedIn={!!data.user} overall={myRating} rating={film.rating} ratingCount={film.ratingCount} ratingDist={film.ratingDist} auth={() => requireAuth(() => {})} rate={rate} />
-
-          </div>
-
-          <div className="community-review-entry">
-            <span className="detail-comment-icon"><MessageCircle size={24} /></span>
-            <div><h3>Комментарии <span className="detail-comment-count">{movieComments.length}</span></h3><p>{movieComments.length ? 'Впечатления зрителей, ответы и обсуждения. Спойлеры скрыты.' : 'Здесь начнётся обсуждение. Поделись первым впечатлением.'}</p></div>
-            <button type="button" className="outline-btn detail-comments-button" aria-haspopup="dialog" onClick={() => setReviewsOpen(true)}><MessageCircle size={17} />{movieComments.length ? 'Открыть комментарии' : 'Написать комментарий'}<ArrowRight size={16} /></button>
-          </div>
-          </div>
-          <ReviewDrawer open={reviewsOpen} close={() => setReviewsOpen(false)}>
-          <div className="discussion">
-            <SectionTitle kicker="ДЕЛИСЬ ВПЕЧАТЛЕНИЯМИ" title={`Обсуждение · ${movieComments.length}`} />
-            <div className="comment-compose">
-              <Avatar name={data.user?.username || 'G'} src={data.user?.avatar} size={40} />
-              <div>
-                <textarea aria-label="Текст отзыва" maxLength={2000} value={comment} onChange={e => setComment(e.target.value)} placeholder={reply ? 'Напиши ответ...' : 'Что ты думаешь об этой истории? Напиши свой отзыв...'} />
-                <div className="emoji-bar">
-                  {['😍', '🔥', '👏', '😂', '😢', '🤯', '💀', '👎', '❤️', '🍿', '⭐', '💯', '🎬', '😱', '🤔', '👀', '✨', '🏆'].map(e => (
-                    <button key={e} type="button" onClick={() => setComment(prev => prev + e)}>{e}</button>
-                  ))}
-                </div>
-                <label className="comment-spoiler-toggle"><input type="checkbox" checked={commentSpoiler} onChange={e => setCommentSpoiler(e.target.checked)} />Содержит спойлер — скрыть текст до нажатия</label>
-                <div className="compose-footer">
-                  <span>
-                    {reply ? `Ответ на комментарий #${reply}` : 'Будь добрым к другим зрителям ✨'}
-                    {reply && <button onClick={() => setReply(null)}>Отмена</button>}
-                  </span>
-                  <button className="primary-btn small" onClick={() => requireAuth(submit)}><Send size={15} /> Опубликовать</button>
-                </div>
-              </div>
-            </div>
-
-            {topComments.length ? topComments.map(c => (
-              <div key={c.id}>
-<CommentRow
-  c={c}
-  currentUser={data.user}
-  action={action}
-  reply={() => {
-    setReply(c.id);
-    document.querySelector('.comment-compose')?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'center'
-    });
-  }}
-  react={() =>
-    requireAuth(() =>
-      action({ action: 'react', commentId: c.id })
-    )
-  }
-/>
-                {movieComments.filter(r => r.parentId === c.id).map(r => (
-                  <div className="comment-reply" key={r.id}>
-<CommentRow
-  c={r}
-  currentUser={data.user}
-  action={action}
-  reply={() => {
-    setReply(c.id);
-    document.querySelector('.comment-compose')?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'center'
-    });
-  }}
-  react={() =>
-    requireAuth(() =>
-      action({
-        action: 'react',
-        commentId: r.id
-      })
-    )
-  }
-/>
-                  </div>
-                ))}
-              </div>
-            )) : <p className="muted">Начни разговор первым!</p>}
-          </div>
-          </ReviewDrawer>
-        </div>
-
-
-      </div>
-
-      </div>
-      {related.length > 0 && (
-        <section className="home-section" id="story-related" tabIndex={-1}>
-          <SectionTitle kicker="ТЕБЕ МОЖЕТ ПОНРАВИТЬСЯ" title="Похожие истории" link="Весь каталог" onClick={() => go('/catalog')} />
-          <FilmGrid films={related} go={go} />
-        </section>
-      )}
-    </div>
-  );
-}
-
-function CommentRow({
-  c,
-  reply,
-  react,
-  currentUser,
-  action,
-}: {
-  c: Comment;
-  reply: () => void;
-  react: () => void;
-  currentUser: User | null;
-  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(c.body);
-  const [spoiler, setSpoiler] = useState(!!c.spoiler);
-  const [revealedBody, setRevealedBody] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const isOwner = currentUser?.id === c.author?.id;
-
-  const isModerator =
-    currentUser?.role === 'admin' ||
-    currentUser?.role === 'moderator';
-
-  const canDelete = isOwner || isModerator;
-
-  const save = async () => {
-    const value = text.trim();
-
-    if (value.length < 2 || busy) return;
-
-    setBusy(true);
-
-    const ok = await action(
-      {
-        action: 'commentEdit',
-        commentId: c.id,
-        text: value,
-        spoiler,
-      },
-      'Комментарий изменён'
-    );
-
-    setBusy(false);
-
-    if (ok) setEditing(false);
-  };
-
-  const remove = async () => {
-    if (busy) return;
-
-    const confirmed = window.confirm(
-      isOwner
-        ? 'Удалить свой комментарий?'
-        : 'Удалить комментарий пользователя?'
-    );
-
-    if (!confirmed) return;
-
-    let reason = '';
-
-    if (!isOwner && isModerator) {
-      reason =
-        window.prompt(
-          'Причина удаления (необязательно):'
-        ) || '';
-    }
-
-    setBusy(true);
-
-    await action(
-      {
-        action: 'commentDelete',
-        commentId: c.id,
-        reason,
-      },
-      'Комментарий удалён'
-    );
-
-    setBusy(false);
-  };
-
-  return (
-    <div className="comment-row">
-      <Avatar
-        name={c.author?.username || 'User'}
-        src={c.author?.avatar}
-        size={40}
-      />
-
-      <div className="comment-content">
-        <div className="comment-by">
-          <b>{c.author?.username || 'Зритель'}</b>
-          <UserTitleBadge title={c.author?.displayTitle} />
-
-          <span>
-            {new Date(c.createdAt).toLocaleDateString('ru-RU')}
-          </span>
-
-          {c.editedAt && (
-            <span title={`Изменено ${new Date(c.editedAt).toLocaleString('ru-RU')}`}>
-              · изменено
-            </span>
-          )}
-        </div>
-
-        {editing ? (
-          <div className="comment-edit-box">
-            <textarea
-              value={text}
-              maxLength={2000}
-              onChange={e => setText(e.target.value)}
-              rows={3}
-            />
-
-            <label className="comment-spoiler-toggle"><input type="checkbox" checked={spoiler} onChange={e => setSpoiler(e.target.checked)} />Содержит спойлер</label>
-            <div className="comment-edit-actions">
-              <button
-                className="primary-btn small"
-                onClick={save}
-                disabled={busy || text.trim().length < 2}
-              >
-                <Check size={14} />
-                Сохранить
-              </button>
-
-              <button
-                className="outline-btn small"
-                onClick={() => {
-                  setEditing(false);
-                  setText(c.body);
-                }}
-                disabled={busy}
-              >
-                Отмена
-              </button>
-            </div>
-          </div>
-        ) : (
-          c.spoiler && revealedBody !== c.body ? <button type="button" className="comment-spoiler-cover" onClick={() => setRevealedBody(c.body)}><Eye size={17} /><b>В отзыве есть спойлер</b><span>Нажми, чтобы прочитать</span></button> : <div className="comment-visible-body">{c.spoiler && <button type="button" className="comment-spoiler-hide" onClick={() => setRevealedBody('')}>Скрыть спойлер</button>}<p>{c.body}</p></div>
-        )}
-
-        {!editing && (
-          <div className="comment-buttons">
-            <button onClick={react}>
-              <Heart size={15} />
-              {c.likes || 0}
-            </button>
-
-            <button onClick={reply}>
-              <MessageCircle size={15} />
-              Ответить
-            </button>
-
-            {isOwner && (
-              <button
-                onClick={() => {
-                  setText(c.body);
-                  setSpoiler(!!c.spoiler);
-                  setEditing(true);
-                }}
-              >
-                <Pencil size={14} />
-                Изменить
-              </button>
-            )}
-
-            {isModerator && <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await action({ action: 'commentSpoiler', commentId: c.id, spoiler: !c.spoiler }, c.spoiler ? 'Тег спойлера снят' : 'Отзыв скрыт под спойлером'); } finally { setBusy(false); } }}><Eye size={14} />{c.spoiler ? 'Снять тег спойлера' : 'Отметить спойлер'}</button>}
-
-            {canDelete && (
-              <button
-                onClick={remove}
-                disabled={busy}
-                className="comment-delete-btn"
-              >
-                <Trash2 size={14} />
-                Удалить
-              </button>
-            )}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

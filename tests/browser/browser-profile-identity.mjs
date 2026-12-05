@@ -82,6 +82,19 @@ try {
       me.id,
       id,
     ]);
+  // SQL fixtures bypass catalogue invalidation; wait out any public snapshot
+  // left warm by a preceding browser suite before deriving title progress.
+  const catalogueDeadline = Date.now() + 25000;
+  let fixtureVisible = false;
+  do {
+    const response = await context.request.get(base + '/api/data');
+    assert.equal(response.status(), 200);
+    const snapshot = await response.json();
+    fixtureVisible = movies.every(id => snapshot.films.some(film => film.id === id));
+    if (fixtureVisible) break;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  } while (Date.now() < catalogueDeadline);
+  assert(fixtureVisible, 'identity fixture movies are present in the public catalogue');
   const before = (
     await db.query("select xp from mg_users where id=$1", [me.id])
   ).rows[0].xp;

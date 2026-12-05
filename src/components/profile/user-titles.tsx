@@ -1,4 +1,5 @@
 "use client";
+import UserTitleBadge from "./user-title-badge";
 import "./profile-identity.css";
 import { useRef, useState } from "react";
 import {
@@ -13,28 +14,12 @@ import {
 import {
   resolveUserTitle,
   type UserTitleCollection,
-  type UserTitleDisplay,
 } from "@/lib/user-titles";
 
 import {
   titleStudioView,
   type TitleStudioFilter,
 } from "@/lib/profile-identity";
-
-export function UserTitleBadge({ title }: { title?: UserTitleDisplay | null }) {
-  if (!title) return null;
-  return (
-    <span
-      className="user-title-badge"
-      data-tone={title.tone}
-      title={title.description}
-      aria-label={`Титул: ${title.name}`}
-    >
-      <span aria-hidden="true">{title.icon}</span>
-      {title.name}
-    </span>
-  );
-}
 
 export default function UserTitleStudio({
   collection,

@@ -144,24 +144,25 @@ try {
   // Assert both axes, not just overflow: an upper-left dialog can still fit.
   const centered = async (modal) => {
     try {
-      await page.waitForFunction(
-        (selector) => {
-          const node = document.querySelector(selector);
-          if (!node?.open) return false;
+      // With cross-origin video open, headless Chromium can suspend in-page
+      // timer polling after viewport changes. Sample from the driver instead.
+      const deadline = Date.now() + 10000;
+      let isCentered = false;
+      do {
+        isCentered = await modal.evaluate((node) => {
+          if (!node.open) return false;
           const r = node.getBoundingClientRect();
           return (
             Math.abs(r.left + r.width / 2 - innerWidth / 2) <= 2 &&
             Math.abs(r.top + r.height / 2 - innerHeight / 2) <= 2 &&
-            r.left >= -1 &&
-            r.top >= -1 &&
-            r.right <= innerWidth + 1 &&
-            r.bottom <= innerHeight + 1
+            r.left >= -1 && r.top >= -1 &&
+            r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
           );
-        },
-        modal === dialog ? '.material-player' : '.trailer-dialog',
-        // Video/headless resizing can suspend rAF; poll layout directly instead.
-        { timeout: 5000, polling: 100 },
-      );
+        });
+        if (isCentered) break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } while (Date.now() < deadline);
+      assert(isCentered, 'Dialog remains centered and within the viewport');
     } catch (error) {
       console.error(
         'Dialog positioning failure',
@@ -416,12 +417,13 @@ try {
     'alter table mg_movies rename column playback_url to playback_url_compat_hidden',
   );
   try {
-    const read = await context.request.get(base + '/api/data');
-    assert.equal(read.status(), 200);
-    assert.equal(
-      (await read.json()).films.find((f) => f.id === ids[0]).playbackUrl,
-      '',
-    );
+    // Direct schema changes bypass application cache invalidation. Wait for the
+    // public catalogue's normal 15-second TTL instead of reading a warm snapshot.
+    await page.waitForFunction(async (movieId) => {
+      const response = await fetch('/api/data');
+      if (!response.ok) return false;
+      return (await response.json()).films.find((film) => film.id === movieId)?.playbackUrl === '';
+    }, ids[0], { polling: 500, timeout: 25000 });
     await action({ ...form, id: ids[0] }, 503);
   } finally {
     await db.query(

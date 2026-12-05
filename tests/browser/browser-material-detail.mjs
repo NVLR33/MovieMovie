@@ -271,6 +271,11 @@ try {
   await page.goto(`${base}/movie/${short}`);
   await page.locator(".detail-intro h1").waitFor();
   assert.equal(await page.locator(".detail-text-toggle").count(), 0);
+  await page.locator('.detail-comments-button').click();
+  await page.getByRole('dialog', { name: 'Комментарии', exact: true }).waitFor();
+  assert.equal(await page.getByRole('textbox', { name: 'Текст отзыва', exact: true }).inputValue(), '', 'another movie does not inherit the previous title draft');
+  await page.keyboard.press('Escape');
+
   for (const width of [320, 390, 760, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => {

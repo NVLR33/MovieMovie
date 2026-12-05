@@ -78,7 +78,29 @@ for(const width of widths){await page.setViewportSize({width,height:1000});await
 const reviews=page.getByRole('button',{name:'Открыть комментарии',exact:true});await reviews.click();await page.getByRole('dialog',{name:'Комментарии',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');assert.equal(await page.getByText('Секретный поворот сюжета',{exact:true}).count(),0);await page.locator('.comment-spoiler-cover').click();assert.equal(await page.getByText('Секретный поворот сюжета',{exact:true}).count(),1);await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).fill('Мой черновик');for(let i=0;i<12;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.querySelector('dialog').contains(document.activeElement)))}await page.keyboard.press('Escape');assert.equal(await page.locator('dialog').count(),0);assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.includes('комментарии')),true);await reviews.click();assert.equal(await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).inputValue(),'Мой черновик');
 for(const width of [320,390,1280]){await page.setViewportSize({width,height:1000});await noOverflow('review drawer');assert(await page.locator('.review-drawer').evaluate(el=>el.scrollWidth<=el.clientWidth))}
 await page.locator('.comment-buttons').first().getByRole('button',{name:'2',exact:true}).click();await page.waitForTimeout(50);assert.equal(await page.evaluate(()=>window.__posts.at(-1).action),'react');await page.evaluate(()=>window.__pending.shift()(true));await page.waitForTimeout(150);assert.equal(await page.locator('.comment-buttons').first().getByRole('button',{name:'3',exact:true}).count(),1);
-await page.getByRole('button',{name:'Ответить',exact:true}).click();await page.getByRole('button',{name:'Опубликовать',exact:true}).click();await page.waitForTimeout(50);assert.equal(await page.evaluate(()=>window.__posts.at(-1).parentId),1);await page.evaluate(()=>window.__pending.shift()(true));await page.waitForTimeout(150);assert.equal(await page.locator('.comment-reply').count(),1);assert.equal(await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).inputValue(),'');await page.evaluate(()=>{window.__posts=[]});
+await page.getByRole('button',{name:'Ответить',exact:true}).click();
+const spoilerToggle = page.getByLabel('Содержит спойлер — скрыть текст до нажатия', { exact: true });
+await spoilerToggle.check();
+const commentPostsBefore = await page.evaluate(() => window.__posts.filter(post => post.action === 'comment').length);
+const publish = page.getByRole('button', { name: 'Опубликовать', exact: true });
+await publish.click(); await publish.click();
+await page.waitForFunction(expected => window.__posts.filter(post => post.action === 'comment').length === expected, commentPostsBefore + 1);
+assert.equal(await page.evaluate(() => window.__posts.at(-1).parentId), 1);
+assert.equal(await page.evaluate(() => window.__posts.at(-1).spoiler), true);
+assert.equal(await page.evaluate(() => window.__posts.filter(post => post.action === 'comment').length), commentPostsBefore + 1, 'one submit while in flight');
+await page.evaluate(() => window.__pending.shift()(false));
+await page.waitForFunction(() => document.body.textContent.includes('Тестовая ошибка сервера'));
+await page.keyboard.press('Escape'); await reviews.click();
+assert.equal(await page.getByRole('textbox', { name: 'Текст отзыва', exact: true }).inputValue(), 'Мой черновик');
+assert(await spoilerToggle.isChecked());
+await page.locator('.compose-footer > span').filter({ hasText: 'Ответ на комментарий #1' }).waitFor();
+await publish.click();
+await page.waitForFunction(expected => window.__posts.filter(post => post.action === 'comment').length === expected, commentPostsBefore + 2);
+await page.evaluate(() => window.__pending.shift()(true));
+await page.locator('.comment-reply').waitFor();
+assert.equal(await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).inputValue(),'');
+assert.equal(await spoilerToggle.isChecked(), false);
+await page.evaluate(()=>{window.__posts=[]});
 await page.setViewportSize({width:1280,height:1000});await page.screenshot({path:join(artifacts,'reviews-drawer.png')});await page.mouse.click(10,500);assert.equal(await page.locator('dialog').count(),0);await page.evaluate(()=>window.scrollTo(0,1500));await page.locator('.movie-context-bar').waitFor();for(const width of [320,390,1280]){await page.setViewportSize({width,height:1000});await noOverflow('context header')}assert.equal(await page.locator('.movie-context-bar').getByRole('button',{name:'Буду смотреть',exact:true}).count(),1);await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(500);assert.equal(await page.locator('.movie-context-bar').count(),0);
 const watchGoals=await page.evaluate(()=>window.__analyticsGoals.filter(goal=>goal==='watchlist_add').length);
 await page.getByRole('button',{name:'В желаемое',exact:true}).click();await page.waitForTimeout(100);assert.equal(await page.getByRole('button',{name:'В желаемом',exact:true}).count(),1);assert.equal(await page.evaluate(()=>window.__posts.length),1);
@@ -109,5 +131,5 @@ await page.mouse.move(0,0);await poster.dispatchEvent('pointermove',{pointerType
 
 await open('/movie/1?guest=1');await page.getByRole('button',{name:'Открыть комментарии',exact:true}).click();await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).fill('Отзыв гостя');await page.getByRole('button',{name:'Опубликовать',exact:true}).click();assert.equal(await page.locator('.review-drawer').count(),0);assert.equal(await page.locator('.auth-modal').count(),1);
 await open('/chat-test');const chats=await page.evaluate(()=>window.__fetches.length);await page.waitForTimeout(4400);assert.equal(await page.evaluate(()=>window.__fetches.length),chats);await page.evaluate(()=>window.dispatchEvent(new CustomEvent('moviemovie:live',{detail:{channels:['chat']}})));await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.__fetches.length),chats+1);
-assert.deepEqual(errors,[]);console.log('Passed responsive actual-app UI: compact quiz/community, profile category mounting, atmosphere, optimistic instant Watch later across navigation + rollback/success, coalesced single SSE and chat invalidation; mood filters + drawer focus/spoilers/replies/reactions/auth; contextual header; achievement reveal persistence; unified covers/criteria save failure draft + success/reduced-motion; 8 widths 320–1920.');
+assert.deepEqual(errors,[]);console.log('Passed responsive actual-app UI: compact quiz/community, profile category mounting, atmosphere, optimistic instant Watch later across navigation + rollback/success, coalesced single SSE and chat invalidation; mood filters + drawer focus/spoilers/replies/reactions/auth, failed comment draft/reply/spoiler persistence and duplicate-submit guard; contextual header; achievement reveal persistence; unified covers/criteria save failure draft + success/reduced-motion; 8 widths 320–1920.');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
