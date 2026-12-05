@@ -96,6 +96,7 @@ jobs:
           run_suite test:admin:browser
           run_suite test:auth:browser
           run_suite test:account-methods:browser
+          run_suite test:analytics:browser
           run_suite test:reports:browser
           run_suite test:impressions:browser
           run_suite test:mobile:browser

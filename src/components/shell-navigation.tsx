@@ -1,4 +1,5 @@
 "use client";
+import { AnalyticsSettingsButton } from "./site-analytics";
 import Link from "next/link";
 import { useSyncExternalStore, type MouseEvent } from "react";
 import {
@@ -336,6 +337,7 @@ export function SiteFooter({
         ))}
       </div>
       <div className="shell-footer-bottom">
+        <AnalyticsSettingsButton en={en} />
         {report}
         <small>© {new Date().getUTCFullYear()} moviemovie</small>
         <span>

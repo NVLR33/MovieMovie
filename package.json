@@ -85,7 +85,8 @@
     "test:impressions": "node tests/integration/movie-impressions.mjs",
     "test:impressions:browser": "node tests/integration/browser-movie-impressions.mjs",
     "test:reports": "node tests/integration/issue-reports.mjs",
-    "test:reports:browser": "node tests/integration/browser-issue-reports.mjs"
+    "test:reports:browser": "node tests/integration/browser-issue-reports.mjs",
+    "test:analytics:browser": "node tests/integration/browser-analytics.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "5.3.0",

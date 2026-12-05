@@ -1,4 +1,5 @@
 'use client';
+import { trackAnalyticsGoal } from '@/lib/analytics';
 import IssueReportButton from './issue-report-button';
 import MovieImpressions, { type MovieImpressionsHandle } from './movie-impressions';
 import { type CriteriaScores } from '@/lib/movie-impressions';
@@ -588,6 +589,7 @@ useEffect(() => {
 
   
   const go = (url: string) => {
+    if (/^\/catalog\?/.test(url) && new URLSearchParams(url.split('?')[1]).get('search')?.trim()) trackAnalyticsGoal('search');
     quickView.discard();
     router.push(url);
     setNoticeOpen(false);
@@ -599,6 +601,7 @@ useEffect(() => {
     const id = previewMovieId(url);
     if (id && data.films.some(film => film.id === id)) {
       setSearchFocused(false); setNoticeOpen(false); setProfileOpen(false);
+      trackAnalyticsGoal('title_open');
       quickView.open(id);
     } else go(url);
   };
@@ -630,6 +633,8 @@ useEffect(() => {
           notify(d.error || 'Ошибка: изменение отменено');
         } else {
           ok = true;
+          if (kind === 'rate') trackAnalyticsGoal('rating_save');
+          if (kind === 'bookmark' && update?.enabled) trackAnalyticsGoal('watchlist_add');
           if (update) setData(current => applyCollectionUpdate(current, update));
           if (d.unlockedTrophies?.length) notify(d.unlockedTrophies.map((trophy: { icon: string; name: string }) => `${trophy.icon} Скрытый трофей: ${trophy.name}!`).join(' · '));
           else if (success) notify(success);
@@ -1064,6 +1069,26 @@ function InfoInlineLinks({
       ))}
     </span>
   );
+}
+
+/** Credits live with the title, not in a second dossier below the rating. */
+function TitleHeaderFacts({ film, go }: { film: FilmType; go: (url: string) => void }) {
+  const creditList = (value: string, label: string, param = 'search') => {
+    const items = value.split(/[,;\n\r]+/).map(item => item.trim()).filter(Boolean);
+    if (!items.length) return <span className="detail-credit-empty">Пока не указано</span>;
+    if (items.length <= 2) return <InfoInlineLinks value={items.join(', ')} param={param} go={go} />;
+    return <details className="detail-credit-list"><summary aria-label={`${label}: показать полный список`}><span><span className="detail-credit-preview">{items.slice(0, 2).join(', ')}</span><small>ещё {items.length - 2}</small></span><ChevronDown size={13} aria-hidden="true" /></summary><div className="detail-credit-expanded"><InfoInlineLinks value={items.join(', ')} param={param} go={go} /></div></details>;
+  };
+  return <section className="detail-header-facts" id="story-file" tabIndex={-1} aria-label="Сведения о тайтле">
+    <header><span><Clapperboard size={13} />Сведения о тайтле</span>{film.festivalRecognized && <span className="detail-festival-credit"><Award size={12} />Фестивальное кино</span>}</header>
+    <dl>
+      <div className="detail-credit"><dt>Режиссёр</dt><dd>{film.director?.trim() ? <InfoInlineLinks value={film.director} go={go} /> : <span className="detail-credit-empty">Пока не указан</span>}</dd></div>
+      {!!film.country?.trim() && <div className="detail-credit"><dt>Страна</dt><dd><InfoInlineLinks value={film.country} go={go} /></dd></div>}
+      {!!film.franchise?.trim() && <div className="detail-credit detail-credit-wide"><dt>Франшиза</dt><dd><InfoInlineLinks value={film.franchise} go={go} /></dd></div>}
+      {!!film.cast?.trim() && <div className="detail-credit detail-credit-wide"><dt>В ролях</dt><dd>{creditList(film.cast, 'В ролях')}</dd></div>}
+      {!!film.studio?.trim() && <div className="detail-credit detail-credit-wide"><dt>Студии</dt><dd>{creditList(film.studio, 'Студии', 'studio')}</dd></div>}
+    </dl>
+  </section>;
 }
 
 function SectionTitle({ kicker, title, link, onClick }: { kicker?: string; title: string; link?: string; onClick?: () => void; }) {
@@ -1728,13 +1753,14 @@ function MovieDetailContent({
         </div>
 
         <div className="detail-intro">
-          <div className="detail-badges"><span className="eyebrow">{film.category.toUpperCase()}</span><span>·</span><span>{film.year}</span><span>·</span><span>{film.country}</span></div>
+          <div className="detail-badges"><span className="eyebrow"><InfoInlineLinks value={film.category} param="category" go={go} /></span><span aria-hidden="true">·</span><span><InfoInlineLinks value={String(film.year)} param="year" go={go} /></span></div>
           <h1 style={detailTitleStyle(film.title)}>{film.title}</h1>
           {film.originalTitle && film.originalTitle !== film.title && <p className="original-title">{film.originalTitle}</p>}
 
           <div className="detail-essential-meta"><span>{film.duration} мин{isSeries(film.category) ? ' / серия' : ''}</span>{film.ageRating && <span>{film.ageRating}</span>}{film.episodes ? <span>{film.episodes} серий</span> : null}</div>
           <DetailDescription key={film.id} text={film.description || ''} />
           <DetailTags genre={film.genre || ''} studio={film.studio || ''} go={go} />
+          <TitleHeaderFacts film={film} go={go} />
 
         </div>
         <aside className="detail-ticket" aria-label="Твоё место в этой истории">
@@ -1833,126 +1859,8 @@ function MovieDetailContent({
         </div>}
       </div>
 
-      <nav className="detail-chapters" aria-label="Разделы истории"><a href="#story-file"><span>01</span>О фильме</a><a href="#story-verdict"><span>02</span>Оценка и впечатления</a>{related.length > 0 && <a href="#story-related"><span>03</span>Дальше в кадре</a>}</nav>
+      <nav className="detail-chapters" aria-label="Разделы истории"><a href="#story-file"><span>01</span>О тайтле</a><a href="#story-verdict"><span>02</span>Оценка и впечатления</a>{related.length > 0 && <a href="#story-related"><span>03</span>Дальше в кадре</a>}</nav>
       <div className="detail-body-workspace">
-        <section className="detail-facts" id="story-file" tabIndex={-1} aria-label="Сведения о материале">
-          <details className="detail-fact-disclosure"><summary>Сведения о материале · создатели, актёры и выпуск</summary>
-          <div className="info-panel-fancy">
-            <div className="info-panel-header">
-              <Sparkles size={18} />
-              <h3>О материале</h3>
-            </div>
-
-            <div className="info-grid">
-
-              {/* Режиссёр */}
-              <div className="info-item">
-                <span className="info-icon">
-                  <Users size={15} />
-                </span>
-                <div>
-                  <small>Режиссёр</small>
-                  <InfoInlineLinks
-                    value={film.director}
-                    go={go}
-                  />
-                </div>
-              </div>
-
-              {film.franchise && <div className="info-item"><span className="info-icon"><Layers3 size={15} /></span><div><small>Франшиза</small><b>{film.franchise}</b></div></div>}
-              {film.festivalRecognized && <div className="info-item"><span className="info-icon"><Award size={15} /></span><div><small>Отметка редакции</small><b>Фестивальное кино</b></div></div>}
-              {film.cast && <div className="info-item"><span className="info-icon"><UsersRound size={15} /></span><details className="detail-cast"><summary>В ролях<span>{film.cast.replace(/[;\n\r]+/g, ', ').split(',').slice(0, 2).join(', ')}{film.cast.replace(/[;\n\r]+/g, ', ').split(',').length > 2 ? ' и другие' : ''}</span></summary><InfoInlineLinks value={film.cast.replace(/[;\n\r]+/g, ', ')} go={go} /></details></div>}
-
-              {/* Год выпуска */}
-              <div className="info-item">
-                <span className="info-icon">
-                  <CalendarDays size={15} />
-                </span>
-                <div>
-                  <small>Год выпуска</small>
-                  <InfoInlineLinks
-                    value={String(film.year)}
-                    param="year"
-                    go={go}
-                  />
-                </div>
-              </div>
-
-              {/* Длительность */}
-              <div className="info-item">
-                <span className="info-icon">
-                  <Clock3 size={15} />
-                </span>
-                <div>
-                  <small>Длительность</small>
-                  <b>{film.duration} мин</b>
-                </div>
-              </div>
-
-              {/* Количество серий */}
-              {film.episodes && (
-                <div className="info-item">
-                  <span className="info-icon">
-                    <Layers3 size={15} />
-                  </span>
-                  <div>
-                    <small>Кол-во серий</small>
-                    <b>{film.episodes}</b>
-                  </div>
-                </div>
-              )}
-
-              {/* Страна */}
-              <div className="info-item">
-                <span className="info-icon">
-                  <Globe2 size={15} />
-                </span>
-                <div>
-                  <small>Страна</small>
-                  <InfoInlineLinks
-                    value={film.country}
-                    go={go}
-                  />
-                </div>
-              </div>
-
-              {/* Категория */}
-              <div className="info-item">
-                <span className="info-icon">
-                  <Film size={15} />
-                </span>
-                <div>
-                  <small>Категория</small>
-                  <InfoInlineLinks
-                    value={film.category}
-                    param="category"
-                    go={go}
-                  />
-                </div>
-              </div>
-
-              {/* Студия */}
-              {film.studio && (
-                <div className="info-item">
-                  <span className="info-icon">
-                    <Clapperboard size={15} />
-                  </span>
-                  <div>
-                    <small>Студия</small>
-                    <InfoInlineLinks
-                      value={film.studio}
-                      param="studio"
-                      go={go}
-                    />
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
-
-          </details>
-        </section>
 
       <div className="detail-lower">
         <div className="detail-main">

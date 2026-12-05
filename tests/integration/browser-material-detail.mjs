@@ -59,6 +59,7 @@ try {
   const film = await fixture("Фильм"),
     series = await fixture("Сериал"),
     short = await fixture("Фильм", "Короткое описание.", "Короткое название");
+  await db.query("update mg_movies set director='Сэм Рэйми',franchise='Киновселенная Marvel',festival_recognized=true where id=$1", [film]);
   await db.query(
     "update mg_movies set playback_url=$1, watch_url=$2 where id=$3",
     ["https://cdn.example.com/movie.mp4", "https://example.com/watch", film],
@@ -86,7 +87,7 @@ try {
     await open(film);
     assert.equal(await page.locator(".detail-intro h1").innerText(), title);
     const heroBox = await page.locator(".detail-hero").boundingBox();
-    const factsBox = await page.locator(".detail-facts").boundingBox();
+    const factsBox = await page.locator(".detail-header-facts").boundingBox();
     const ratingBox = await page
       .locator(".rating-panel-advanced")
       .boundingBox();
@@ -102,14 +103,19 @@ try {
       Math.abs(commentsBox.width - heroBox.width) < 2,
       `full-width discussion ${width}`,
     );
-    assert(
-      factsBox.y >= heroBox.y + heroBox.height,
-      "Dossier follows the opening",
-    );
-    for (const box of [factsBox, ratingBox]) assert(Math.abs(box.width - heroBox.width) < 2, `full-width detail sections ${width}`);
-    assert(ratingBox.y >= heroBox.y + heroBox.height, 'Rating follows the opening');
-    assert(factsBox.y >= ratingBox.y + ratingBox.height, 'Supplementary facts follow the rating workspace');
-    assert.equal(await page.locator('.detail-fact-disclosure').getAttribute('open'), null);
+    assert(factsBox.x >= heroBox.x && factsBox.y >= heroBox.y && factsBox.x + factsBox.width <= heroBox.x + heroBox.width + 1 && factsBox.y + factsBox.height <= heroBox.y + heroBox.height + 1, `facts integrated in hero ${width}`);
+    assert.equal(await page.locator('.detail-body-workspace .detail-facts, .detail-fact-disclosure').count(), 0);
+    assert.equal(await page.locator('#story-file').count(), 1);
+    assert(Math.abs(ratingBox.width - heroBox.width) < 2, `full-width rating ${width}`);
+    assert(ratingBox.y >= heroBox.y + heroBox.height, 'Rating follows the complete opening');
+    const facts = page.getByRole('region', { name: 'Сведения о тайтле', exact: true });
+    assert((await facts.innerText()).includes('Сэм Рэйми'));
+    const cast = facts.locator('.detail-credit-list').filter({ has: page.locator('summary[aria-label="В ролях: показать полный список"]') });
+    assert.equal(await cast.getAttribute('open'), null);
+    await cast.locator('summary').focus(); await page.keyboard.press('Enter');
+    await cast.getByRole('button', { name: 'Патрик Стюарт', exact: true }).waitFor();
+    assert(await cast.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await cast.locator('summary').click();
     assert(
       commentsBox.y >=
         Math.max(factsBox.y + factsBox.height, ratingBox.y + ratingBox.height),
@@ -481,7 +487,7 @@ try {
   await page.locator(".material-editor-dialog[open]").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: story ticket and full-width criteria-first workspace with full-width comments and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
+    "PASS: integrated hero credits/cast disclosure and full-width compact rating workspace with full-width comments and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
   );
 } finally {
   if (ids.length) {
