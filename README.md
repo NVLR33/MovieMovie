@@ -54,3 +54,5 @@ npm run build      # требует DATABASE_URL окружения
 - [Диагностика входа через Яндекс, Telegram и почту](docs/auth-troubleshooting.md)
 
 - [Мобильная навигация, зоны большого пальца и адаптивность](docs/mobile-experience.md)
+
+- [Яндекс.Метрика: согласие, приватность, события и запуск](docs/analytics.md)

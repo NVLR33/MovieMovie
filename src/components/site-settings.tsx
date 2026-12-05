@@ -1,4 +1,5 @@
 'use client';
+import { AnalyticsSettingsButton } from './site-analytics';
 import {CitySettings} from './city-cinema';
 import {
   useId,
@@ -476,6 +477,7 @@ export default function SiteSettings({
                 onChange={setAmbient}
               />
             </section>
+            <section className="settings-section"><div className="settings-section-heading"><div><h3>{en ? 'Privacy and analytics' : 'Приватность и аналитика'}</h3><p>{en ? 'Optional. This choice is separate from your profile preferences.' : 'Необязательно. Выбор не связан с настройками профиля.'}</p></div></div><AnalyticsSettingsButton en={en} /></section>
             <CitySettings en={en}/>
             <div className="settings-system-note">
               <Monitor size={17} />

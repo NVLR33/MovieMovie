@@ -1,3 +1,5 @@
+import { analyticsSiteOrigin } from '@/lib/analytics';
+import SiteAnalytics from '@/components/site-analytics';
 import type { Metadata, Viewport } from 'next';
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, DEFAULT_SITE_URL } from '@/lib/brand';
 import type { ReactNode } from 'react';
@@ -47,12 +49,14 @@ import '../components/friend-profile.css';
 import '../components/guest-welcome.css';
 import '../components/catalog-explorer.css';
 import '../components/cinema-finishing.css';
+import '../components/title-header-facts.css';
 import '../components/pet-companion.css';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 // [SEO:METADATA]
 export const metadata: Metadata = {
+  referrer: 'strict-origin',
   metadataBase: new URL(
     process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL
   ),
@@ -92,6 +96,7 @@ export default function RootLayout({
     <html lang="ru">
       <body>
         {children}
+        <SiteAnalytics siteOrigin={analyticsSiteOrigin(process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL) || DEFAULT_SITE_URL} />
       </body>
     </html>
   );

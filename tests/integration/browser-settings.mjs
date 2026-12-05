@@ -76,6 +76,16 @@ try {
     await page.keyboard.press('Tab');
     assert(await dialog.evaluate((el) => el.contains(document.activeElement)));
   }
+  const analyticsButton = dialog.getByRole('button', { name: 'Настройки аналитики', exact: true });
+  await analyticsButton.click();
+  const analyticsDialog = page.getByRole('dialog', { name: 'Аналитика без лишнего', exact: true });
+  await analyticsDialog.waitFor();
+  assert((await analyticsDialog.innerText()).includes('В этой среде счётчик отключён'));
+  await analyticsDialog.getByRole('button', { name: 'Не разрешать', exact: true }).click();
+  await analyticsDialog.waitFor({ state: 'detached' });
+  assert(await analyticsButton.evaluate(el => el === document.activeElement));
+  assert.equal(await page.locator('script[src*="mc.yandex.ru"]').count(), 0);
+
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   await page.waitForFunction(() =>
@@ -324,6 +334,8 @@ try {
     'en',
   );
   await closeSettings(page);
+  await page.locator('.shell-footer .analytics-settings-button').click();
+  await analyticsDialog.waitFor(); await page.keyboard.press('Escape'); await analyticsDialog.waitFor({ state: 'detached' });
   // No storage access should crash the panel or prevent temporary preference changes.
   const restricted = await browser.newContext({
     viewport: { width: 390, height: 844 },
