@@ -79,7 +79,8 @@ try {
   const banner = page.locator(".cine-day-banner");
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(base);
+    // The guest root is the welcome journey; discovery owns the daily tag.
+    await page.goto(base + "/discover");
     await banner.getByText(snapshot.cineDay.filter, { exact: true }).waitFor();
     await banner.getByRole("link", { name: "Открыть", exact: true }).waitFor();
     assert.equal(
@@ -146,7 +147,8 @@ try {
     const loaded = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/data",
     );
-    await page.goto(base);
+    // The guest root is the welcome journey; discovery owns the daily tag.
+    await page.goto(base + "/discover");
     await loaded;
     if (genre) {
       await banner.getByText(genre, { exact: true }).waitFor();
@@ -168,7 +170,7 @@ try {
   // An already-open tab switches at Moscow midnight without refresh or a reroll button.
   await page.route("**/api/data", (route) => route.fulfill({ json: snapshot }));
   await page.clock.install({ time: new Date() });
-  await page.goto(base);
+  await page.goto(base + "/discover");
   await banner.locator("b").waitFor();
   // Advance monotonic time instead of moving the wall clock backwards (which postpones old timers).
   const start = await page.evaluate(() => Date.now());

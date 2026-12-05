@@ -1,3 +1,4 @@
+import { continueMoviePreview } from '../integration/movie-preview-controls.mjs';
 import { assertMaterialCovers } from '../support/material-cover-contract.mjs';
 // Linux Chromium fixture smoke test: real React shell/CSS, mocked network + Next navigation.
 // Optional browser dependencies live outside the repo; see docs/live-ui-storage.md.
@@ -21,6 +22,7 @@ import React from'react';import{createRoot}from'react-dom/client';import App,{bl
 const now=new Date().toISOString();const films=[1,2,3].map((id)=>({id,title:'Фильм '+id,description:'Описание истории для проверки',category:'Фильм',genre:id===2?'Триллер':'Драма',mood:id===3?'night':null,studio:'',year:2000+id,duration:90,episodes:null,poster:'https://fixture.test/poster.png',backdrop:'https://fixture.test/poster.png',favoriteCount:id===3?0:id*10,rating:8,ratingCount:2,ratingDist:{8:2},views:10,createdAt:now,ageRating:'12+',cast:''}));
 let data={...blank,films,achievementProgress:{watch:1},comments:[{id:1,movieId:1,parentId:null,body:'Секретный поворот сюжета',spoiler:true,likes:2,createdAt:now,author:{id:2,username:'Зритель',role:'visitor',avatar:null}}],user:{id:1,username:'Киноман',role:'visitor',xp:500,bio:'Кино — это больше, чем история.',createdAt:now},watches:[],ratings:[],bookmarks:[],favoriteIds:[],favorites:[],weeklyPulse:{since:'2026-11-15T00:00:00Z',until:'2026-11-22T00:00:00Z',entries:[{movieId:1,viewers:3},{movieId:2,viewers:2},{movieId:3,viewers:1}]},weeklyLeaders:[{id:1,username:'Киноман',avatar:null,level:2,watches:5}],dailyGame:{id:'daily',date:'2026-11-22',movieId:1,title:'Фильм 1',options:['2001','2002','2003','2004'],correct:'2001'}};
 if(new URLSearchParams(location.search).has('guest'))data.user=null;
+if(new URLSearchParams(location.search).has('memory')){data.watches=[{id:1,movieId:999999,watchedAt:'2026-11-01T00:00:00Z'},{id:2,movieId:1,watchedAt:'2026-11-01T00:00:00Z'}];data.ratings=[{id:1,movieId:1,value:7.5}];}
 let details=null;
 window.__fetches=[];window.__posts=[];window.__pending=[];window.__sources=[];window.__analyticsGoals=[];window.addEventListener('moviemovie:analytics-goal',event=>window.__analyticsGoals.push(event.detail));
 class Source{
@@ -46,7 +48,7 @@ window.fetch=async(url,init)=>{
 function ChatFixture(){const[d]=useJsonResource('/api/chat?with=2');return <div>Messages: {d?.messages?.length??'loading'}</div>}
 createRoot(document.getElementById('root')).render(location.pathname==='/chat-test'?<ChatFixture/>:<App initialFilms={films}/>);
 `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',loader:{'.png':'dataurl','.css':'empty'},define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_TELEGRAM_BOT_NAME':'""'},plugins:[{name:'fixture',setup(b){
-b.onResolve({filter:/^next\/(navigation|image|link)$/},a=>({path:a.path,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path.endsWith('link')?`import React from'react';export default({href,prefetch,children,...props})=>React.createElement('a',{...props,href},children);`:a.path.endsWith('navigation')?`import{useSyncExternalStore}from'react';const router={push:url=>{history.pushState(null,'',url);window.dispatchEvent(new Event('fixture:navigate'))},refresh:()=>{}};export const useRouter=()=>router;export const usePathname=()=>useSyncExternalStore(fn=>{window.addEventListener('fixture:navigate',fn);return()=>window.removeEventListener('fixture:navigate',fn)},()=>location.pathname);const search=new URLSearchParams(location.search);export const useSearchParams=()=>search;`:`import React from'react';export default({src,priority,fill,unoptimized,...props})=>React.createElement('img',{...props,src:typeof src==='string'?src:src.src});`,loader:'jsx',resolveDir:process.cwd()}));
+b.onResolve({filter:/^next\/(navigation|image|link)$/},a=>({path:a.path,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path.endsWith('link')?`import React from'react';export default({href,prefetch,children,...props})=>React.createElement('a',{...props,href},children);`:a.path.endsWith('navigation')?`import{useSyncExternalStore}from'react';const router={push:url=>{history.pushState(null,'',url);window.dispatchEvent(new Event('fixture:navigate'))},replace:url=>{history.replaceState(null,'',url);window.dispatchEvent(new Event('fixture:navigate'))},refresh:()=>{}};export const useRouter=()=>router;export const usePathname=()=>useSyncExternalStore(fn=>{window.addEventListener('fixture:navigate',fn);return()=>window.removeEventListener('fixture:navigate',fn)},()=>location.pathname);const search=new URLSearchParams(location.search);export const useSearchParams=()=>search;`:`import React from'react';export default({src,priority,fill,unoptimized,...props})=>React.createElement('img',{...props,src:typeof src==='string'?src:src.src});`,loader:'jsx',resolveDir:process.cwd()}));
 b.onLoad({filter:/movie-go-app\.tsx$/},a=>({contents:fs.readFileSync(a.path,'utf8')+'\nexport{blank};',loader:'tsx',resolveDir:dirname(a.path)}));
 }}]});
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args.filter(arg=>arg!=='--single-process'),headless:true});try{
@@ -60,6 +62,38 @@ await open('/');for(const width of widths){await page.setViewportSize({width,hei
 await page.setViewportSize({width:1280,height:1000});const sizes=await page.locator('.community-card').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));assert(sizes[1]<600,JSON.stringify(sizes));assert(Math.max(...sizes)-Math.min(...sizes)<2,JSON.stringify(sizes));
 assert.equal(await page.locator('.material-top').count(),0,'Full rankings live only on their own tab');
 const homeFive=page.getByRole('region',{name:'Топ-5 сообщества',exact:true});assert.equal(await homeFive.locator('.home-five-card').count(),3);await homeFive.getByRole('button',{name:'По любимому',exact:true}).click();assert.equal(await homeFive.locator('.home-five-card').count(),2);assert.equal(await homeFive.locator('.home-five-caption strong').first().innerText(),'Фильм 2');assert.equal(await homeFive.locator('.home-five-full').getAttribute('href'),'/top?metric=favorites&limit=10');
+assert.equal(await page.locator('.time-capsule-banner').count(), 0, 'empty history has no capsule');
+await open('/?memory=1');
+const capsuleBanner = page.locator('.time-capsule-banner');
+const capsule = page.getByRole('dialog', { name: 'Капсула времени', exact: true });
+assert.equal(await capsule.count(), 0, 'capsule starts closed');
+await capsuleBanner.click();
+await capsule.waitFor();
+assert.equal(await capsule.locator('h3').innerText(), 'Фильм 1', 'missing catalogue entries are excluded from random memories');
+assert.match(await capsule.locator('.capsule-rating').innerText(), /7.5\/10/);
+assert.match(await capsule.locator('.capsule-date').innerText(), /2026/);
+await capsule.getByRole('button', { name: 'Другое воспоминание', exact: true }).click();
+assert.equal(await capsule.locator('h3').innerText(), 'Фильм 1');
+for (const width of [320, 390, 1280]) { await page.setViewportSize({ width, height: 1000 }); await noOverflow('time capsule'); }
+await capsule.getByRole('heading', { name: 'Капсула времени', exact: true }).click();
+assert.equal(await capsule.count(), 1, 'clicks inside the memory do not dismiss it');
+await page.locator('.capsule-overlay').click({ position: { x: 2, y: 2 } });
+assert.equal(await capsule.count(), 0, 'backdrop dismisses the memory');
+await capsuleBanner.click();
+await capsule.getByRole('button', { name: 'Закрыть', exact: true }).click();
+assert.equal(await capsule.count(), 0);
+await capsuleBanner.click();
+assert.equal(await page.evaluate(() => window.__posts.length), 0, 'memory controls never mutate watch history or ratings');
+await capsule.getByRole('button', { name: 'Открыть фильм', exact: true }).click();
+await page.locator('dialog.movie-quick-view').waitFor();
+assert.equal(await capsule.count(), 0, 'memory closes before the shared quick view opens');
+await continueMoviePreview(page, '/movie/1');
+assert.equal(await capsule.count(), 0);
+await page.evaluate(() => { history.pushState(null, '', '/'); window.dispatchEvent(new Event('fixture:navigate')); });
+await capsuleBanner.waitFor();
+assert.equal(await capsule.count(), 0, 'leaving home resets its local capsule');
+await open('/?guest=1&memory=1');
+assert.equal(await page.locator('.time-capsule-banner').count(), 0, 'guest never sees personal memories');
 await open('/top');assert.equal(await page.locator('.ranking-library-row').count(),9);assert.equal(await page.locator('.ranking-library-row').first().locator('.ranking-list-progress').innerText(),'0 из 3\n0%');for(const width of widths){await page.setViewportSize({width,height:1000});await noOverflow('ranking library')}
 await open('/top?metric=favorites&limit=50&category='+encodeURIComponent('Фильм'));assert.equal(await page.getByRole('button',{name:'По любимому',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await page.getByRole('button',{name:'ТОП-50',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.material-rank-item').count(),2);assert.equal(await page.locator('.material-score-primary').first().innerText(),'20');for(const width of widths){await page.setViewportSize({width,height:1000});await noOverflow('top favorites')}
 await open('/');
@@ -131,5 +165,5 @@ await page.mouse.move(0,0);await poster.dispatchEvent('pointermove',{pointerType
 
 await open('/movie/1?guest=1');await page.getByRole('button',{name:'Открыть комментарии',exact:true}).click();await page.getByRole('textbox',{name:'Текст отзыва',exact:true}).fill('Отзыв гостя');await page.getByRole('button',{name:'Опубликовать',exact:true}).click();assert.equal(await page.locator('.review-drawer').count(),0);assert.equal(await page.locator('.auth-modal').count(),1);
 await open('/chat-test');const chats=await page.evaluate(()=>window.__fetches.length);await page.waitForTimeout(4400);assert.equal(await page.evaluate(()=>window.__fetches.length),chats);await page.evaluate(()=>window.dispatchEvent(new CustomEvent('moviemovie:live',{detail:{channels:['chat']}})));await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.__fetches.length),chats+1);
-assert.deepEqual(errors,[]);console.log('Passed responsive actual-app UI: compact quiz/community, profile category mounting, atmosphere, optimistic instant Watch later across navigation + rollback/success, coalesced single SSE and chat invalidation; mood filters + drawer focus/spoilers/replies/reactions/auth, failed comment draft/reply/spoiler persistence and duplicate-submit guard; contextual header; achievement reveal persistence; unified covers/criteria save failure draft + success/reduced-motion; 8 widths 320–1920.');
+assert.deepEqual(errors,[]);console.log('Passed responsive actual-app UI: compact quiz/community, time capsule history/rating/close/navigation/guest isolation, profile category mounting, atmosphere, optimistic instant Watch later across navigation + rollback/success, coalesced single SSE and chat invalidation; mood filters + drawer focus/spoilers/replies/reactions/auth, failed comment draft/reply/spoiler persistence and duplicate-submit guard; contextual header; achievement reveal persistence; unified covers/criteria save failure draft + success/reduced-motion; 8 widths 320–1920.');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
