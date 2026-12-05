@@ -518,11 +518,11 @@ try {
   await expectTitles(['Драма']);
   await load();
   const spotlight = page.locator('.catalog-screening h2'),
-    beforeRandom = await spotlight.innerText();
+    beforeNext = await spotlight.innerText();
   await page
-    .getByRole('button', { name: 'Случайная история из выборки', exact: true })
+    .getByRole('button', { name: 'Следующая история в выборке', exact: true })
     .click();
-  assert.notEqual(await spotlight.innerText(), beforeRandom);
+  assert.notEqual(await spotlight.innerText(), beforeNext);
   assert((await titles()).includes(await spotlight.innerText()));
   // Catalog-only preferences: a journal or shelf never replaces personal library layouts.
   const views = page.getByRole('group', { name: 'Вид каталога', exact: true });
@@ -619,7 +619,7 @@ try {
   await guest.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed production catalog discovery: exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, runtime/era/country/trailer routes, undo/share/reload, matched random title, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
+    'Passed production catalog discovery: exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, runtime/era/country/trailer routes, undo/share/reload, manual next title from matching results, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
   );
 } finally {
   if (ids.length) {
