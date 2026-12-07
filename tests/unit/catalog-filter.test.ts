@@ -1,3 +1,4 @@
+import { VIEWING_EMOTIONS } from '../../src/lib/movie-impressions';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -326,4 +327,19 @@ test('viewer mood tags use actual public votes, combine with filters, and valida
   assert.deepEqual(filterCatalog(films, options, new Set()).map(f => f.id), [1]);
   assert.equal(parseCatalogOptions(new URLSearchParams('emotion=unknown')).emotion, 'all');
   assert.deepEqual(filterCatalog(films, { ...defaults, emotion: 'calm' }, new Set()).map(f => f.id), [2]);
+});
+
+test('every rating impression finds the same public tag without guessing from editorial mood or genre', () => {
+  const tagged = VIEWING_EMOTIONS.map((emotion, index) => ({
+    id: index + 1, title: emotion.label, description: '', category: 'Фильм',
+    genre: 'Комедия', mood: 'night', year: 2020, rating: 8, views: 0,
+    emotionVotes: { [emotion.id]: 1 },
+  }));
+  const untagged = { ...tagged[0], id: 99, emotionVotes: {} };
+  for (const emotion of VIEWING_EMOTIONS) {
+    const options = parseCatalogOptions(new URLSearchParams(`emotion=${emotion.id}`));
+    assert.deepEqual(filterCatalog([...tagged, untagged], options, new Set()).map(f => f.title), [emotion.label]);
+    assert.equal(parseCatalogOptions(new URLSearchParams(catalogQuery(options))).emotion, emotion.id);
+  }
+  assert.equal(filterCatalog([...tagged, untagged], defaults, new Set()).length, 9);
 });

@@ -20,7 +20,6 @@ import {
   catalogGenreCounts,
   type CatalogOptions,
 } from '@/lib/catalog-filter';
-import { CATALOG_MOODS } from '@/lib/catalog-moods';
 import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
 import CatalogScreening from './catalog-screening';
 import {
@@ -226,7 +225,7 @@ export default function CatalogPage({
 
           <div className="catalog-mood-heading">
             <span className="eyebrow">
-              {en ? 'WHAT IS YOUR MOOD?' : 'КАКОЕ СЕГОДНЯ НАСТРОЕНИЕ?'}
+              {en ? 'MOOD FROM VIEWER IMPRESSIONS' : 'НАСТРОЕНИЕ ПО ВПЕЧАТЛЕНИЯМ'}
             </span>
             <button
               type="button"
@@ -244,64 +243,38 @@ export default function CatalogPage({
           <div
             className="catalog-moods"
             role="group"
-            aria-label={en ? 'Choose a mood' : 'Выбери настроение'}
+            aria-label={en ? 'Viewer mood tags' : 'Настроение зрителей'}
+            aria-describedby="catalog-mood-help"
           >
             <button
               type="button"
-              aria-pressed={mood === 'all'}
-              onClick={() => update('mood', 'all')}
+              aria-pressed={options.emotion === 'all' && mood === 'all'}
+              onClick={() => change({ ...options, mood: 'all', emotion: 'all' })}
             >
               {en ? '✨ Any mood' : '✨ Любое настроение'}
             </button>
-            {CATALOG_MOODS.map((item) => (
+            {VIEWING_EMOTIONS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                aria-pressed={mood === item.id}
-                onClick={() => update('mood', mood === item.id ? 'all' : item.id)}
+                aria-pressed={options.emotion === item.id}
+                onClick={() => change({
+                  ...options,
+                  // Old shared links may carry an editorial mood. Choosing a
+                  // viewer impression replaces it instead of hiding an intersection.
+                  mood: 'all',
+                  emotion: options.emotion === item.id ? 'all' : item.id,
+                })}
               >
-                {en ? item.en : item.label}
+                <span aria-hidden="true">{item.icon}</span> {item.label}
               </button>
             ))}
           </div>
-          <p className="catalog-mood-note">
+          <p id="catalog-mood-help" className="catalog-mood-note">
             {en
-              ? 'Based on editorial mood tags; genres are used when a tag is missing.'
-              : 'По настроению, указанному редактором; если его нет — по жанрам. Без скрытых рекомендаций.'}
+              ? 'The same impressions viewers select when rating a title. Results use saved responses, not genres. Titles without responses appear under “Any mood”.'
+              : 'Те же впечатления, что и при оценке тайтла. Ищем по ответам зрителей, а не по жанрам. Тайтлы без ответов — в «Любом настроении».'}
           </p>
-          <details className="catalog-viewer-moods" open={options.emotion !== 'all' || undefined}>
-            <summary>
-              {en ? 'Mood tags from viewers' : 'Настроение по впечатлениям зрителей'}
-            </summary>
-            <div
-              className="catalog-moods"
-              role="group"
-              aria-label={en ? 'Viewer mood tags' : 'Настроение зрителей'}
-            >
-              <button
-                type="button"
-                aria-pressed={options.emotion === 'all'}
-                onClick={() => update('emotion', 'all')}
-              >
-                {en ? 'Any impression' : 'Любое впечатление'}
-              </button>
-              {VIEWING_EMOTIONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={options.emotion === item.id}
-                  onClick={() => update('emotion', options.emotion === item.id ? 'all' : item.id)}
-                >
-                  {item.icon} {item.label}
-                </button>
-              ))}
-            </div>
-            <p className="catalog-mood-note">
-              {en
-                ? 'Based on saved viewer responses, not inferred from genres. All selected filters apply together.'
-                : 'По сохранённым впечатлениям зрителей, а не по жанрам. Все выбранные фильтры работают вместе.'}
-            </p>
-          </details>
           <div id="catalog-precise-filters" className="catalog-filter-panel" hidden={!filtersOpen}>
             <header>
               <SlidersHorizontal size={18} />

@@ -61,6 +61,34 @@ try {
   await page.locator(`#catalog-results .film-card`).filter({ hasText: 'Оценки Фильм' + stamp }).first().waitFor();
   await viewerFilters.getByRole('button', { name: /Успокоил/ }).click();
   assert.equal(await page.locator('#catalog-results .film-card').filter({ hasText: 'Оценки Фильм' + stamp }).count(), 0);
+  assert.equal(await page.locator('.catalog-viewer-moods').count(), 0, 'One visible mood selector, no duplicate disclosure');
+  assert.equal(await viewerFilters.getByRole('button').count(), 9);
+  for (const name of ['Порадовал', 'Растрогал', 'Встревожил', 'Удивил', 'Вдохновил', 'Успокоил', 'Напугал', 'Оставил равнодушным']) {
+    assert(await viewerFilters.getByRole('button', { name, exact: true }).isVisible());
+  }
+  // Selecting an already-active impression clears it without discarding the other filters.
+  await viewerFilters.getByRole('button', { name: 'Успокоил', exact: true }).click();
+  assert.equal(await viewerFilters.getByRole('button', { name: /Любое настроение/ }).getAttribute('aria-pressed'), 'true');
+  await page.locator('#catalog-results .film-card').filter({ hasText: 'Оценки Фильм' + stamp }).first().waitFor();
+  // Legacy editorial links remain readable, but cannot invisibly narrow a new impression search.
+  await page.goto(base + '/catalog?mood=night&category=' + encodeURIComponent('Фильм'));
+  await viewerFilters.waitFor();
+  await page.getByRole('button', { name: /Прежнее настроение/ }).waitFor();
+  await viewerFilters.getByRole('button', { name: 'Порадовал', exact: true }).click();
+  await page.locator('#catalog-results .film-card').filter({ hasText: 'Оценки Фильм' + stamp }).first().waitFor();
+  assert.equal(await page.getByRole('button', { name: /Прежнее настроение/ }).count(), 0);
+  await page.getByRole('button', { name: /Тип.*Фильм/ }).waitFor();
+  await page.getByRole('button', { name: 'Шаг назад', exact: true }).click();
+  await page.getByRole('button', { name: /Прежнее настроение/ }).waitFor();
+  assert.equal(await viewerFilters.getByRole('button', { name: 'Порадовал', exact: true }).getAttribute('aria-pressed'), 'false');
+  await viewerFilters.getByRole('button', { name: /Любое настроение/ }).click();
+  await page.locator('#catalog-results .film-card').filter({ hasText: 'Оценки Фильм' + stamp }).first().waitFor();
+  for (const width of [320, 390, 760, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `catalog moods overflow at ${width}`);
+    await viewerFilters.screenshot({ path: `${shots}/catalog-moods-${width}.png` });
+  }
+
   await page.goto(base + '/movie/' + ids[0]);
   await page.reload(); await page.waitForFunction(() => document.querySelectorAll('.impression-emotion-options button[aria-pressed=true]').length === 3 && document.querySelector('.movie-impressions')?.getAttribute('aria-busy') === 'false');
   for (const theme of ['dark', 'light']) {

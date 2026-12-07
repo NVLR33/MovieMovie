@@ -291,7 +291,7 @@ export function CatalogActiveFilters({
   if (options.mood !== 'all')
     filters.push({
       key: 'mood',
-      label: en ? 'Mood' : 'Настроение',
+      label: en ? 'Legacy editorial mood' : 'Прежнее настроение',
       value:
         CATALOG_MOODS.find((item) => item.id === options.mood)?.[
           en ? 'en' : 'label'
