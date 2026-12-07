@@ -51,9 +51,10 @@ export function trailerPreviewUrl(source: TrailerSource): string {
   if (source.kind === 'video') return source.url;
   const url = new URL(source.url);
   if (url.hostname === 'rutube.ru') {
-    // Start through player:ready → mute → play, not an unverified URL flag.
-    url.searchParams.set('autoplay', 'false');
-    url.searchParams.set('muted', 'true');
+    // Rutube uses autostartmute, not muted (https://rutube.ru/info/embed/).
+    // Native muted autoplay starts immediately; the API handshake is a fallback.
+    url.searchParams.set('autoplay', 'true');
+    url.searchParams.set('autostartmute', 'true');
     return url.href;
   }
   url.searchParams.set('autoplay', '1');

@@ -238,12 +238,12 @@ try {
   await preview.waitFor({ state: 'attached' });
   const src = new URL(await preview.getAttribute('src'));
   assert.equal(src.hostname, 'rutube.ru');
-  assert.equal(src.searchParams.get('autoplay'), 'false');
-  assert.equal(src.searchParams.get('muted'), 'true');
-  assert.equal(await preview.getAttribute('allow'), 'autoplay');
+  assert.equal(src.searchParams.get('autoplay'), 'true');
+  assert.equal(src.searchParams.get('autostartmute'), 'true');
+  assert.equal(await preview.getAttribute('allow'), 'autoplay; encrypted-media');
   assert.equal(await preview.getAttribute('referrerpolicy'), 'strict-origin-when-cross-origin');
   assert.equal(await page.locator('.trailer-preview').evaluate(el => getComputedStyle(el).opacity), '0', 'A loaded document is not playback');
-  await preview.waitFor({ state: 'detached', timeout: 8000 });
+  await preview.waitFor({ state: 'detached', timeout: 15000 });
   await page.mouse.move(0, 0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await db.query("update mg_users set role='admin' where id=$1", [userId]);

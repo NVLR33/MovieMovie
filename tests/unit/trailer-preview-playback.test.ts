@@ -176,3 +176,28 @@ test('rejected direct media autoplay restores poster without an unhandled reject
     assert.equal(stopped, 1);
   } finally { cleanup(); }
 });
+
+test('Rutube native autoplay can follow an initial stopped state', () => {
+  const f = fixture();
+  try {
+    f.state('stopped');
+    f.message({ type: 'player:init' });
+    assert.equal(f.stopped(), 0);
+    assert.deepEqual(f.sent.map(x => x.type), ['player:mute', 'player:play']);
+    f.state('playing');
+    assert.equal(f.visibility.at(-1), true);
+    f.state('stopped');
+    assert.equal(f.stopped(), 1);
+  } finally { f.cleanup(); }
+});
+
+test('advancing native playback time is accepted without changeState, not a fixed/invalid timestamp', () => {
+  const f = fixture();
+  try {
+    for (const time of [undefined, '3', -1, NaN, 0, 0])
+      f.message({ type: 'player:currentTime', data: { time } });
+    assert(!f.visibility.includes(true));
+    f.message({ type: 'player:currentTime', data: { time: 0.4 } });
+    assert.equal(f.visibility.at(-1), true);
+  } finally { f.cleanup(); }
+});

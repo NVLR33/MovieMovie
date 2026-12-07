@@ -146,7 +146,7 @@ function HoverTrailerPreview({ source, stop }: { source: TrailerSource; stop: ()
           title="Трейлер без звука"
           src={trailerPreviewUrl(source)}
           tabIndex={-1}
-          allow="autoplay"
+          allow="autoplay; encrypted-media"
           sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerPolicy="strict-origin-when-cross-origin"
         />
