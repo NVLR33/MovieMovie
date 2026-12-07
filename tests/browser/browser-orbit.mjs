@@ -1,3 +1,4 @@
+import { waitForAppReady } from '../support/browser-audit-support.mjs';
 import { continueMoviePreview } from '../integration/movie-preview-controls.mjs';
 import { chooseTheme } from '../integration/settings-controls.mjs';
 // Production spatial diary on a disposable marker-guarded local database.
@@ -82,7 +83,21 @@ try {
     'insert into mg_comments(user_id,movie_id,body,spoiler)values($1,$2,$3,true)',
     [userId, ids[25], 'Мой секретный поворот в воспоминании'],
   );
+  // Direct SQL fixtures bypass catalogue invalidation; wait for the existing
+  // public cache TTL before testing memories that join watches to those titles.
+  const catalogueDeadline = Date.now() + 25000;
+  let fixtureVisible = false;
+  do {
+    const response = await context.request.get(base + '/api/data');
+    assert.equal(response.status(), 200);
+    const snapshot = await response.json();
+    fixtureVisible = ids.every(id => snapshot.films.some(film => film.id === id));
+    if (fixtureVisible) break;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  } while (Date.now() < catalogueDeadline);
+  assert(fixtureVisible, 'orbit fixture movies are present in the public catalogue');
   await page.goto(base + '/profile');
+  await waitForAppReady(page);
   const orbit = page.getByRole('region', {
     name: 'Орбита воспоминаний',
     exact: true,

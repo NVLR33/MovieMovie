@@ -31,3 +31,4 @@
 - [Страница тайтла](movie/movie-detail-page.tsx) и [обсуждение](movie/movie-comments.tsx) — независимые модули без импорта корневого приложения.
 - [Аватар](shared/avatar.tsx) и [бейдж титула](profile/user-title-badge.tsx) — лёгкие компоненты для повторного использования.
 - [Главная и discovery](home/home-page.tsx), [капсула времени](home/time-capsule.tsx) и [лидеры недели](community/weekly-leaders.tsx) — компоновка, локальное состояние и отображение рейтинга разделены.
+- [Личный профиль](profile/profile-page.tsx) владеет разделами и локальными настройками; [расчёт статистики](../lib/profile-statistics.ts) не зависит от React и БД. [Экран входа](shared/auth-gate.tsx) общий для закрытых разделов.

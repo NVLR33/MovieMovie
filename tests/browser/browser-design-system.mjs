@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { chooseTheme } from '../integration/settings-controls.mjs';
+import { waitForAppReady } from '../support/browser-audit-support.mjs';
 const deps = createRequire(
     process.env.UI_TEST_DEPS
       ? resolve(process.env.UI_TEST_DEPS, 'package.json')
@@ -129,6 +130,7 @@ try {
   const open = async (path) => {
     await page.goto(base + path);
     await page.locator('.content').waitFor();
+    await waitForAppReady(page);
   };
   const card = (n) =>
     page.locator('.film-card').filter({ hasText: 'Единый дизайн ' + n });
@@ -202,6 +204,52 @@ try {
   );
   await page.mouse.move(0, 0);
   await page.locator('.trailer-preview').waitFor({ state: 'detached' });
+  // Mock only the third-party document: this verifies our launch contract, not
+  // whether an external provider allows playback for a particular real video.
+  const embedRequests = [];
+  await context.route(
+    /^https:\/\/(?:www\.youtube-nocookie\.com|rutube\.ru|vk\.com)\//,
+    (route) => {
+      embedRequests.push(route.request().url());
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Fixture player</title>',
+      });
+    },
+  );
+  for (const [url, host, mute] of [
+    ['https://youtu.be/dQw4w9WgXcQ', 'www.youtube-nocookie.com', 'mute'],
+    ['https://rutube.ru/video/abcdef/', 'rutube.ru', 'muted'],
+    ['https://vkvideo.ru/video-10_15', 'vk.com', 'muted'],
+  ]) {
+    await db.query('update mg_movies set trailer_url=$1 where id=$2', [url, ids[0]]);
+    await page.mouse.move(0, 0);
+    const requestsBeforeHover = embedRequests.length;
+    await open('/catalog?studio=' + studio);
+    await page.waitForTimeout(750);
+    assert.equal(embedRequests.length, requestsBeforeHover, 'No provider requests before hover');
+    const poster = card(0).locator('.poster-wrap');
+    const requested = page.waitForRequest((request) => new URL(request.url()).hostname === host);
+    await poster.hover();
+    const preview = page.locator('.trailer-preview iframe');
+    await preview.waitFor({ state: 'attached' });
+    const src = new URL(await preview.getAttribute('src'));
+    assert.equal(src.hostname, host);
+    assert.equal(src.searchParams.get('autoplay'), '1');
+    assert.equal(src.searchParams.get(mute), '1');
+    assert.equal(await preview.getAttribute('allow'), 'autoplay');
+    assert.equal(await preview.getAttribute('referrerpolicy'), 'strict-origin-when-cross-origin');
+    await requested;
+    await page.mouse.move(0, 0);
+    await preview.waitFor({ state: 'detached' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await poster.hover();
+    await page.waitForTimeout(750);
+    assert.equal(await page.locator('.trailer-preview').count(), 0);
+    await page.mouse.move(0, 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert(embedRequests.some((request) => new URL(request).hostname === host));
+  }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await db.query("update mg_users set role='admin' where id=$1", [userId]);
   const material = {
@@ -292,7 +340,7 @@ try {
   await touch.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted hover with teardown; accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
+    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted direct/YouTube/Rutube/VK hover with lazy embeds and teardown (provider documents mocked); accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
   );
 } finally {
   await browser.close();

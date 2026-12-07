@@ -459,9 +459,13 @@ try {
       name: 'Твоя оценка',
       exact: true,
     });
-    await sheet
-      .getByRole('button', { name: `Выбрать ${value} из 10`, exact: true })
-      .click();
+    await sheet.waitFor();
+    // Ratings now require all five criteria; equal scores keep the expected
+    // overall value while exercising the real editor and first-rating reward.
+    for (const label of ['Сюжет', 'Визуал', 'Звук и музыка', 'Актёрская игра', 'Атмосфера']) {
+      await sheet.getByRole('combobox', { name: `Точный балл: ${label}`, exact: true }).selectOption(value);
+    }
+    assert.match(await sheet.locator('output').innerText(), new RegExp(Number(value).toFixed(1).replace('.', '\\.')));
     await sheet
       .getByRole('button', { name: 'Сохранить оценку', exact: true })
       .click();

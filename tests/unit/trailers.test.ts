@@ -21,10 +21,10 @@ test('trailer references normalize known providers, never reuse the watch URL', 
     '1',
   );
   assert.equal(trailerUrl(youtube.url), youtube.url);
-  assert.equal(trailerSource('https://rutube.ru/video/abcdef/')?.hover, false);
+  assert.equal(trailerSource('https://rutube.ru/video/abcdef/')?.hover, true);
   assert.equal(
     trailerSource('https://vkvideo.ru/video_ext.php?oid=-10&id=15')?.hover,
-    false,
+    true,
   );
   assert.equal(
     trailerSource('https://cdn.example.test/a.mp4?token=abc')?.kind,
@@ -64,6 +64,28 @@ test('trailer references normalize known providers, never reuse the watch URL', 
   assert.throws(() =>
     parseMaterialInput({ ...input, trailerUrl: 'javascript:alert(1)' }),
   );
+});
+test('hover embeds use provider-specific muted autoplay without changing the saved URL', () => {
+  for (const [input, host, muteParameter] of [
+    ['https://youtu.be/dQw4w9WgXcQ', 'www.youtube-nocookie.com', 'mute'],
+    ['https://rutube.ru/video/abcdef/', 'rutube.ru', 'muted'],
+    ['https://vkvideo.ru/video-10_15', 'vk.com', 'muted'],
+    ['https://vk.com/video_ext.php?oid=-10&id=15&hash=abc_123-Z', 'vk.com', 'muted'],
+  ]) {
+    const source = trailerSource(input)!;
+    assert(source?.hover, input);
+    const saved = source.url;
+    const preview = new URL(trailerPreviewUrl(source));
+    assert.equal(preview.hostname, host);
+    assert.equal(preview.searchParams.get('autoplay'), '1');
+    assert.equal(preview.searchParams.get(muteParameter), '1');
+    assert.equal(preview.searchParams.has(muteParameter === 'mute' ? 'muted' : 'mute'), false);
+    assert.equal(source.url, saved);
+    assert.equal(new URL(saved).searchParams.has('autoplay'), false);
+    if (input.includes('hash=')) assert.equal(preview.searchParams.get('hash'), 'abc_123-Z');
+  }
+  const direct = trailerSource('https://cdn.example.test/trailer.mp4?token=abc')!;
+  assert.equal(trailerPreviewUrl(direct), direct.url);
 });
 test('rating border and score use the hero thresholds, unrated never looks like a low score', () => {
   for (const [rating, expected] of [

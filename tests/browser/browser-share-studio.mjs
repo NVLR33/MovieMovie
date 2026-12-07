@@ -479,10 +479,18 @@ try {
   assert.equal(await dialog.locator('.share-studio-asset-note').count(), 0);
   await page.keyboard.press('Escape');
   audit.stage('logo fallback and in-place reload');
-  const logoPattern = '**/*moviemovie-logo*.png';
-  await page.route(logoPattern, (route) => route.abort());
+  const logoPattern = /\/moviemovie-logo(?:\.[^/?]+)?\.png(?:\?.*)?$/;
+  let blockedLogoRequests = 0;
+  await page.route(logoPattern, (route) => {
+    blockedLogoRequests++;
+    return route.abort();
+  });
+  // A previously decoded Image may be reused without a network request in the
+  // same document. Start a fresh document so the route really injects failure.
+  await open(movies[0]);
   await launch();
   await ready();
+  assert(blockedLogoRequests > 0, 'Logo load failure was actually injected');
   assert.match(
     await dialog.locator('.share-studio-asset-note').innerText(),
     /Логотип не загрузился/,

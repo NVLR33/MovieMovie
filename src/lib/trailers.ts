@@ -29,7 +29,7 @@ export function trailerSource(value: unknown): TrailerSource | null {
       return {
         kind: 'embed',
         url: embed,
-        hover: new URL(embed).hostname === 'www.youtube-nocookie.com',
+        hover: true,
       };
   } catch {
     /* Invalid references never become video/iframe URLs. */
@@ -41,7 +41,7 @@ export function trailerUrl(value: unknown): string {
   const source = trailerSource(value);
   if (!source)
     throw new Error(
-      'Трейлер: укажи HTTPS-ссылку на MP4/WebM, YouTube, Rutube или embed-ссылку VK Видео',
+      'Трейлер: укажи HTTPS-ссылку на MP4/WebM, YouTube, Rutube или VK Видео',
     );
   return source.url;
 }
@@ -49,10 +49,16 @@ export function trailerPreviewUrl(source: TrailerSource): string {
   if (source.kind === 'video') return source.url;
   const url = new URL(source.url);
   url.searchParams.set('autoplay', '1');
-  url.searchParams.set('mute', '1');
-  url.searchParams.set('controls', '0');
-  url.searchParams.set('playsinline', '1');
-  url.searchParams.set('rel', '0');
+  // YouTube calls this parameter `mute`; VK and Rutube use `muted`.
+  // Muting is required for hover playback without a browser user activation.
+  if (url.hostname === 'www.youtube-nocookie.com') {
+    url.searchParams.set('mute', '1');
+    url.searchParams.set('controls', '0');
+    url.searchParams.set('playsinline', '1');
+    url.searchParams.set('rel', '0');
+  } else {
+    url.searchParams.set('muted', '1');
+  }
   return url.href;
 }
 export function materialTone(film: {

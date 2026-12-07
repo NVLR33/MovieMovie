@@ -1,4 +1,9 @@
 'use client';
+import Profile from '../profile/profile-page';
+import Gate from '../shared/auth-gate';
+import { titleFor } from '@/lib/profile-title';
+import { progressionTitle } from '@/lib/user-titles';
+import { MATERIAL_CATEGORIES as categories } from '@/lib/material-categories';
 import IssueReportButton from '../admin/issue-report-button';
 import MovieDetail from '../movie/movie-detail-page';
 import HomePage from '../home/home-page';
@@ -32,7 +37,7 @@ import {CinemaLocalRoom,CinemaRoomLobby} from '../community/cinema-room';
 import {gameModes,buildPracticeRound,type PracticeQuestion} from '@/lib/cinema-practice';
 import {GameLobby,PlayNavigation,PracticeDialog} from '../games/cinema-play';
 import {achievementState,selectAchievements,nearestAchievement,challengeCatalogPath} from '@/lib/cinema-progression';
-import PersonalLibrary, { PersonalNextEvening, PersonalShelves } from '../profile/personal-cinema';
+import PersonalLibrary, { PersonalShelves } from '../profile/personal-cinema';
 import MovieQuickView, { useMovieQuickView } from '../movie/movie-quick-view';
 import { previewMovieId } from '@/lib/cinema-spaces';
 import { playbackSource } from '@/lib/playback-source';
@@ -42,11 +47,7 @@ import {MAX_TRAILER_BYTES} from '@/lib/trailers';
 import { MobileNavigation } from '../shell/mobile-experience';
 import AmbientCanvas from '../shell/ambient-canvas';
 import SiteSettings from '../shell/site-settings';
-import { ExperienceHud, ProfileHud, ProfileLevel } from '../shell/cinema-hud';
-import CinemaPassport from '../profile/cinema-passport';
-import MemoryOrbit from '../profile/memory-orbit';
-import ProfileTileBoard, { ProfileAtlas } from '../profile/profile-tile-board';
-import type { ProfileTileId } from '@/lib/profile-layout';
+import { ExperienceHud } from '../shell/cinema-hud';
 import { canAccessAdmin, canCreateMaterial } from '@/lib/permissions';
 import { type MovieSuggestion } from '@/lib/movie-suggestions';
 import { authErrorMessage } from '@/lib/auth-errors';
@@ -65,11 +66,11 @@ import {
 } from 'lucide-react';
 import type { Film as FilmType } from '@/lib/data';
 import CinemaYear from '../profile/cinema-year';
-import { BirthdayProvider, BirthdaySettings } from '../community/birthday-experience';
+import { BirthdayProvider } from '../community/birthday-experience';
 import BirthdayCalendar, { UpcomingBirthdays, PublicBirthday } from '../community/birthday-calendar';
-import { SitePremiereProvider, PremiereHeaderLink, PremiereProfileAwards } from '../shell/site-premiere';
+import { SitePremiereProvider, PremiereHeaderLink } from '../shell/site-premiere';
 import SitePremierePage from '../shell/site-premiere-page';
-import { AccountMethodsProvider, AccountBackupReminder, AccountMethodsSettings } from '../auth/account-methods';
+import { AccountMethodsProvider, AccountBackupReminder } from '../auth/account-methods';
 import {
   getTopLeaders,
   getLeaderboardPodium,
@@ -86,20 +87,15 @@ import { formatFilmRating } from '@/lib/rating-display';
 import TopMaterials from '../catalog/top-materials';
 import CollectionShowcase from '../profile/collection-showcase';
 import CollaborativeCollections from '../community/collaborative-collections';
-import CinemaCardStudio from '../profile/cinema-card-studio';
 import HiddenTrophies from '../profile/hidden-trophies';
-import UserTitleStudio from '../profile/user-titles';
 import UserTitleBadge from '../profile/user-title-badge';
-import { progressionTitle } from '@/lib/user-titles';
 import ShareCenter, { type ShareContent } from '../profile/share-modal';
 const AdminWorkspace = React.lazy(() => import('../admin/admin-workspace'));
 const WorldCinema = React.lazy(() => import('../world/world-cinema'));
-const CinemaPetStudio = React.lazy(() => import('../pet/cinema-pet-studio'));
-const ProfileAppearanceStudio = React.lazy(() => import('../profile/profile-appearance-studio'));
 
 
 // --- Constants & Helpers ---
-const categories = ['Все', 'Фильм', 'Сериал', 'Мультфильм', 'Мультсериал', 'Аниме-сериал', 'Аниме-фильм'];
+
 const blank: Data = {
   films: [],
   user: null,
@@ -137,12 +133,6 @@ const blank: Data = {
   challenges: [],
   season: null
 };
-const titleMinutes = (f: FilmType) => ['Сериал', 'Мультсериал', 'Аниме-сериал'].includes(f.category) ? f.duration * (f.episodes || 1) : f.duration;
-function titleFor(user: User | null, watches: number) {
-  if (!user) return 'Гость';
-  return user.displayTitle?.name || progressionTitle(watches);
-}
-
 /**
  * PosterThumb — универсальная миниатюра.
  * ВАЖНО: галочка "просмотрено" выключена по умолчанию.
@@ -883,199 +873,7 @@ function SeasonParticles({
 
 
 
-// --- Helper Components ---
-
-function Gate({ title, description, auth }: { title: string; description: string; auth: () => void; }) {
-  return (
-    <div className="gate">
-      <div><LockKeyhole size={32} /></div>
-      <span className="eyebrow">ТОЛЬКО ДЛЯ УЧАСТНИКОВ</span>
-      <h1>{title}</h1>
-      <p>{description}</p>
-      <button className="primary-btn" onClick={auth}>Войти или зарегистрироваться <ArrowRight size={17} /></button>
-    </div>
-  );
-}
-
 // --- Pages ---
-
-function Profile({ data, go, action, notify, auth, en = false }: { data: Data; go: (s: string) => void; action: (p: Record<string, unknown>, s?: string) => Promise<boolean>; notify: (s: string) => void; auth: () => void; en?: boolean; }) {
-  const u = data.user;
-  const [editing, setEditing] = useState(false);
-  const [studioOpen, setStudioOpen] = useState(false);
-  const [statTab, setStatTab] = useState('all');
-  const profileParams = useSearchParams();
-  const [profileSection, setProfileSection] = useState(['birthday','security'].includes(profileParams.get('section') || '') ? profileParams.get('section')! : 'diary');
-  const upload = useRef<HTMLInputElement>(null);
-
-  if (!u) return <Gate title="Твоя киновселенная ждёт" description="Войди, чтобы вести историю просмотров, собирать достижения и создавать профиль мечты." auth={auth} />;
-
-  const watched = data.watches.map(w => ({ ...w, film: data.films.find(f => f.id === w.movieId) })).filter(x => x.film);
-  const minutes = watched.reduce((n, w) => n + (w.film ? titleMinutes(w.film) : 0), 0);
-  const achieved = achievementDefs.filter(a => (data.achievementProgress[a.id] ?? 0) >= a.targets[0]).length + (data.hiddenAchievements?.length || 0);
-  const categoryCounts = categories.slice(1).map(c => ({
-    name: c,
-    count: watched.filter(w => w.film?.category === c).length,
-    mins: watched.filter(w => w.film?.category === c).reduce((n, w) => n + (w.film ? titleMinutes(w.film) : 0), 0)
-  }));
-
-  const save = (payload: Record<string, unknown>) => action({ action: 'profile', ...payload }, 'Профиль обновлён');
-  const handleUpload = async (file?: File) => {
-    if (!file) return;
-    const fd = new FormData(); fd.append('file', file); fd.append('kind', 'avatar');
-    const r = await fetch('/api/upload', { method: 'POST', body: fd });
-    const v = await r.json();
-    if (r.ok) { notify('Аватар обновлён'); await fetch('/api/data').then(() => window.location.reload()); }
-    else notify(v.error || 'Не удалось загрузить');
-  };
-
-  const getCatGroup = (c: string) => { if (c.includes('Аниме')) return 'anime'; if (c.includes('Мульт')) return 'cartoon'; if (c.includes('Сериал')) return 'tv'; return 'movie'; };
-  const tabData = watched.filter(w => statTab === 'all' || getCatGroup(w.film?.category || '') === statTab);
-  const tabMins = tabData.reduce((n, w) => n + (w.film ? titleMinutes(w.film) : 0), 0);
-  const tabRatings = data.ratings.filter(r => tabData.some(w => w.movieId === r.movieId));
-  const tabAvgRating = tabRatings.length ? (tabRatings.reduce((a, b) => a + b.value, 0) / tabRatings.length).toFixed(1) : '—';
-  const tabGenres = new Map<string, number>();
-  tabData.forEach(w => w.film?.genre.split(',').forEach(g => tabGenres.set(g.trim(), (tabGenres.get(g.trim()) || 0) + 1)));
-  const tabTopGenre = [...tabGenres.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
-
-  const savedFilms = data.films.filter(film=>data.bookmarks.some(bookmark=>bookmark.movieId===film.id));
-  const tiles: Record<ProfileTileId, React.ReactNode> = {
-    evening: <div className="profile-tile profile-evening-tile"><PersonalNextEvening films={savedFilms} go={go} en={en} compact /></div>,
-    level: <div className="profile-tile passport-level-banner"><ProfileLevel xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} /></div>,
-    atlas: <div className="profile-tile profile-atlas-tile" id="personal-atlas" tabIndex={-1}><ProfileAtlas><CinemaPassport films={data.films} watches={data.watches} go={go} onTitles={() => setProfileSection('titles')} /></ProfileAtlas></div>,
-    activity: <div className="profile-tile profile-activity-tile" id="personal-activity" tabIndex={-1}><ProfileHud showLevel={false} xp={u.xp} title={progressionTitle(new Set(watched.map(watch => watch.movieId)).size)} watches={new Set(watched.map(watch => watch.movieId)).size} minutes={minutes} achieved={achieved} days={new Set(data.watches.map(w => new Date(w.watchedAt).toISOString().slice(0, 10))).size} progress={data.achievementProgress} go={go} /></div>,
-    stats: (
-      <div className="profile-tile">
-        <div className="tile-heading"><span><BarChart3 size={18} /> Детальная статистика</span></div>
-        <div className="stats-tabs" role="group" aria-label="Категория статистики">
-          <button type="button" aria-pressed={statTab === 'all'} className={statTab === 'all' ? 'active' : ''} onClick={() => setStatTab('all')}>Общая</button>
-          <button type="button" aria-pressed={statTab === 'movie'} className={statTab === 'movie' ? 'active' : ''} onClick={() => setStatTab('movie')}>Фильмы</button>
-          <button type="button" aria-pressed={statTab === 'tv'} className={statTab === 'tv' ? 'active' : ''} onClick={() => setStatTab('tv')}>Сериалы</button>
-          <button type="button" aria-pressed={statTab === 'anime'} className={statTab === 'anime' ? 'active' : ''} onClick={() => setStatTab('anime')}>Аниме</button>
-          <button type="button" aria-pressed={statTab === 'cartoon'} className={statTab === 'cartoon' ? 'active' : ''} onClick={() => setStatTab('cartoon')}>Мультфильмы</button>
-        </div>
-        <div className="profile-stats-grid expanded-stats">
-          <div><span className="stat-icon"><Clapperboard size={18} /></span><b>{tabData.length}</b><small>просмотров</small></div>
-          <div><span className="stat-icon amber"><Clock3 size={18} /></span><b>{Math.floor(tabMins / 60)}<small>ч</small> {tabMins % 60}<small>м</small></b><small>{statTab === 'all' ? 'в кино' : 'потрачено'}</small></div>
-          <div><span className="stat-icon pink-icon"><Star size={18} /></span><b>{tabAvgRating}</b><small>ср. оценка</small></div>
-          <div><span className="stat-icon green"><Sparkles size={18} /></span><b>{tabTopGenre}</b><small>топ-жанр</small></div>
-          <div><span className="stat-icon"><Film size={18} /></span><b>{new Set(tabData.map(w => w.movieId)).size}</b><small>уникальных</small></div>
-          <div><span className="stat-icon amber"><Trophy size={18} /></span><b>{tabRatings.length > 0 ? Math.max(...tabRatings.map(r => r.value)).toFixed(1) : '—'}</b><small>макс. оценка</small></div>
-          <div><span className="stat-icon green"><TrendingUp size={18} /></span><b>{tabData.length > 0 ? Math.round(tabMins / Math.max(1, tabData.length)) : 0}<small>м</small></b><small>ср. длительность</small></div>
-          <div><span className="stat-icon pink-icon"><Flame size={18} /></span><b>{new Set(tabData.map(w => new Date(w.watchedAt).toDateString())).size}</b><small>активных дней</small></div>
-        </div>
-      </div>
-    ),
-    genres: (
-      <div className="profile-tile">
-        <div className="tile-heading"><span><Layers3 size={18} /> По категориям</span></div>
-        <div className="category-bars">
-          {categoryCounts.map((c, i) => (
-            <div className="category-bar" key={c.name}>
-              <div><span>{c.name}</span><b>{c.count} <small>· {Math.floor(c.mins / 60)} ч {c.mins % 60} мин</small></b></div>
-              <div className="bar-track"><i style={{ width: `${watched.length ? Math.max(3, c.count / watched.length * 100) : 0}%`, background: ['#a78bfa', '#67d8c7', '#f8b687', '#f490bc', '#88acff', '#f9d37d'][i] }} /></div>
-            </div>
-          ))}
-        </div>
-      </div>
-    ),
-    history: (
-      <div className="profile-tile orbit-profile-tile">
-        <MemoryOrbit films={data.films} watches={data.watches} ratings={data.ratings} comments={data.comments} userId={u.id} editing={editing} go={go} />
-      </div>
-    ),
-    achievements: (
-      <div className="profile-tile">
-        <div className="tile-heading"><span><Trophy size={18} /> Достижения</span></div>
-        <div className="profile-badges">
-          {achievementDefs.slice(0, 4).map(a => (
-            <div key={a.id} role="button" tabIndex={0} aria-label={`Подробнее: ${a.name}`} onClick={() => go('/achievements')} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); go('/achievements'); } }} className={(data.achievementProgress[a.id] ?? 0) >= a.targets[0] ? 'earned' : ''}>
-              <span>{a.icon}</span><b>{a.name}</b><small>{(data.achievementProgress[a.id] ?? 0) >= a.targets[0] ? 'Открыто' : 'Не открыто'}</small>
-              <OwnershipBadge stats={data.achievementStats[a.id]?.[0]} tier={1} compact />
-            </div>
-          ))}
-        </div>
-        <HiddenTrophies awards={data.hiddenAchievements || []} compact />
-        <button className="tile-link" onClick={() => go('/achievements')}>Смотреть все достижения <ArrowRight size={15} /></button>
-      </div>
-    ),
-    friends: (
-      <div className="profile-tile">
-        <div className="tile-heading"><span><Users size={18} /> Друзья</span></div>
-        {data.friendsActivity.length ? (
-          <>
-            <div className="friends-stats-summary">
-              <div><b>{data.friendsActivity.length}</b><small>друзей</small></div>
-              <div><b>{data.friendsActivity.reduce((n, f) => n + f.commonFilms, 0)}</b><small>общих фильмов</small></div>
-              <div><b>{Math.floor(data.friendsActivity.reduce((n, f) => n + f.minutes, 0) / 60)}</b><small>часов у друзей</small></div>
-            </div>
-            <div className="friends-activity-list">
-              {data.friendsActivity.slice(0, 4).map(f => (
-                <button key={f.id} className="friend-activity-row" onClick={() => go('/user/' + f.id)}>
-                  <Avatar name={f.username} src={f.avatar} size={36} />
-                  <span className="friend-activity-info"><b>{f.username}</b><small>{f.watches} просмотров · {f.commonFilms} общих · {f.lastWatch ? `был(а) ${new Date(f.lastWatch).toLocaleDateString('ru-RU')}` : 'нет активности'}</small></span>
-                  <ChevronRight size={15} />
-                </button>
-              ))}
-            </div>
-          </>
-        ) : <div className="tile-empty">Добавь друзей, чтобы видеть их активность. <button onClick={() => go('/friends')}>Найти друзей →</button></div>}
-        <button className="tile-link" onClick={() => go('/friends')}>Все друзья <ArrowRight size={15} /></button>
-      </div>
-    )
-  };
-
-  return (
-    <div className="personal-profile">
-      {studioOpen && <React.Suspense fallback={<p role="status">Готовим студию оформления…</p>}><ProfileAppearanceStudio user={u} save={save} close={() => setStudioOpen(false)} /></React.Suspense>}
-      <PersonalShelves active="profile" savedCount={savedFilms.length} favoriteCount={data.films.filter(film=>data.favoriteIds.includes(film.id)).length} go={go} en={en}/>
-      <div className="personal-profile-stage">
-      <div className={`profile-cover hud-profile-cover header-style- effect-${u.profileEffect || 'none'} ${u.headerImage && u.headerStyle === 5 ? 'custom-header' : ''}`} style={u.headerImage && u.headerStyle === 5 ? { backgroundImage: `linear-gradient(120deg,rgba(10,12,18,.55),rgba(10,12,18,.2)),url(${u.headerImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} data-style={u.headerStyle || 1} data-frame={u.headerFrame || 'none'}>
-        <div className="cover-noise" />
-        <div className="cover-effect-layer" />
-        <span className="cover-label">moviemovie · ЛИЧНЫЙ КИНОПАСПОРТ</span>
-        <div className="cover-orbit">✦</div>
-        <div className="profile-cover-content">
-          <div className="cover-main">
-            <div className="cover-badges">
-              <span className="role-badge">{u.role === 'admin' ? 'АДМИНИСТРАТОР' : u.role === 'moderator' ? 'МОДЕРАТОР' : u.role === 'vip' ? 'VIP УЧАСТНИК' : 'УЧАСТНИК'}</span>
-              {u.displayTitle ? <UserTitleBadge title={u.displayTitle} /> : u.displayTitle !== null && <span className="title-badge">✦ {titleFor(u, watched.length)}</span>}
-            </div>
-            <h1 className={`profile-name name-fx-${u.nameEffect || 'none'} name-clr-${u.nameColor || 'default'}`}>{u.username}<span className="verified">✦</span></h1>
-            <p>{u.bio}</p>
-          </div>
-          <div className="cover-side">
-            <button type="button" className="avatar-edit" aria-label={en ? 'Upload avatar' : 'Загрузить аватар'} onClick={() => upload.current?.click()}>
-              <Avatar name={u.username} src={u.avatar} size={100} frame={u.avatarFrame} />
-              <span><Upload size={15} /></span>
-            </button>
-            <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => handleUpload(e.target.files?.[0])} />
-            <div className="cover-actions-bar">
-              <button className="cover-edit" onClick={() => go("/wrapped")}><Sparkles size={16} /> Итоги года</button>
-              <button className="cover-edit" onClick={() => { if (editing) setEditing(false); else setStudioOpen(true); setProfileSection('diary'); }}>{editing ? <><Check size={16} /> Готово</> : <><Pencil size={16} /> Настроить профиль</>}</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      </div>
-
-      <nav className="profile-section-tabs" aria-label="Разделы профиля">{[
-        ['security', 'Способы входа', Shield], ['birthday', 'День рождения', Gift], ['diary', 'Кинодневник', BookOpen], ['pet', 'Кинопитомец и попкорн', Sparkles], ['card', 'Киновизитка', Clapperboard], ['titles', 'Титулы', Crown],
-      ].map(([id, label, Icon]) => { const TabIcon = Icon as typeof BookOpen; return <button key={String(id)} type="button" aria-pressed={profileSection === id} onClick={() => setProfileSection(String(id))}><TabIcon size={17} />{String(label)}</button>; })}</nav>
-      <PremiereProfileAwards go={go}/>
-      {profileSection === 'security' && <AccountMethodsSettings/>}
-      {profileSection === 'birthday' && <BirthdaySettings/>}
-      {profileSection === 'pet' && <React.Suspense fallback={<p role="status">Загружаем питомца…</p>}><CinemaPetStudio key={u.id} go={go} /></React.Suspense>}
-      {profileSection === 'card' && <CinemaCardStudio user={u} films={data.films} watches={data.watches} progress={data.achievementProgress} ownership={data.achievementStats} hiddenAchievements={data.hiddenAchievements} go={go} />}
-      {profileSection === 'titles' && <UserTitleStudio collection={data.titles} username={u.username} action={action} />}
-      {profileSection === 'diary' && <>
-      <ProfileTileBoard saved={u.tileOrder} editing={editing} tiles={tiles} save={tileOrder => save({ tileOrder })} onCustomize={() => setEditing(true)} />
-
-      </>}
-    </div>
-  );
-}
 
 // Both shelves use existing collection state and the shared quick-view/card actions.
 function FavoritesPage({ data, go, auth, en = false }: { data: Data; go: (s: string) => void; auth: () => void; en?: boolean }) {
@@ -2169,8 +1967,8 @@ function MovieForm({
 
           <div className="material-trailer-field">
             <label htmlFor="material-trailer-url">Трейлер</label>
-            <input id="material-trailer-url" aria-describedby="material-trailer-help" type="url" value={form.trailerUrl} maxLength={4096} onChange={e => field('trailerUrl', e.target.value)} placeholder="HTTPS: MP4/WebM, YouTube, Rutube или VK embed" />
-            <small id="material-trailer-help">Отдельно от ссылки на фильм. На компьютере — короткий предпросмотр без звука; на телефоне — кнопка «Трейлер». Rutube/VK открываются по кнопке, без фоновой загрузки.</small>
+            <input id="material-trailer-url" aria-describedby="material-trailer-help" type="url" value={form.trailerUrl} maxLength={4096} onChange={e => field('trailerUrl', e.target.value)} placeholder="HTTPS: MP4/WebM, YouTube, Rutube или VK Видео" />
+            <small id="material-trailer-help">Отдельно от ссылки на фильм. На компьютере — короткий предпросмотр без звука; на телефоне — кнопка «Трейлер». Внешний плеер загружается только после наведения или открытия трейлера. Автозапуск зависит от доступности видео и правил источника.</small>
             {mode !== 'suggest' && <label className="upload-button">
               {trailerUploading ? 'Загрузка трейлера…' : 'Загрузить MP4 / WebM (до 40 МБ)'}
               <input type="file" accept="video/mp4,video/webm" disabled={trailerUploading} aria-label="Загрузить трейлер" onChange={e => {

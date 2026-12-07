@@ -413,11 +413,24 @@ try {
     .getByRole('log')
     .getByText('Черновик для А', { exact: true })
     .waitFor();
+  // The page includes variable-height navigation/account reminders. Reaching
+  // the composer may require scrolling; verify it is usable above the dock,
+  // not that the entire thread fits in the initial viewport without scrolling.
+  await page.locator('.chat-compose').scrollIntoViewIfNeeded();
+  await message().click();
   assert(
-    await page
-      .locator('.chat-compose')
-      .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight - 64),
-    'Composer clears the mobile bottom navigation',
+    await page.locator('.chat-compose').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const dock = document
+        .querySelector('.mobile-bottom-nav')
+        ?.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= (dock?.top ?? innerHeight) + 1;
+    }),
+    'Scrolled composer clears the actual mobile bottom navigation',
+  );
+  assert(
+    await message().evaluate((el) => el === document.activeElement),
+    'Message field is reachable',
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openDrawer();
