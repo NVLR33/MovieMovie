@@ -235,6 +235,7 @@
   height: 100%;
 }
 .trailer-preview {
+  opacity: 0;
   position: absolute;
   inset: 0;
   display: block;
@@ -242,6 +243,9 @@
   background: #080a10;
   pointer-events: none;
   overflow: hidden;
+}
+.trailer-preview[data-playing='true'] {
+  opacity: 1;
 }
 .trailer-preview video,
 .trailer-preview iframe {

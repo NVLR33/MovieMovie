@@ -217,39 +217,34 @@ try {
       });
     },
   );
-  for (const [url, host, mute] of [
-    ['https://youtu.be/dQw4w9WgXcQ', 'www.youtube-nocookie.com', 'mute'],
-    ['https://rutube.ru/video/abcdef/', 'rutube.ru', 'muted'],
-    ['https://vkvideo.ru/video-10_15', 'vk.com', 'muted'],
-  ]) {
+  for (const url of ['https://youtu.be/dQw4w9WgXcQ', 'https://vkvideo.ru/video-10_15']) {
     await db.query('update mg_movies set trailer_url=$1 where id=$2', [url, ids[0]]);
     await page.mouse.move(0, 0);
-    const requestsBeforeHover = embedRequests.length;
+    const before = embedRequests.length;
     await open('/catalog?studio=' + studio);
-    await page.waitForTimeout(750);
-    assert.equal(embedRequests.length, requestsBeforeHover, 'No provider requests before hover');
-    const poster = card(0).locator('.poster-wrap');
-    const requested = page.waitForRequest((request) => new URL(request.url()).hostname === host);
-    await poster.hover();
-    const preview = page.locator('.trailer-preview iframe');
-    await preview.waitFor({ state: 'attached' });
-    const src = new URL(await preview.getAttribute('src'));
-    assert.equal(src.hostname, host);
-    assert.equal(src.searchParams.get('autoplay'), '1');
-    assert.equal(src.searchParams.get(mute), '1');
-    assert.equal(await preview.getAttribute('allow'), 'autoplay');
-    assert.equal(await preview.getAttribute('referrerpolicy'), 'strict-origin-when-cross-origin');
-    await requested;
-    await page.mouse.move(0, 0);
-    await preview.waitFor({ state: 'detached' });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await poster.hover();
-    await page.waitForTimeout(750);
-    assert.equal(await page.locator('.trailer-preview').count(), 0);
-    await page.mouse.move(0, 0);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    assert(embedRequests.some((request) => new URL(request).hostname === host));
+    await card(0).locator('.poster-wrap').hover();
+    await page.waitForTimeout(850);
+    assert.equal(await page.locator('.trailer-preview').count(), 0, 'Unverified providers stay manual');
+    assert.equal(embedRequests.length, before, 'No YouTube/VK requests on hover');
   }
+  await db.query('update mg_movies set trailer_url=$1 where id=$2', ['https://rutube.ru/video/abcdef/', ids[0]]);
+  await page.mouse.move(0, 0);
+  const beforeRutube = embedRequests.length;
+  await open('/catalog?studio=' + studio);
+  await page.waitForTimeout(750);
+  assert.equal(embedRequests.length, beforeRutube, 'No provider requests before hover');
+  await card(0).locator('.poster-wrap').hover();
+  const preview = page.locator('.trailer-preview iframe');
+  await preview.waitFor({ state: 'attached' });
+  const src = new URL(await preview.getAttribute('src'));
+  assert.equal(src.hostname, 'rutube.ru');
+  assert.equal(src.searchParams.get('autoplay'), 'false');
+  assert.equal(src.searchParams.get('muted'), 'true');
+  assert.equal(await preview.getAttribute('allow'), 'autoplay');
+  assert.equal(await preview.getAttribute('referrerpolicy'), 'strict-origin-when-cross-origin');
+  assert.equal(await page.locator('.trailer-preview').evaluate(el => getComputedStyle(el).opacity), '0', 'A loaded document is not playback');
+  await preview.waitFor({ state: 'detached', timeout: 8000 });
+  await page.mouse.move(0, 0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await db.query("update mg_users set role='admin' where id=$1", [userId]);
   const material = {
@@ -340,7 +335,7 @@ try {
   await touch.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted direct/YouTube/Rutube/VK hover with lazy embeds and teardown (provider documents mocked); accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
+    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted direct/Rutube hover with poster fallback, manual-only YouTube/VK and teardown (provider documents mocked); accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
   );
 } finally {
   await browser.close();

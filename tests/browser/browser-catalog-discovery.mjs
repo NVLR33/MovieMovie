@@ -183,12 +183,13 @@ try {
   assert.equal(await count('Все жанры'), 7);
   assert.equal(await count('Драма'), 2);
   assert.equal(await count('Комедия'), 1);
-  for (const name of ['Ужасы', 'Мелодрама', 'Семейный', 'Исторический', 'Биография', 'Документальный', 'Криминал', 'Военный', 'Музыка', 'Мюзикл', 'Спорт', 'Вестерн', 'Нуар']) {
+  for (const name of ['Ужасы', 'Мелодрама', 'Семейный', 'Исторический', 'Биография', 'Документальный', 'Криминал', 'Военный', 'Музыка', 'Мюзикл', 'Спорт', 'Вестерн']) {
     assert.equal(await genreGroup.getByRole('button', { name: 'Жанр: ' + name, exact: true }).count(), 1, name);
   }
-  // New preset genres and actual custom tags are immediately usable, without
-  // first selecting them in the precise dropdown or loading a deep link.
-  for (const [name, expected] of [['Ужасы', 'Триллер'], ['Нуар', 'Триллер'], ['Семейный', 'Мелодрама'], ['Мюзикл', 'Мелодрама']]) {
+  assert.equal(await genreGroup.getByRole('button').count(), 21, '20 basic genres plus reset');
+  assert.equal(await genreGroup.getByRole('button', { name: 'Жанр: Нуар', exact: true }).count(), 0);
+  // Basic genres stay immediately usable; custom tags belong to precise filters.
+  for (const [name, expected] of [['Ужасы', 'Триллер'], ['Семейный', 'Мелодрама'], ['Мюзикл', 'Мелодрама']]) {
     const tile = genreGroup.getByRole('button', { name: 'Жанр: ' + name, exact: true });
     assert.equal(await count(name), 1);
     await tile.click();
@@ -200,6 +201,13 @@ try {
     await expectTitles(defs.map((d) => d[0]));
     assert.equal(await page.getByRole('combobox', { name: 'Студия', exact: true }).inputValue(), studio);
   }
+  await page.getByRole('combobox', { name: 'Жанр', exact: true }).selectOption('Нуар');
+  await expectTitles(['Триллер']);
+  assert.equal(await genreGroup.getByRole('button').count(), 21, 'Custom selection must not add a tile');
+  await load(fixtureUrl + '&genre=' + encodeURIComponent('Нуар'));
+  await expectTitles(['Триллер']);
+  assert.equal(await genreGroup.getByRole('button').count(), 21, 'Deep link must not add a tile');
+  await page.getByRole('combobox', { name: 'Жанр', exact: true }).selectOption('Все жанры');
   await genreGroup
     .getByRole('button', { name: 'Жанр: Драма', exact: true })
     .click();

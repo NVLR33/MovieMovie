@@ -36,7 +36,7 @@ import {
 import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
 import { CATALOG_MOODS } from '@/lib/catalog-moods';
 import type { CatalogOptions } from '@/lib/catalog-filter';
-import { catalogGenreChoices } from '@/lib/catalog-genres';
+import { CATALOG_GENRES } from '@/lib/catalog-genres';
 import { CATALOG_RUNTIME, CATALOG_ERAS } from '@/lib/catalog-lenses';
 
 const genreIcons: Record<string, typeof Tag> = {
@@ -101,7 +101,6 @@ export default function CatalogDiscovery({
   genre,
   category,
   counts,
-  availableGenres,
   total,
   en,
   onGenre,
@@ -110,7 +109,6 @@ export default function CatalogDiscovery({
   genre: string;
   category: string;
   counts: ReadonlyMap<string, number>;
-  availableGenres: readonly string[];
   total: number;
   en: boolean;
   onGenre: (value: string) => void;
@@ -121,7 +119,7 @@ export default function CatalogDiscovery({
   const helpId = useId(),
     countId = useId();
   const current = genre.toLocaleLowerCase();
-  const choices = catalogGenreChoices(availableGenres, genre);
+  const choices = CATALOG_GENRES;
   useEffect(() => {
     const element = track.current;
     if (!element) return;

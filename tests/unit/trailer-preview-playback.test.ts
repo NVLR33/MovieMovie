@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { connectTrailerPreview, TRAILER_PREVIEW_START_TIMEOUT } from '../../src/lib/trailer-preview-playback';
+import { trailerSource } from '../../src/lib/trailers';
+
+function fixture() {
+  const events = new EventTarget();
+  const sent: { type: string; origin: string }[] = [];
+  const sender = {
+    postMessage(value: string, origin: string) {
+      sent.push({ type: JSON.parse(value).type, origin });
+    },
+  };
+  const frame = Object.assign(new EventTarget(), { contentWindow: sender });
+  const visibility: boolean[] = [];
+  let stopped = 0;
+  const cleanup = connectTrailerPreview(
+    frame as unknown as HTMLIFrameElement,
+    trailerSource('https://rutube.ru/video/abcdef/')!,
+    value => visibility.push(value),
+    () => stopped++,
+    events as unknown as Window,
+  );
+  const message = (payload: unknown, origin = 'https://rutube.ru', source: unknown = sender) => {
+    const event = new Event('message');
+    Object.assign(event, { data: payload, origin, source });
+    events.dispatchEvent(event);
+  };
+  const state = (state: string) => message(JSON.stringify({ type: 'player:changeState', data: { state } }));
+  return { frame, sent, visibility, cleanup, message, state, stopped: () => stopped };
+}
+
+test('Rutube load/ready mutes before play and never exposes a paused/loading player', () => {
+  const f = fixture();
+  try {
+    assert.deepEqual(f.visibility, [false]);
+    f.frame.dispatchEvent(new Event('load'));
+    assert.deepEqual(f.sent, [
+      { type: 'player:mute', origin: 'https://rutube.ru' },
+      { type: 'player:play', origin: 'https://rutube.ru' },
+    ]);
+    f.message(JSON.stringify({ type: 'player:ready' }));
+    assert.deepEqual(f.sent.map(x => x.type), ['player:mute', 'player:play', 'player:mute', 'player:play']);
+    assert(!f.visibility.includes(true), 'iframe load/ready is not playback');
+    f.state('paused');
+    assert.equal(f.stopped(), 0);
+    f.state('playing');
+    assert.equal(f.visibility.at(-1), true);
+    f.state('pause');
+    assert.equal(f.visibility.at(-1), false);
+    assert.equal(f.stopped(), 1);
+  } finally { f.cleanup(); }
+});
+
+test('only messages from the exact Rutube iframe and origin are accepted', () => {
+  const f = fixture();
+  try {
+    const ready = { type: 'player:ready' };
+    const playing = { type: 'player:changeState', data: { state: 'playing' } };
+    f.message(ready, 'https://rutube.ru.evil.test');
+    f.message(ready, 'https://rutube.ru', {});
+    f.message(playing, 'https://rutube.ru', null);
+    f.message('{broken');
+    f.message(null);
+    f.message('x'.repeat(8193));
+    assert.equal(f.sent.length, 0);
+    assert.deepEqual(f.visibility, [false]);
+    f.message(ready);
+    f.message(playing);
+    assert.equal(f.sent.length, 2);
+    assert.equal(f.visibility.at(-1), true);
+  } finally { f.cleanup(); }
+});
+
+test('silent/blocked embeds are removed at the deadline, including repeated buffering', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  try {
+    f.message({ type: 'player:ready' });
+    t.mock.timers.tick(TRAILER_PREVIEW_START_TIMEOUT - 1);
+    f.state('buffering');
+    assert.equal(f.stopped(), 0);
+    t.mock.timers.tick(1);
+    assert.equal(f.stopped(), 1);
+    f.state('playing');
+    assert(!f.visibility.includes(true), 'late playback cannot revive an expired preview');
+  } finally { f.cleanup(); }
+});
+
+test('playing cancels startup deadline; a later stall hides media and has a new bounded wait', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  try {
+    f.state('playing');
+    t.mock.timers.tick(TRAILER_PREVIEW_START_TIMEOUT * 2);
+    assert.equal(f.stopped(), 0);
+    f.state('buffering');
+    assert.equal(f.visibility.at(-1), false);
+    t.mock.timers.tick(1000);
+    f.state('playing');
+    assert.equal(f.visibility.at(-1), true);
+    t.mock.timers.tick(TRAILER_PREVIEW_START_TIMEOUT);
+    assert.equal(f.stopped(), 0);
+    f.state('buffering');
+    t.mock.timers.tick(TRAILER_PREVIEW_START_TIMEOUT);
+    assert.equal(f.stopped(), 1);
+  } finally { f.cleanup(); }
+});
+
+test('cleanup cancels the timeout, removes listeners and pauses only the matching iframe', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  f.cleanup();
+  assert.deepEqual(f.sent, [{ type: 'player:pause', origin: 'https://rutube.ru' }]);
+  f.message({ type: 'player:ready' });
+  f.state('playing');
+  f.frame.dispatchEvent(new Event('load'));
+  t.mock.timers.tick(TRAILER_PREVIEW_START_TIMEOUT * 2);
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.stopped(), 0);
+  assert.deepEqual(f.visibility, [false]);
+});
+
+for (const type of ['player:error', 'player:playComplete']) {
+  test(`${type} restores poster immediately`, () => {
+    const f = fixture();
+    try {
+      f.state('playing');
+      f.message({ type });
+      assert.equal(f.visibility.at(-1), false);
+      assert.equal(f.stopped(), 1);
+    } finally { f.cleanup(); }
+  });
+}
+
+test('direct media stays muted and hidden until playing; cleanup stops media', async () => {
+  const video = Object.assign(new EventTarget(), {
+    muted: false,
+    paused: false,
+    play: () => Promise.resolve(),
+    pause() { this.paused = true; },
+  });
+  const visibility: boolean[] = [];
+  let stopped = 0;
+  const cleanup = connectTrailerPreview(
+    video as unknown as HTMLVideoElement,
+    trailerSource('https://cdn.example.test/trailer.mp4')!,
+    value => visibility.push(value),
+    () => stopped++,
+    new EventTarget() as unknown as Window,
+  );
+  try {
+    assert(video.muted);
+    assert.deepEqual(visibility, [false]);
+    video.dispatchEvent(new Event('playing'));
+    assert.equal(visibility.at(-1), true);
+    video.dispatchEvent(new Event('waiting'));
+    assert.equal(visibility.at(-1), false);
+    video.dispatchEvent(new Event('error'));
+    assert.equal(stopped, 1);
+  } finally { cleanup(); }
+  assert(video.paused);
+});
+
+test('rejected direct media autoplay restores poster without an unhandled rejection', async () => {
+  const video = Object.assign(new EventTarget(), {
+    play: () => Promise.reject(new Error('Autoplay denied')),
+    pause: () => {},
+  });
+  let stopped = 0;
+  const cleanup = connectTrailerPreview(video as unknown as HTMLVideoElement,
+    trailerSource('https://cdn.example.test/trailer.webm')!, () => {}, () => stopped++,
+    new EventTarget() as unknown as Window);
+  try {
+    await Promise.resolve();
+    assert.equal(stopped, 1);
+  } finally { cleanup(); }
+});

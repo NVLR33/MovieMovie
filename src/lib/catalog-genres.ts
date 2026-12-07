@@ -1,4 +1,4 @@
-/** Shared quick tiles and precise genre options. Formats remain a separate filter. */
+/** Exactly 20 basic quick genres plus the reset tile. Formats are a separate filter. */
 export const CATALOG_GENRES = [
   { value: 'Все жанры', ru: 'Все жанры', en: 'All genres' },
   { value: 'Драма', ru: 'Драмы', en: 'Drama' },
@@ -23,7 +23,7 @@ export const CATALOG_GENRES = [
   { value: 'Вестерн', ru: 'Вестерны', en: 'Westerns' },
 ];
 
-/** Include every actual catalogue token and a selected deep-link genre, without case duplicates. */
+/** Precise dropdown only: include catalogue/deep-link tokens without expanding quick tiles. */
 export function catalogGenreChoices(available: readonly string[], selected = 'Все жанры') {
   const choices = CATALOG_GENRES.map(item => ({ ...item }));
   const seen = new Set(choices.map(item => item.value.toLocaleLowerCase()));

@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { CATALOG_GENRES, catalogGenreChoices } from '../../src/lib/catalog-genres';
 import { catalogGenreCounts, filterCatalog, parseCatalogOptions } from '../../src/lib/catalog-filter';
 
-test('expanded quick genres include the new filters and keep the original ordering', () => {
+test('quick selection has exactly 20 basic genres plus reset in a stable order', () => {
+  assert.equal(CATALOG_GENRES.length, 21);
+  assert.equal(CATALOG_GENRES.filter(item => item.value !== 'Все жанры').length, 20);
   assert.deepEqual(CATALOG_GENRES.slice(0, 3).map(item => item.value), ['Все жанры', 'Драма', 'Комедия']);
   for (const genre of ['Ужасы', 'Мелодрама', 'Семейный', 'Исторический', 'Биография', 'Документальный', 'Криминал', 'Военный', 'Музыка', 'Мюзикл', 'Спорт', 'Вестерн']) {
     assert(CATALOG_GENRES.some(item => item.value === genre), genre);
@@ -11,7 +13,7 @@ test('expanded quick genres include the new filters and keep the original orderi
   assert.equal(new Set(CATALOG_GENRES.map(item => item.value)).size, CATALOG_GENRES.length);
 });
 
-test('actual catalogue and deep-link genres are appended, trimmed and deduplicated case-insensitively', () => {
+test('precise dropdown retains catalogue and deep-link genres without changing quick selection', () => {
   const choices = catalogGenreChoices(['драма', '  Нуар  ', '', 'нуар', 'УЖАСЫ', 'Самурайский'], 'Короткометражный');
   const values = choices.map(item => item.value.toLocaleLowerCase());
   assert.equal(values.filter(value => value === 'драма').length, 1);
@@ -21,6 +23,8 @@ test('actual catalogue and deep-link genres are appended, trimmed and deduplicat
   assert(values.includes('короткометражный'));
   assert(!values.includes(''));
   assert.deepEqual(catalogGenreChoices(['Нуар', 'Ужасы']), catalogGenreChoices(['Ужасы', 'Нуар']));
+  assert.equal(CATALOG_GENRES.length, 21);
+  assert(!CATALOG_GENRES.some(item => ['Нуар', 'Самурайский', 'Короткометражный'].includes(item.value)));
 });
 
 test('new and actual genre filters keep token matching and disjunctive counts', () => {
