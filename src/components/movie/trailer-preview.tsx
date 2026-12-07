@@ -135,7 +135,7 @@ export function TrailerSurface({
               tabIndex={-1}
               allow="autoplay"
               sandbox="allow-scripts allow-same-origin allow-presentation"
-              referrerPolicy="no-referrer"
+              referrerPolicy="strict-origin-when-cross-origin"
               onError={() => setActive(false)}
             />
           )}
@@ -212,7 +212,7 @@ export function TrailerDialog({
           allow="fullscreen; picture-in-picture"
           allowFullScreen
           sandbox="allow-scripts allow-same-origin allow-presentation"
-          referrerPolicy="no-referrer"
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       )}
       <p>

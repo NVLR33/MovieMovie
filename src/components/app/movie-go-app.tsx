@@ -1967,8 +1967,8 @@ function MovieForm({
 
           <div className="material-trailer-field">
             <label htmlFor="material-trailer-url">Трейлер</label>
-            <input id="material-trailer-url" aria-describedby="material-trailer-help" type="url" value={form.trailerUrl} maxLength={4096} onChange={e => field('trailerUrl', e.target.value)} placeholder="HTTPS: MP4/WebM, YouTube, Rutube или VK embed" />
-            <small id="material-trailer-help">Отдельно от ссылки на фильм. На компьютере — короткий предпросмотр без звука; на телефоне — кнопка «Трейлер». Rutube/VK открываются по кнопке, без фоновой загрузки.</small>
+            <input id="material-trailer-url" aria-describedby="material-trailer-help" type="url" value={form.trailerUrl} maxLength={4096} onChange={e => field('trailerUrl', e.target.value)} placeholder="HTTPS: MP4/WebM, YouTube, Rutube или VK Видео" />
+            <small id="material-trailer-help">Отдельно от ссылки на фильм. На компьютере — короткий предпросмотр без звука; на телефоне — кнопка «Трейлер». Внешний плеер загружается только после наведения или открытия трейлера. Автозапуск зависит от доступности видео и правил источника.</small>
             {mode !== 'suggest' && <label className="upload-button">
               {trailerUploading ? 'Загрузка трейлера…' : 'Загрузить MP4 / WebM (до 40 МБ)'}
               <input type="file" accept="video/mp4,video/webm" disabled={trailerUploading} aria-label="Загрузить трейлер" onChange={e => {
