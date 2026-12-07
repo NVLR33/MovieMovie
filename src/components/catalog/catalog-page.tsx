@@ -380,7 +380,6 @@ export default function CatalogPage({
             genre={genre}
             category={category}
             counts={facets.counts}
-            availableGenres={catalogGenres}
             total={facets.total}
             en={en}
             onGenre={(value) => update('genre', value)}

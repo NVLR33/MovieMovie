@@ -14,7 +14,7 @@ test('trailer references normalize known providers, never reuse the watch URL', 
   assert.deepEqual(youtube, {
     kind: 'embed',
     url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
-    hover: true,
+    hover: false,
   });
   assert.equal(
     new URL(trailerPreviewUrl(youtube)).searchParams.get('mute'),
@@ -24,7 +24,7 @@ test('trailer references normalize known providers, never reuse the watch URL', 
   assert.equal(trailerSource('https://rutube.ru/video/abcdef/')?.hover, true);
   assert.equal(
     trailerSource('https://vkvideo.ru/video_ext.php?oid=-10&id=15')?.hover,
-    true,
+    false,
   );
   assert.equal(
     trailerSource('https://cdn.example.test/a.mp4?token=abc')?.kind,
@@ -65,7 +65,7 @@ test('trailer references normalize known providers, never reuse the watch URL', 
     parseMaterialInput({ ...input, trailerUrl: 'javascript:alert(1)' }),
   );
 });
-test('hover embeds use provider-specific muted autoplay without changing the saved URL', () => {
+test('preview URLs use provider-specific settings without changing the saved URL', () => {
   for (const [input, host, muteParameter] of [
     ['https://youtu.be/dQw4w9WgXcQ', 'www.youtube-nocookie.com', 'mute'],
     ['https://rutube.ru/video/abcdef/', 'rutube.ru', 'muted'],
@@ -73,12 +73,12 @@ test('hover embeds use provider-specific muted autoplay without changing the sav
     ['https://vk.com/video_ext.php?oid=-10&id=15&hash=abc_123-Z', 'vk.com', 'muted'],
   ]) {
     const source = trailerSource(input)!;
-    assert(source?.hover, input);
+    assert.equal(source.hover, host === 'rutube.ru', input);
     const saved = source.url;
     const preview = new URL(trailerPreviewUrl(source));
     assert.equal(preview.hostname, host);
-    assert.equal(preview.searchParams.get('autoplay'), '1');
-    assert.equal(preview.searchParams.get(muteParameter), '1');
+    assert.equal(preview.searchParams.get('autoplay'), host === 'rutube.ru' ? 'false' : '1');
+    assert.equal(preview.searchParams.get(muteParameter), host === 'rutube.ru' ? 'true' : '1');
     assert.equal(preview.searchParams.has(muteParameter === 'mute' ? 'muted' : 'mute'), false);
     assert.equal(source.url, saved);
     assert.equal(new URL(saved).searchParams.has('autoplay'), false);

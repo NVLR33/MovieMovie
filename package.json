@@ -45,6 +45,7 @@
     "test:catalog-controls:browser": "node tests/browser/browser-catalog-controls.mjs",
     "test:catalog:browser": "node tests/browser/browser-catalog-discovery.mjs",
     "test:design:browser": "node tests/browser/browser-design-system.mjs",
+    "test:trailers:browser": "node tests/browser/browser-trailer-preview.mjs",
     "test:trailers:compat": "node tests/integration/trailer-schema-compat.mjs",
     "test:profiles:browser": "node tests/browser/browser-profile-responsive.mjs",
     "test:city-series:browser": "node tests/browser/browser-city-series.mjs",

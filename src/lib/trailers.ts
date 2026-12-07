@@ -29,7 +29,9 @@ export function trailerSource(value: unknown): TrailerSource | null {
       return {
         kind: 'embed',
         url: embed,
-        hover: true,
+        // External players stay manual unless their playback state can be verified.
+        // In particular, never load YouTube on hover (unreliable for RU viewers).
+        hover: new URL(embed).hostname === 'rutube.ru',
       };
   } catch {
     /* Invalid references never become video/iframe URLs. */
@@ -48,8 +50,14 @@ export function trailerUrl(value: unknown): string {
 export function trailerPreviewUrl(source: TrailerSource): string {
   if (source.kind === 'video') return source.url;
   const url = new URL(source.url);
+  if (url.hostname === 'rutube.ru') {
+    // Start through player:ready → mute → play, not an unverified URL flag.
+    url.searchParams.set('autoplay', 'false');
+    url.searchParams.set('muted', 'true');
+    return url.href;
+  }
   url.searchParams.set('autoplay', '1');
-  // YouTube calls this parameter `mute`; VK and Rutube use `muted`.
+  // Manual-only providers retain their own URL parameter conventions.
   // Muting is required for hover playback without a browser user activation.
   if (url.hostname === 'www.youtube-nocookie.com') {
     url.searchParams.set('mute', '1');

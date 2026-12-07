@@ -4,6 +4,7 @@ import {
   type SeriesPosterFilm,
 } from '@/lib/series-poster';
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -11,7 +12,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Play, X, ExternalLink } from 'lucide-react';
-import { trailerSource, trailerPreviewUrl } from '@/lib/trailers';
+import { trailerSource, trailerPreviewUrl, type TrailerSource } from '@/lib/trailers';
+import { connectTrailerPreview } from '@/lib/trailer-preview-playback';
 
 function mayPreview() {
   return (
@@ -37,9 +39,11 @@ export function TrailerSurface({
 }) {
   const serial = seriesPosterLabel(film);
   const source = trailerSource(trailerUrl),
-    [active, setActive] = useState(false),
+    [activeUrl, setActiveUrl] = useState<string | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     session = useRef<object>({});
+  const active = !!source && activeUrl === source.url;
+  const stopPreview = useCallback(() => setActiveUrl(null), []);
   const clear = () => {
     if (timer.current) {
       clearTimeout(timer.current);
@@ -50,7 +54,7 @@ export function TrailerSurface({
     if (!source?.hover) return;
     const stop = () => {
       if (timer.current) clearTimeout(timer.current);
-      setActive(false);
+      setActiveUrl(null);
     };
     const other = (event: Event) => {
       if ((event as CustomEvent).detail !== session.current) stop();
@@ -67,10 +71,10 @@ export function TrailerSurface({
       window.removeEventListener('mg-trailer-preview', other);
       media.removeEventListener('change', stop);
     };
-  }, [source?.hover]);
+  }, [source?.hover, source?.url]);
   useEffect(() => {
     if (!active) return;
-    const stop = () => setActive(false);
+    const stop = () => setActiveUrl(null);
     document.addEventListener('scroll', stop, true);
     const timeout = setTimeout(stop, 20000);
     return () => {
@@ -95,13 +99,13 @@ export function TrailerSurface({
               detail: session.current,
             }),
           );
-          setActive(true);
+          setActiveUrl(source.url);
         }, 650);
       }}
       onPointerLeave={(event) => {
         onPointerLeave?.(event);
         clear();
-        setActive(false);
+        setActiveUrl(null);
       }}
     >
       {children}
@@ -115,36 +119,43 @@ export function TrailerSurface({
         </span>
       )}
       {active && source?.hover && (
-        <span className="trailer-preview" aria-hidden="true">
-          {source.kind === 'video' ? (
-            <video
-              key={source.url}
-              src={source.url}
-              autoPlay
-              muted
-              playsInline
-              preload="none"
-              onError={() => setActive(false)}
-              onEnded={() => setActive(false)}
-            />
-          ) : (
-            <iframe
-              key={source.url}
-              title="Трейлер без звука"
-              src={trailerPreviewUrl(source)}
-              tabIndex={-1}
-              allow="autoplay"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              referrerPolicy="strict-origin-when-cross-origin"
-              onError={() => setActive(false)}
-            />
-          )}
-          <small>Трейлер · без звука</small>
-        </span>
+        <HoverTrailerPreview key={source.url} source={source} stop={stopPreview} />
       )}
     </span>
   );
 }
+/** Pending media stays transparent: a spinner or a provider play button must
+ * never replace the poster. onLoad is only a handshake, not a ready signal. */
+function HoverTrailerPreview({ source, stop }: { source: TrailerSource; stop: () => void }) {
+  const { kind, url } = source;
+  const video = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const media = kind === 'video' ? video.current : frame.current;
+    if (!media) return;
+    return connectTrailerPreview(media, { kind, url }, setPlaying, stop);
+  }, [kind, url, stop]);
+  return (
+    <span className="trailer-preview" data-playing={playing} aria-hidden="true">
+      {source.kind === 'video' ? (
+        <video ref={video} src={source.url} muted playsInline preload="none" />
+      ) : (
+        <iframe
+          ref={frame}
+          title="Трейлер без звука"
+          src={trailerPreviewUrl(source)}
+          tabIndex={-1}
+          allow="autoplay"
+          sandbox="allow-scripts allow-same-origin allow-presentation"
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      )}
+      {playing && <small>Трейлер · без звука</small>}
+    </span>
+  );
+}
+
 export function TrailerDialog({
   url,
   title,
