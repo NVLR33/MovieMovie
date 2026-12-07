@@ -256,6 +256,16 @@
   border: 0;
   pointer-events: none;
 }
+/* Rutube's supported viewport starts at 320 × 180, even on narrow covers.
+   Crop the inner player instead of making its responsive layout unusably small. */
+.trailer-preview iframe {
+  position: absolute;
+  min-width: 320px;
+  min-height: 180px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
 .trailer-preview small {
   position: absolute;
   bottom: 40px;

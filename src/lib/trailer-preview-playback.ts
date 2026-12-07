@@ -1,6 +1,7 @@
 import type { TrailerSource } from './trailers';
 
-export const TRAILER_PREVIEW_START_TIMEOUT = 6000;
+export const TRAILER_PREVIEW_START_TIMEOUT = 12000;
+export const TRAILER_PREVIEW_STALL_TIMEOUT = 6000;
 
 /** A loaded iframe is not proof of playback. Keep the poster until the media
  * reports playing, and tear down blocked/stalled previews after a bounded wait. */
@@ -12,7 +13,8 @@ export function connectTrailerPreview(
   events: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
 ): () => void {
   let disposed = false;
-  let playing = false;
+  let hasPlayed = false;
+  let lastTime: number | undefined;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const clear = () => {
     clearTimeout(timeout);
@@ -27,16 +29,15 @@ export function connectTrailerPreview(
   };
   const wait = () => {
     if (disposed) return;
-    playing = false;
     visible(false);
     // Repeated buffering messages must not extend the deadline indefinitely.
     if (timeout === undefined)
-      timeout = setTimeout(fail, TRAILER_PREVIEW_START_TIMEOUT);
+      timeout = setTimeout(fail, hasPlayed ? TRAILER_PREVIEW_STALL_TIMEOUT : TRAILER_PREVIEW_START_TIMEOUT);
   };
   const play = () => {
     if (disposed) return;
     clear();
-    playing = true;
+    hasPlayed = true;
     visible(true);
   };
   wait();
@@ -88,15 +89,23 @@ export function connectTrailerPreview(
       try { payload = JSON.parse(payload); } catch { return; }
     }
     if (!payload || typeof payload !== 'object') return;
-    const { type, data } = payload as { type?: unknown; data?: { state?: unknown } };
-    if (type === 'player:ready') start();
+    const { type, data } = payload as { type?: unknown; data?: { state?: unknown; time?: unknown } };
+    if (type === 'player:ready' || type === 'player:init') start();
+    // Some player versions omit changeState on native autoplay. Advancing
+    // currentTime is also playback evidence; ready/load/a fixed timestamp isn't.
+    if (type === 'player:currentTime' && typeof data?.time === 'number' &&
+        Number.isFinite(data.time) && data.time >= 0) {
+      if (lastTime !== undefined && data.time > lastTime) play();
+      lastTime = data.time;
+    }
     if (type === 'player:error' || type === 'player:playComplete') fail();
     if (type !== 'player:changeState') return;
     const state = data?.state;
     if (state === 'playing') play();
     else if (state === 'buffering') wait();
     else if (['pause', 'paused', 'stopped', 'completed', 'error', 'lockScreenOn'].includes(String(state))) {
-      if (playing || (state !== 'pause' && state !== 'paused')) fail();
+      // Initial stopped/paused reports can arrive before native autoplay.
+      if (hasPlayed || !['pause', 'paused', 'stopped'].includes(String(state))) fail();
       else wait();
     }
   };

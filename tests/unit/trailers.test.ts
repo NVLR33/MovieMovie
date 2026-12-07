@@ -77,8 +77,11 @@ test('preview URLs use provider-specific settings without changing the saved URL
     const saved = source.url;
     const preview = new URL(trailerPreviewUrl(source));
     assert.equal(preview.hostname, host);
-    assert.equal(preview.searchParams.get('autoplay'), host === 'rutube.ru' ? 'false' : '1');
-    assert.equal(preview.searchParams.get(muteParameter), host === 'rutube.ru' ? 'true' : '1');
+    assert.equal(preview.searchParams.get('autoplay'), host === 'rutube.ru' ? 'true' : '1');
+    if (host === 'rutube.ru') {
+      assert.equal(preview.searchParams.get('autostartmute'), 'true');
+      assert.equal(preview.searchParams.has('muted'), false);
+    } else assert.equal(preview.searchParams.get(muteParameter), '1');
     assert.equal(preview.searchParams.has(muteParameter === 'mute' ? 'muted' : 'mute'), false);
     assert.equal(source.url, saved);
     assert.equal(new URL(saved).searchParams.has('autoplay'), false);

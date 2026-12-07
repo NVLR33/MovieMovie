@@ -56,6 +56,13 @@ try {
     if (!route.request().url().startsWith('https://rutube.ru/play/embed/')) return route.abort();
     return route.fulfill({ contentType: 'text/html', body: `<!doctype html><p>Provider play button</p><script>
 window.commands=[]; let muted=false;
+const params=new URL(location.href).searchParams;
+const sized=innerWidth>=320 && innerHeight>=180;
+const native=params.get('autoplay')==='true' && params.get('autostartmute')==='true';
+if ('${mode}'==='native' && native && sized) {
+  setTimeout(()=>parent.postMessage(JSON.stringify({type:'player:currentTime',data:{time:0}}),'${base}'),100);
+  setTimeout(()=>parent.postMessage(JSON.stringify({type:'player:currentTime',data:{time:1}}),'${base}'),250);
+}
 addEventListener('message', event => {
   let data; try {data=JSON.parse(event.data)} catch {return}
   if(data.type==='fixture:state') {parent.postMessage(JSON.stringify({type:'player:changeState',data:{state:data.state}}),'${base}');return}
@@ -86,8 +93,16 @@ parent.postMessage(JSON.stringify({type:'player:ready'}),'${base}');
   await page.locator('.trailer-preview iframe').waitFor({ state: 'attached' });
   assert.equal(await page.locator('.trailer-preview').evaluate(el => getComputedStyle(el).opacity), '0');
   assert.equal(await page.locator('.trailer-preview small').count(), 0, 'No false playing label');
-  await page.locator('.trailer-preview').waitFor({ state: 'detached', timeout: 8000 });
+  await page.locator('.trailer-preview').waitFor({ state: 'detached', timeout: 15000 });
   assert(await page.locator('.fixture-poster').isVisible());
+
+  mode = 'native';
+  await change(rutube);
+  await cover.hover();
+  await page.locator('.trailer-preview[data-playing="true"]').waitFor();
+  const bounds = await page.locator('iframe').boundingBox();
+  assert(bounds.width >= 320 && bounds.height >= 180, 'Supported viewport despite 150px cover');
+  assert.equal(await cover.evaluate(el => el.getBoundingClientRect().width), 150, 'Cover size is unchanged');
 
   mode = 'playing';
   await change(rutube);
@@ -118,7 +133,7 @@ parent.postMessage(JSON.stringify({type:'player:ready'}),'${base}');
   assert.equal(requests.length, before, 'Reduced motion disables preview requests');
   assert.equal(await page.locator('iframe').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS trailer preview: no YouTube hover requests; lazy Rutube; muted API handshake; poster retained during blocked startup; timeout; confirmed playback; pause fallback; source changes; reduced motion. Mocked providers, no live availability claim.');
+  console.log('PASS trailer preview: no YouTube hover requests; lazy Rutube; muted API handshake; poster retained during blocked startup; timeout; confirmed playback; pause fallback; source changes; reduced motion; native muted autoplay; narrow-cover minimum player viewport; currentTime progress without changeState. Mocked providers, no live availability claim.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
