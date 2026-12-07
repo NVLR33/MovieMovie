@@ -73,8 +73,8 @@ try {
     ['Комедия', 'Сериал', 'Комедия, Драма', 2020, 8, 'popcorn'],
     ['Аниме-сериал', 'Аниме-сериал', 'Фэнтези, Приключения', 2022, 7, 'cozy'],
     ['Аниме-фильм', 'Аниме-фильм', 'Фантастика, Приключения', 2023, 6, 'mind'],
-    ['Триллер', 'Фильм', 'Триллер, Боевик', 2024, 5, 'grip'],
-    ['Мелодрама', 'Фильм', 'Мелодрама', 2020, 4, 'night'],
+    ['Триллер', 'Фильм', 'Триллер, Боевик, Ужасы, Нуар', 2024, 5, 'grip'],
+    ['Мелодрама', 'Фильм', 'Мелодрама, Семейный, Мюзикл', 2020, 4, 'night'],
     ['Исторический', 'Сериал', 'Исторический', 2024, 3, 'cozy'],
   ];
   for (const [label, category, genre, year, views, mood] of defs) {
@@ -103,6 +103,10 @@ try {
   await db.query('insert into mg_watches(user_id,movie_id)values($1,$2)', [
     userId,
     ids[0],
+  ]);
+  // The primary mood filter now uses actual rating impressions, not editorial tags.
+  await db.query('insert into mg_movie_emotions(user_id,movie_id,emotions)values($1,$2,$3)', [
+    userId, ids[0], ['moved'],
   ]);
   const fixtureUrl = base + '/catalog?studio=' + studio,
     genreGroup = page.getByRole('group', {
@@ -179,6 +183,23 @@ try {
   assert.equal(await count('Все жанры'), 7);
   assert.equal(await count('Драма'), 2);
   assert.equal(await count('Комедия'), 1);
+  for (const name of ['Ужасы', 'Мелодрама', 'Семейный', 'Исторический', 'Биография', 'Документальный', 'Криминал', 'Военный', 'Музыка', 'Мюзикл', 'Спорт', 'Вестерн', 'Нуар']) {
+    assert.equal(await genreGroup.getByRole('button', { name: 'Жанр: ' + name, exact: true }).count(), 1, name);
+  }
+  // New preset genres and actual custom tags are immediately usable, without
+  // first selecting them in the precise dropdown or loading a deep link.
+  for (const [name, expected] of [['Ужасы', 'Триллер'], ['Нуар', 'Триллер'], ['Семейный', 'Мелодрама'], ['Мюзикл', 'Мелодрама']]) {
+    const tile = genreGroup.getByRole('button', { name: 'Жанр: ' + name, exact: true });
+    assert.equal(await count(name), 1);
+    await tile.click();
+    await expectTitles([expected]);
+    assert.equal(await tile.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('combobox', { name: 'Жанр', exact: true }).inputValue(), name);
+    assert.equal(await count('Все жанры'), 7, 'Alternative genre counts ignore selected genre');
+    await tile.click();
+    await expectTitles(defs.map((d) => d[0]));
+    assert.equal(await page.getByRole('combobox', { name: 'Студия', exact: true }).inputValue(), studio);
+  }
   await genreGroup
     .getByRole('button', { name: 'Жанр: Драма', exact: true })
     .click();
@@ -251,10 +272,10 @@ try {
     .getByRole('button', { name: 'Снять фильтр: Год — До 1960', exact: true })
     .click();
   await expectTitles(['Драма', 'Комедия']);
-  await page.getByRole('button', { name: '😭 Поплакать', exact: true }).click();
+  await page.getByRole('button', { name: 'Растрогал', exact: true }).click();
   await expectTitles(['Драма']);
   assert.equal(await count('Комедия'), 0);
-  await page.getByRole('button', { name: '😭 Поплакать', exact: true }).click();
+  await page.getByRole('button', { name: 'Растрогал', exact: true }).click();
   await expectTitles(['Драма', 'Комедия']);
   await page
     .getByRole('combobox', { name: 'Статус просмотра', exact: true })
@@ -305,8 +326,9 @@ try {
   assert.equal(
     await genreGroup
       .getByRole('button', { name: 'Жанр: Исторический', exact: true })
-      .count(),
-    0,
+      .getAttribute('aria-pressed'),
+    'false',
+    'Genres remain available after their active filter is removed',
   );
   // Zero facets stay operable and recover by removing the single conflicting condition.
   await page

@@ -9,6 +9,18 @@ import {
   Compass,
   Drama,
   Film,
+  Ghost,
+  Heart,
+  House,
+  Landmark,
+  BookOpen,
+  Video,
+  Shield,
+  Flag,
+  Music,
+  MicVocal,
+  Trophy,
+  Mountain,
   Fingerprint,
   Layers3,
   Laugh,
@@ -24,19 +36,32 @@ import {
 import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
 import { CATALOG_MOODS } from '@/lib/catalog-moods';
 import type { CatalogOptions } from '@/lib/catalog-filter';
+import { catalogGenreChoices } from '@/lib/catalog-genres';
 import { CATALOG_RUNTIME, CATALOG_ERAS } from '@/lib/catalog-lenses';
 
-const quickGenres = [
-  { value: 'Все жанры', ru: 'Все жанры', en: 'All genres', icon: Layers3 },
-  { value: 'Драма', ru: 'Драмы', en: 'Drama', icon: Drama },
-  { value: 'Комедия', ru: 'Комедии', en: 'Comedy', icon: Laugh },
-  { value: 'Боевик', ru: 'Боевики', en: 'Action', icon: Swords },
-  { value: 'Триллер', ru: 'Триллеры', en: 'Thrillers', icon: Fingerprint },
-  { value: 'Приключения', ru: 'Приключения', en: 'Adventure', icon: Compass },
-  { value: 'Фантастика', ru: 'Фантастика', en: 'Sci-fi', icon: Orbit },
-  { value: 'Фэнтези', ru: 'Фэнтези', en: 'Fantasy', icon: WandSparkles },
-  { value: 'Детектив', ru: 'Детективы', en: 'Mystery', icon: Fingerprint },
-];
+const genreIcons: Record<string, typeof Tag> = {
+  'Все жанры': Layers3,
+  'Драма': Drama,
+  'Комедия': Laugh,
+  'Боевик': Swords,
+  'Триллер': Fingerprint,
+  'Приключения': Compass,
+  'Фантастика': Orbit,
+  'Фэнтези': WandSparkles,
+  'Детектив': Fingerprint,
+  'Ужасы': Ghost,
+  'Мелодрама': Heart,
+  'Семейный': House,
+  'Исторический': Landmark,
+  'Биография': BookOpen,
+  'Документальный': Video,
+  'Криминал': Shield,
+  'Военный': Flag,
+  'Музыка': Music,
+  'Мюзикл': MicVocal,
+  'Спорт': Trophy,
+  'Вестерн': Mountain,
+};
 const formats = [
   { value: 'Все', ru: 'Всё', en: 'Everything', icon: Layers3 },
   { value: 'Фильм', ru: 'Фильмы', en: 'Films', icon: Film },
@@ -76,6 +101,7 @@ export default function CatalogDiscovery({
   genre,
   category,
   counts,
+  availableGenres,
   total,
   en,
   onGenre,
@@ -84,6 +110,7 @@ export default function CatalogDiscovery({
   genre: string;
   category: string;
   counts: ReadonlyMap<string, number>;
+  availableGenres: readonly string[];
   total: number;
   en: boolean;
   onGenre: (value: string) => void;
@@ -94,11 +121,7 @@ export default function CatalogDiscovery({
   const helpId = useId(),
     countId = useId();
   const current = genre.toLocaleLowerCase();
-  const choices = quickGenres.some(
-    (item) => item.value.toLocaleLowerCase() === current,
-  )
-    ? quickGenres
-    : [...quickGenres, { value: genre, ru: genre, en: genre, icon: Tag }];
+  const choices = catalogGenreChoices(availableGenres, genre);
   useEffect(() => {
     const element = track.current;
     if (!element) return;
@@ -108,6 +131,7 @@ export default function CatalogDiscovery({
         end:
           element.scrollLeft + element.clientWidth >= element.scrollWidth - 2,
       });
+    measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     element.addEventListener('scroll', measure, { passive: true });
@@ -187,6 +211,7 @@ export default function CatalogDiscovery({
       >
         {choices.map((item, index) => {
           const active = item.value.toLocaleLowerCase() === current;
+          const Icon = Object.hasOwn(genreIcons, item.value) ? genreIcons[item.value] : Tag;
           const count =
             item.value === 'Все жанры'
               ? total
@@ -214,7 +239,7 @@ export default function CatalogDiscovery({
                   </span>
                 </small>
               </span>
-              <item.icon
+              <Icon
                 className="catalog-genre-icon"
                 size={29}
                 strokeWidth={1.5}

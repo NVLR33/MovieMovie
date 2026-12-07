@@ -21,6 +21,7 @@ import {
   type CatalogOptions,
 } from '@/lib/catalog-filter';
 import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
+import { catalogGenreChoices } from '@/lib/catalog-genres';
 import CatalogScreening from './catalog-screening';
 import {
   CatalogRoutes,
@@ -32,20 +33,6 @@ import {
 } from './catalog-explorer';
 import CatalogDiscovery, { CatalogActiveFilters } from './catalog-discovery';
 import FilmGrid from '../movie/film-grid';
-
-const genres = [
-  'Все жанры',
-  'Фантастика',
-  'Драма',
-  'Приключения',
-  'Анимация',
-  'Боевик',
-  'Комедия',
-  'Аниме',
-  'Детектив',
-  'Фэнтези',
-  'Биография',
-];
 
 export default function CatalogPage({
   films,
@@ -114,7 +101,7 @@ export default function CatalogPage({
     Number(options.country !== 'all') +
     Number(options.trailer !== 'all');
   const catalogGenres = useMemo(
-    () => [...new Set([...genres, ...films.flatMap((f) => catalogTokens(f.genre)), genre])],
+    () => catalogGenreChoices(films.flatMap((f) => catalogTokens(f.genre)), genre).map(item => item.value),
     [films, genre],
   );
   const catalogStudios = useMemo(
@@ -293,7 +280,7 @@ export default function CatalogPage({
                 <select
                   className="catalog-genre-filter"
                   aria-label={en ? 'Genre' : 'Жанр'}
-                  value={genre}
+                  value={catalogGenres.find(value => value.toLocaleLowerCase() === genre.toLocaleLowerCase()) ?? genre}
                   onChange={(e) => update('genre', e.target.value)}
                 >
                   {catalogGenres.map((g) => (
@@ -393,6 +380,7 @@ export default function CatalogPage({
             genre={genre}
             category={category}
             counts={facets.counts}
+            availableGenres={catalogGenres}
             total={facets.total}
             en={en}
             onGenre={(value) => update('genre', value)}
