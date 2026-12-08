@@ -654,3 +654,36 @@
     outline-offset: 2px;
   }
 }
+
+/* Local cinema spotlight: no overlay, blur, layout changes or trailer interception. */
+:root .film-grid > .film-card.film-card.film-card {
+  position: relative;
+  transition: opacity 180ms ease, transform 220ms ease, border-color 280ms ease, box-shadow 280ms ease;
+}
+:root .film-grid[data-spotlight-active] > .film-card.film-card.film-card:not([data-spotlight]) {
+  /* Legacy scaleIn uses forwards fill; priority keeps its final opacity from masking focus. */
+  opacity: .62 !important;
+}
+:root .film-grid > .film-card.film-card.film-card[data-spotlight] {
+  z-index: 6;
+  opacity: 1 !important;
+  transform: translateY(-3px) scale(1.015) !important;
+  border-color: var(--rating-color, var(--accent));
+  box-shadow: var(--cover-halo);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .film-grid > .film-card.film-card.film-card {
+    transition: none;
+  }
+  :root .film-grid > .film-card.film-card.film-card[data-spotlight] {
+    transform: none !important;
+  }
+}
+@media (forced-colors: active) {
+  :root .film-grid[data-spotlight-active] > .film-card.film-card.film-card:not([data-spotlight]) { opacity: 1 !important; }
+  :root .film-grid > .film-card.film-card.film-card[data-spotlight] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}

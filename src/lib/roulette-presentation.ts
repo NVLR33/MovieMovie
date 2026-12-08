@@ -6,6 +6,7 @@ export const ROULETTE_STYLES = [
   'oracle',
   'slots',
   'projector',
+  'cylinder',
 ] as const;
 export type RouletteStyle = (typeof ROULETTE_STYLES)[number];
 export const DEFAULT_ROULETTE_STYLES: Record<RouletteMode, RouletteStyle> = {
@@ -20,12 +21,14 @@ export const ROULETTE_STYLE_THEMES = {
   oracle: 'unwatched',
   slots: 'watchlist',
   projector: 'evening',
+  cylinder: 'cylinder',
 } as const;
 export const ROULETTE_ANIMATION_MS: Record<RouletteStyle, number> = {
   wheel: 3600,
   oracle: 3000,
   slots: 3600,
   projector: 3400,
+  cylinder: 3200,
 };
 
 /** A small visual sample, not a second draw. The real winner is picked from the full pool. */
@@ -74,4 +77,19 @@ export function rouletteReel<T>(
     ),
     winner,
   ];
+}
+
+/** Six physical chambers, always including the already chosen winner. No second draw. */
+export function rouletteChambers<T extends { id: number }>(items: readonly T[], winner?: T): T[] {
+  const unique = [...new Map(items.map(item => [item.id, item])).values()];
+  if (!winner) return unique.slice(0, 6);
+  const others = unique.filter(item => item.id !== winner.id).slice(0, 5);
+  const index = Math.max(0, Math.min(unique.findIndex(item => item.id === winner.id), others.length));
+  others.splice(index, 0, winner);
+  return others;
+}
+
+/** The chamber at twelve o'clock fires; empty chambers never enter the draw. */
+export function rouletteCylinderRotation(winnerIndex: number): number {
+  return winnerIndex >= 0 && winnerIndex < 6 ? 1440 - winnerIndex * 60 : 0;
 }

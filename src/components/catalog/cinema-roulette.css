@@ -1,4 +1,4 @@
-/* Isolated cinema roulette. Four visual identities, no global layout overrides. */
+/* Isolated cinema roulette. Five visual identities, no global layout overrides. */
 .cinema-roulette {
   --rr-color: #dfbb78;
   --rr-glow: color-mix(in srgb, var(--rr-color) 17%, transparent);
@@ -474,7 +474,7 @@
 .rr-style-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin-bottom:10px; }
 .rr-style-heading .rr-choice-heading { margin:0; color:var(--text); }
 .rr-style-heading>span { font-size:9px; color:var(--muted); }
-.rr-styles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.rr-styles { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
 .rr-styles button { display:flex; align-items:center; justify-content:center; gap:7px; min-width:0; min-height:44px; padding:9px 10px; border:1px solid var(--border-hi); border-radius:9px; background:var(--bg); color:var(--muted); font-size:11px; transition:background .2s,border-color .2s; }
 .rr-styles button>span { overflow-wrap:anywhere; }
 .rr-styles button>svg { flex:none; }
@@ -491,3 +491,8 @@
 }
 @media(prefers-reduced-motion:reduce) { .rr-styles button { transition:none; } }
 @media(forced-colors:active) { .rr-styles button[aria-pressed='true'] { outline:2px solid Highlight; outline-offset:-3px; border-color:Highlight; } }
+
+.cinema-roulette[data-mode='cylinder'], .catalog-roulette[data-mode='cylinder'], .rr-theatre[data-mode='cylinder'] {
+  --rr-color: #dfb575;
+  --rr-glow: #dfb57538;
+}

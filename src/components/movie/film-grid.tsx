@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronRight, Heart } from 'lucide-react';
 import type { Film as FilmType } from '@/lib/data';
 import type { CatalogView } from '@/lib/catalog-lenses';
+import { connectCardSpotlight } from '@/lib/card-spotlight';
 import { materialTone } from '@/lib/trailers';
 import MaterialCover from './material-cover';
 import { useMaterialView } from './material-view';
@@ -132,6 +133,9 @@ export default function FilmGrid({
   const [sharedView] = useMaterialView();
   const view = layout || sharedView;
   const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (track.current) return connectCardSpotlight(track.current);
+  }, [films]);
   const [edges, setEdges] = useState({ start: true, end: false });
   useEffect(() => {
     const element = track.current;

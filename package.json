@@ -51,6 +51,7 @@
     "test:profiles:browser": "node tests/browser/browser-profile-responsive.mjs",
     "test:city-series:browser": "node tests/browser/browser-city-series.mjs",
     "test:cine-day:browser": "node tests/browser/browser-cine-day.mjs",
+    "test:cinema-interactions:browser": "node tests/browser/browser-cinema-interactions.mjs",
     "test:roulette:browser": "node tests/browser/browser-roulette.mjs",
     "test:playback:browser": "node tests/browser/browser-playback.mjs",
     "brand:assets": "node scripts/assets/generate-brand-assets.mjs",
