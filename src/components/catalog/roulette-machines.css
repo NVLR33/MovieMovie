@@ -1,4 +1,4 @@
-/* Four self-contained physical miniatures. No canvas, image assets, audio or idle loops. */
+/* Five self-contained physical miniatures. No canvas, image assets, audio or idle loops. */
 .rr-machine { position:relative; padding:18px 22px 15px; }
 .rr-machine-topline,.rr-machine-bottomline { display:flex; align-items:center; justify-content:space-between; gap:12px; font:8px/1.5 ui-monospace,SFMono-Regular,monospace; letter-spacing:1.4px; color:#e6dcd18c; }
 .rr-machine-topline>span:first-child,.rr-machine-bottomline>span:first-child { display:flex; align-items:center; gap:7px; }
@@ -195,4 +195,32 @@
   .rr-machine,.rr-machine-copy h3,.rr-machine-copy p,.rr-machine-copy small { color:CanvasText; }
   .rr-machine-topline,.rr-machine-bottomline,.rr-machine-number { color:CanvasText; }
   .rr-theatre { background:Canvas !important; border-color:CanvasText; }
+}
+
+/* 05 — a stylised six-chamber cinema cylinder. One preselected title, no second lottery. */
+.rr-cylinder-art { position:relative; width:300px; max-width:100%; height:330px; display:grid; place-items:center; isolation:isolate; }
+.rr-cylinder-caption { position:absolute; top:0; font:8px ui-monospace,monospace; letter-spacing:2px; color:#ddba87a8; }
+.rr-cylinder-sight { position:absolute; top:20px; z-index:2; display:grid; justify-items:center; gap:4px; color:#f4d4a0; font:6px ui-monospace,monospace; letter-spacing:1px; }
+.rr-cylinder-sight i { width:2px; height:12px; background:#f4d4a0; box-shadow:0 0 9px #ecc58a66; }
+.rr-cylinder-frame { width:280px; height:auto; max-width:100%; aspect-ratio:1; border:2px solid #ad8b60; border-radius:50%; padding:9px; background:linear-gradient(135deg,#998a75,#26282e 35%,#625746 65%,#14191e); box-shadow:0 12px 0 #15191d,0 22px 35px #0008,inset 0 0 0 4px #24262b; }
+.rr-cylinder-disc { width:100%; height:100%; position:relative; border-radius:50%; background:repeating-conic-gradient(from -30deg,#ffffff0b 0deg 1deg,transparent 1deg 60deg),radial-gradient(circle,#3c4146,#1a1e24 66%,#53514b 67%,#25282d 72%); border:1px solid #b4a17a66; transform:rotate(var(--rr-cylinder-stop,0deg)); }
+.rr-cylinder-chamber { position:absolute; width:21%; height:26%; top:37%; left:39.5%; transform:rotate(var(--chamber-angle)) translateY(-132%); padding:4px; border-radius:45%; background:#0b0e12; border:2px solid #86765b; box-shadow:inset 0 3px 5px #000c,0 1px 0 #e3cf9b55; }
+.rr-cylinder-load { display:block; height:100%; border-radius:40%; overflow:hidden; }
+.rr-cylinder-load .material-cover { display:block; height:100%; width:100%; }
+.rr-cylinder-empty { height:100%; display:grid; place-items:center; font:8px ui-monospace,monospace; color:#62605b; }
+.rr-cylinder-chamber.is-selected { border-color:#ffe1a4; box-shadow:0 0 18px #eac28270; }
+.rr-cylinder-hub { position:absolute; inset:calc(50% - 34px); width:68px; height:68px; border:2px solid #a58c64; border-radius:50%; display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center; color:#d9bc8b; background:radial-gradient(at 35% 25%,#626363,#21262d 70%); box-shadow:0 4px 10px #000b,inset 0 0 0 4px #292e34; }
+.rr-cylinder-hub span { font:6px ui-monospace,monospace; letter-spacing:1px; }
+.rr-cylinder-footnote { position:absolute; bottom:0; font:7px ui-monospace,monospace; letter-spacing:1.3px; color:#bdaf99a0; }
+.rr-cylinder-shot { position:absolute; z-index:3; top:76px; left:calc(50% - 51px); width:102px; height:153px; animation:rr-cylinder-fire 480ms cubic-bezier(.18,.8,.2,1) both; }
+.rr-cylinder-shot .material-cover { height:100%; border:2px solid #e2c38d; border-radius:8px; box-shadow:0 12px 40px #000c,0 0 24px #dcb57640; overflow:hidden; }
+.rr-cylinder-shot>span:last-child { display:block; margin:8px -22px; text-align:center; font:7px ui-monospace,monospace; letter-spacing:1px; color:#ead1a7; }
+.rr-machine[data-phase='spinning'] .rr-cylinder-disc { animation:rr-cylinder-turn 3.2s cubic-bezier(.12,.7,.12,1) both; }
+@keyframes rr-cylinder-turn { from { transform:rotate(0deg); } to { transform:rotate(var(--rr-cylinder-stop)); } }
+@keyframes rr-cylinder-fire { from { opacity:0; transform:translateY(-80px) scale(.45); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .rr-cylinder-disc, .rr-cylinder-shot { animation:none !important; }
+}
+@media (forced-colors:active) {
+  .rr-cylinder-chamber.is-selected { outline:2px solid Highlight; }
 }

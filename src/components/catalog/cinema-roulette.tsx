@@ -84,6 +84,19 @@ const modes = {
   },
 };
 export const machines = {
+  cylinder: {
+    icon: CircleDot,
+    ru: 'Барабан',
+    en: 'Cylinder',
+    title: 'Один выстрел — одна история',
+    titleEn: 'One shot, one story',
+    action: 'Крутить барабан',
+    actionEn: 'Spin the cylinder',
+    again: 'Ещё выстрел',
+    againEn: 'One more shot',
+    reveal: 'Точно в киновечер',
+    revealEn: 'Your next story, right on target',
+  },
   wheel: {
     icon: CircleDot,
     ru: 'Колесо',

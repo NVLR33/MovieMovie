@@ -16,6 +16,8 @@ import type { Film } from '@/lib/data';
 import {
   type RouletteStyle,
   rouletteReel,
+  rouletteChambers,
+  rouletteCylinderRotation,
   rouletteWheelRotation,
 } from '@/lib/roulette-presentation';
 import MaterialCover from '../movie/material-cover';
@@ -36,6 +38,16 @@ type Props = {
 };
 
 const stories = {
+  cylinder: {
+    number: '05',
+    label: 'THE FINAL TAKE',
+    title: 'Заряди вечер историей.',
+    titleEn: 'Load your evening with a story.',
+    text: 'Шесть камор. Один щелчок. Барабан замедляется — и выбранный тайтл выходит на первый план.',
+    textEn: 'Six chambers. One click. The cylinder slows and your chosen title takes the spotlight.',
+    hint: 'В каморах — до 6 постеров. Равные шансы у всей выборки, а не только у видимых тайтлов.',
+    hintEn: 'Up to 6 posters in the chambers. Your entire selection has equal chances, not just the visible titles.',
+  },
   wheel: {
     number: '01',
     label: 'THE STORY WHEEL',
@@ -394,6 +406,35 @@ function Projector({
   );
 }
 
+function Cylinder({ items, draw, en }: { items: Film[]; draw: RouletteDraw | null; en: boolean }) {
+  const chambers = rouletteChambers(items, draw?.winner);
+  const selected = draw ? chambers.findIndex(film => film.id === draw.winner.id) : -1;
+  return (
+    <div className="rr-cylinder-art" aria-hidden="true">
+      <span className="rr-cylinder-caption">MM / SIX-SHOT CINEMA</span>
+      <div className="rr-cylinder-sight"><i />{en ? 'NEXT STORY' : 'СЛЕДУЮЩАЯ ИСТОРИЯ'}</div>
+      <div className="rr-cylinder-frame">
+        <div className="rr-cylinder-disc" key={draw?.serial ?? 0}
+          style={{ '--rr-cylinder-stop': `${rouletteCylinderRotation(selected)}deg` } as CSSProperties}>
+          {Array.from({ length: 6 }, (_, index) => {
+            const film = chambers[index];
+            return <div key={index} className={`rr-cylinder-chamber ${draw?.phase === 'done' && index === selected ? 'is-selected' : ''}`}
+              data-index={index} data-film-id={film?.id}
+              style={{ '--chamber-angle': `${index * 60}deg` } as CSSProperties}>
+              <span className="rr-cylinder-load">{film ? <Cover film={film} /> : <span className="rr-cylinder-empty">MM</span>}</span>
+            </div>;
+          })}
+          <div className="rr-cylinder-hub"><Aperture size={27} /><span>TAKE / 01</span></div>
+        </div>
+      </div>
+      {draw?.phase === 'done' && <div key={`shot-${draw.serial}`} className="rr-cylinder-shot" data-film-id={draw.winner.id}>
+        <Cover film={draw.winner} /><span>{en ? 'YOUR NEXT STORY' : 'ТВОЯ СЛЕДУЮЩАЯ ИСТОРИЯ'}</span>
+      </div>}
+      <span className="rr-cylinder-footnote">{en ? 'NO STAKES. JUST STORIES.' : 'БЕЗ СТАВОК. ТОЛЬКО ИСТОРИИ.'}</span>
+    </div>
+  );
+}
+
 export default function RouletteMachine({
   pool,
   style,
@@ -422,7 +463,9 @@ export default function RouletteMachine({
       </div>
       <div className="rr-machine-layout">
         <div className="rr-art-group">
-          {style === 'wheel' ? (
+          {style === 'cylinder' ? (
+            <Cylinder items={items} draw={draw} en={en} />
+          ) : style === 'wheel' ? (
             <Wheel items={items} draw={draw} />
           ) : style === 'oracle' ? (
             <Oracle draw={draw} en={en} />

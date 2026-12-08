@@ -8,6 +8,8 @@ import {
   rouletteDisplay,
   rouletteReel,
   rouletteWheelRotation,
+  rouletteChambers,
+  rouletteCylinderRotation,
 } from '../../src/lib/roulette-presentation';
 import { ROULETTE_MODES, pickRoulette } from '../../src/lib/roulette';
 
@@ -56,19 +58,45 @@ test('single-title and duplicate catalog inputs remain finite and show the exact
   assert.deepEqual(rouletteReel([], winner, 0), Array(8).fill(winner));
 });
 
-test('all four physical models have bounded animation durations', () => {
+test('all five physical models have bounded animation durations', () => {
   assert.deepEqual(Object.keys(ROULETTE_ANIMATION_MS), [...ROULETTE_STYLES]);
   for (const duration of Object.values(ROULETTE_ANIMATION_MS))
     assert(duration >= 1000 && duration <= 4000);
 });
 
-test('every source has an independent default look and all four visual themes remain available', () => {
+test('every source has an independent default look and all five visual themes remain available', () => {
   assert.deepEqual(Object.keys(DEFAULT_ROULETTE_STYLES), [...ROULETTE_MODES]);
   assert.deepEqual(Object.values(DEFAULT_ROULETTE_STYLES), [
-    ...ROULETTE_STYLES,
+    'wheel', 'oracle', 'slots', 'projector',
   ]);
-  assert.equal(new Set(Object.values(ROULETTE_STYLE_THEMES)).size, 4);
+  assert.equal(new Set(Object.values(ROULETTE_STYLE_THEMES)).size, 5);
   const choices = { ...DEFAULT_ROULETTE_STYLES, surprise: 'slots' };
   assert.equal(choices.unwatched, 'oracle');
   assert.equal(DEFAULT_ROULETTE_STYLES.surprise, 'wheel');
+});
+
+test('six chambers always include the actual full-pool winner without duplicates or mutation', () => {
+  const pool = Array.from({ length: 50 }, (_, id) => ({ id }));
+  const winner = pool[49];
+  for (const size of [0, 1, 5, 6, 8, 50]) {
+    const input = pool.slice(0, size);
+    const snapshot = [...input];
+    const chambers = rouletteChambers(input, winner);
+    assert(chambers.length <= 6);
+    assert.equal(chambers.filter(item => item.id === winner.id).length, 1);
+    assert.equal(new Set(chambers.map(item => item.id)).size, chambers.length);
+    assert.deepEqual(input, snapshot);
+  }
+  assert.deepEqual(rouletteChambers([winner, winner], winner), [winner]);
+  assert.deepEqual(rouletteChambers([]), []);
+});
+
+test('every cylinder chamber aligns exactly with the firing sight at twelve oclock', () => {
+  for (let index = 0; index < 6; index++) {
+    const rotation = rouletteCylinderRotation(index);
+    assert.equal((rotation + index * 60) % 360, 0);
+    assert(rotation >= 1080);
+  }
+  assert.equal(rouletteCylinderRotation(-1), 0);
+  assert.equal(rouletteCylinderRotation(6), 0);
 });
