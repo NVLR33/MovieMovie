@@ -42,8 +42,12 @@ try {
   await cards.first().hover();
   assert.equal(await page.locator(active).count(), 0, 'Brief pointer pass does not dim the grid');
   await page.locator(active).waitFor();
-  await page.waitForTimeout(250);
-  assert((await opacity(cards.nth(1))) < .8, 'Neighbours should dim');
+  await page.waitForTimeout(750);
+  const neighbourOpacity = await opacity(cards.nth(1));
+  assert(neighbourOpacity >= .89 && neighbourOpacity < 1, 'Neighbours stay readable with only gentle dimming');
+  const motion = await cards.first().evaluate(el => ({ duration: getComputedStyle(el).transitionDuration, scale: new DOMMatrixReadOnly(getComputedStyle(el).transform).a }));
+  assert(motion.scale <= 1.009, 'Hover enlargement stays subtle');
+  assert(motion.duration.includes('0.65s'), 'Enter and return use a slow easing, not a snap');
   assert.equal(await opacity(page.locator('.demo-other-grid .film-card').first()), 1, 'Only the local group dims');
   assert.notEqual(await cards.first().evaluate(el => getComputedStyle(el).transform), 'none');
   assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight])), before, 'No grid reflow');

@@ -236,6 +236,7 @@
 }
 .trailer-preview {
   opacity: 0;
+  transition: opacity 220ms ease;
   position: absolute;
   inset: 0;
   display: block;
@@ -658,16 +659,20 @@
 /* Local cinema spotlight: no overlay, blur, layout changes or trailer interception. */
 :root .film-grid > .film-card.film-card.film-card {
   position: relative;
-  transition: opacity 180ms ease, transform 220ms ease, border-color 280ms ease, box-shadow 280ms ease;
+  /* Keep legacy entrance keyframes from overriding the return transition. */
+  animation: none;
+  opacity: 1 !important;
+  transform: translateY(0) scale(1) !important;
+  transition: opacity 550ms cubic-bezier(.22,1,.36,1), transform 650ms cubic-bezier(.22,1,.36,1), border-color 450ms ease, box-shadow 650ms ease;
 }
 :root .film-grid[data-spotlight-active] > .film-card.film-card.film-card:not([data-spotlight]) {
   /* Legacy scaleIn uses forwards fill; priority keeps its final opacity from masking focus. */
-  opacity: .62 !important;
+  opacity: .90 !important;
 }
 :root .film-grid > .film-card.film-card.film-card[data-spotlight] {
   z-index: 6;
   opacity: 1 !important;
-  transform: translateY(-3px) scale(1.015) !important;
+  transform: translateY(-2px) scale(1.008) !important;
   border-color: var(--rating-color, var(--accent));
   box-shadow: var(--cover-halo);
 }

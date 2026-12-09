@@ -13,10 +13,12 @@ import {
 import { createPortal } from 'react-dom';
 import { Play, X, ExternalLink } from 'lucide-react';
 import { trailerSource, trailerPreviewUrl, type TrailerSource } from '@/lib/trailers';
+import { invalidateTrailerAutoplayCache, trailerAutoplayEnabled, TRAILER_AUTOPLAY_EVENT, TRAILER_AUTOPLAY_KEY } from '@/lib/trailer-autoplay-preference';
 import { connectTrailerPreview } from '@/lib/trailer-preview-playback';
 
 function mayPreview() {
   return (
+    trailerAutoplayEnabled() &&
     document.visibilityState === 'visible' &&
     matchMedia('(hover: hover) and (pointer: fine)').matches &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches &&
@@ -56,18 +58,23 @@ export function TrailerSurface({
       if (timer.current) clearTimeout(timer.current);
       setActiveUrl(null);
     };
+    const stored = (event: StorageEvent) => { if (event.key === TRAILER_AUTOPLAY_KEY || event.key === null) { invalidateTrailerAutoplayCache(); stop(); } };
     const other = (event: Event) => {
       if ((event as CustomEvent).detail !== session.current) stop();
     };
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     document.addEventListener('visibilitychange', stop);
     window.addEventListener('blur', stop);
+    window.addEventListener(TRAILER_AUTOPLAY_EVENT, stop);
+    window.addEventListener('storage', stored);
     window.addEventListener('mg-trailer-preview', other);
     media.addEventListener('change', stop);
     return () => {
       if (timer.current) clearTimeout(timer.current);
       document.removeEventListener('visibilitychange', stop);
       window.removeEventListener('blur', stop);
+      window.removeEventListener(TRAILER_AUTOPLAY_EVENT, stop);
+      window.removeEventListener('storage', stored);
       window.removeEventListener('mg-trailer-preview', other);
       media.removeEventListener('change', stop);
     };
@@ -139,12 +146,12 @@ function HoverTrailerPreview({ source, stop }: { source: TrailerSource; stop: ()
   return (
     <span className="trailer-preview" data-playing={playing} aria-hidden="true">
       {source.kind === 'video' ? (
-        <video ref={video} src={source.url} muted playsInline preload="none" />
+        <video ref={video} src={source.url} autoPlay muted playsInline preload="none" />
       ) : (
         <iframe
           ref={frame}
           title="Трейлер без звука"
-          src={trailerPreviewUrl(source)}
+          src={trailerPreviewUrl(source, location.origin)}
           tabIndex={-1}
           allow="autoplay; encrypted-media"
           sandbox="allow-scripts allow-same-origin allow-presentation"

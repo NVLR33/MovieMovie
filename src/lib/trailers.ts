@@ -29,9 +29,7 @@ export function trailerSource(value: unknown): TrailerSource | null {
       return {
         kind: 'embed',
         url: embed,
-        // External players stay manual unless their playback state can be verified.
-        // In particular, never load YouTube on hover (unreliable for RU viewers).
-        hover: new URL(embed).hostname === 'rutube.ru',
+        hover: true,
       };
   } catch {
     /* Invalid references never become video/iframe URLs. */
@@ -47,7 +45,7 @@ export function trailerUrl(value: unknown): string {
     );
   return source.url;
 }
-export function trailerPreviewUrl(source: TrailerSource): string {
+export function trailerPreviewUrl(source: TrailerSource, pageOrigin?: string): string {
   if (source.kind === 'video') return source.url;
   const url = new URL(source.url);
   if (url.hostname === 'rutube.ru') {
@@ -58,14 +56,17 @@ export function trailerPreviewUrl(source: TrailerSource): string {
     return url.href;
   }
   url.searchParams.set('autoplay', '1');
-  // Manual-only providers retain their own URL parameter conventions.
+  // Each iframe exposes a playback API; URL flags request muted native autoplay.
   // Muting is required for hover playback without a browser user activation.
   if (url.hostname === 'www.youtube-nocookie.com') {
+    url.searchParams.set('enablejsapi', '1');
+    if (pageOrigin) url.searchParams.set('origin', new URL(pageOrigin).origin);
     url.searchParams.set('mute', '1');
     url.searchParams.set('controls', '0');
     url.searchParams.set('playsinline', '1');
     url.searchParams.set('rel', '0');
   } else {
+    url.searchParams.set('js_api', '1');
     url.searchParams.set('muted', '1');
   }
   return url.href;

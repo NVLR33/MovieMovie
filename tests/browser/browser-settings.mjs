@@ -66,12 +66,17 @@ try {
   );
   let dialog = await openSettings(page);
   assert.equal(await dialog.getByRole('radio').count(), 13);
-  assert.equal(await dialog.getByRole('switch').count(), 3);
+  assert.equal(await dialog.getByRole('switch').count(), 4);
   assert(
     await dialog
       .locator('.settings-close')
       .evaluate((el) => el === document.activeElement),
   );
+  const autoplay = dialog.getByRole('switch', { name: 'Автозапуск трейлеров при наведении', exact: true });
+  assert(await autoplay.isChecked(), 'Cover autoplay defaults on');
+  await autoplay.uncheck();
+  assert.equal(await page.evaluate(() => localStorage.getItem('mg_trailer_autoplay')), 'false');
+  await autoplay.check();
   for (let i = 0; i < 36; i++) {
     await page.keyboard.press('Tab');
     assert(await dialog.evaluate((el) => el.contains(document.activeElement)));

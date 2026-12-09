@@ -211,6 +211,7 @@ try {
     /^https:\/\/(?:www\.youtube-nocookie\.com|rutube\.ru|vk\.com)\//,
     (route) => {
       embedRequests.push(route.request().url());
+      if (route.request().url().endsWith('/js/api/videoplayer.js')) return route.fulfill({ contentType: 'application/javascript', body: `window.VK={VideoPlayer(){return {on(){},off(){},getState(){return 'uninited'},mute(){},play(){},pause(){},destroy(){}}}}` });
       return route.fulfill({
         contentType: 'text/html',
         body: '<!doctype html><title>Fixture player</title>',
@@ -223,9 +224,13 @@ try {
     const before = embedRequests.length;
     await open('/catalog?studio=' + studio);
     await card(0).locator('.poster-wrap').hover();
-    await page.waitForTimeout(850);
-    assert.equal(await page.locator('.trailer-preview').count(), 0, 'Unverified providers stay manual');
-    assert.equal(embedRequests.length, before, 'No YouTube/VK requests on hover');
+    await page.locator('.trailer-preview iframe').waitFor({ state: 'attached', timeout: 8000 });
+    await page.frameLocator('.trailer-preview iframe').locator('title').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.trailer-preview iframe').count(), 1, 'All supported providers attempt muted autoplay on hover');
+    assert(embedRequests.length > before, 'Hover lazily requests YouTube/VK');
+    assert.equal(await page.locator('.trailer-preview').evaluate(el => getComputedStyle(el).opacity), '0', 'Loaded HTML without playback evidence never replaces the poster');
+    await page.mouse.move(0, 0);
+    await page.locator('.trailer-preview').waitFor({ state: 'detached' });
   }
   await db.query('update mg_movies set trailer_url=$1 where id=$2', ['https://rutube.ru/video/abcdef/', ids[0]]);
   await page.mouse.move(0, 0);
@@ -335,7 +340,7 @@ try {
   await touch.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted direct/Rutube hover with poster fallback, manual-only YouTube/VK and teardown (provider documents mocked); accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
+    'Passed card-only contract: restored home podium/ranks; 5 rating tones; no score/favorite overlap at 4 widths in 5 views and 2 themes; persisted layout; broken-poster fallback; reduced-motion/touch; muted direct/Rutube hover with poster fallback, lazy muted YouTube/VK attempts with verified-state visibility and teardown (provider documents mocked); accessible detail trailer dialog. Screenshots /tmp/mm-cards-screenshots',
   );
 } finally {
   await browser.close();

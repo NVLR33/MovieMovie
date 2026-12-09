@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element -- Standalone React demo, not a Next.js route. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TrailerSurface } from '../../src/components/movie/trailer-preview';
+import MaterialCover from '../../src/components/movie/material-cover';
+import { useTrailerAutoplayPreference } from '../../src/lib/trailer-autoplay-preference';
 import { trailerSource } from '../../src/lib/trailers';
 import {
   readTrailerBrowserConditions, rutubeDiagnosticEvent, trailerDiagnosticReport,
@@ -17,6 +17,8 @@ const conditionsLabels: Record<keyof TrailerBrowserConditions, string> = {
   autoplayPermission: 'Autoplay разрешён родительской страницей',
 };
 function Demo() {
+  const [autoplay, setAutoplay] = useTrailerAutoplayPreference();
+  const localMP4 = location.protocol === 'https:' ? new URL('/sample-trailer.mp4', location.href).href : null;
   const [draft, setDraft] = useState(TABOO);
   const [url, setUrl] = useState(TABOO);
   const [manual, setManual] = useState(false);
@@ -28,6 +30,7 @@ function Demo() {
   const manualArea = useRef<HTMLDivElement>(null);
   const began = useRef(0);
   const lastTimeLog = useRef(0);
+  const videoSamples = useRef(new WeakMap<HTMLVideoElement, number>());
   const lastPhase = useRef('idle');
   const source = trailerSource(url);
   const log = useCallback((scope: TrailerDiagnosticEntry['scope'], event: TrailerDiagnosticEvent) => {
@@ -52,11 +55,19 @@ function Demo() {
       for (const video of document.querySelectorAll<HTMLVideoElement>('.demo-cards video,.demo-manual video')) {
         if (wired.has(video)) continue;
         const scope = area.current!.contains(video) ? 'cover' : 'manual';
-        const listen = (event: Event) => log(scope, {
-          type: `video:${event.type}`,
-          ...(event.type === 'error' ? { code: String(video.error?.code ?? 'unknown') } : {}),
-        });
-        const names = ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'pause', 'ended', 'error'];
+        const listen = (event: Event) => {
+          if (event.type === 'timeupdate') {
+            const previous = videoSamples.current.get(video) ?? -Infinity;
+            if (performance.now() - previous < 1000) return;
+            videoSamples.current.set(video, performance.now());
+          }
+          log(scope, {
+            type: `video:${event.type}`,
+            ...(event.type === 'timeupdate' ? { time: Math.round(video.currentTime * 10) / 10 } : {}),
+            ...(event.type === 'error' ? { code: String(video.error?.code ?? 'unknown') } : {}),
+          });
+        };
+        const names = ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'pause', 'ended', 'error', 'timeupdate'];
         names.forEach(name => video.addEventListener(name, listen));
         wired.set(video, () => names.forEach(name => video.removeEventListener(name, listen)));
       }
@@ -102,7 +113,7 @@ function Demo() {
 
   const choose = (value: string) => {
     const selected = trailerSource(value);
-    if (!selected?.hover) return setStatus('Для этого теста нужна ссылка Rutube или прямая MP4/WebM.');
+    if (!selected?.hover) return setStatus('Нужна ссылка MP4/WebM, YouTube, Rutube или VK.');
     setManual(false); setUrl(value); setDraft(value); setEntries([]); setCopyStatus('');
     began.current = performance.now(); lastTimeLog.current = 0;
     setStatus('Источник выбран. Наведи мышь на обложку.');
@@ -117,12 +128,15 @@ function Demo() {
   return <main>
     <p className="eyebrow">ДИАГНОСТИКА В ТВОЕЙ СЕТИ · БАЗА НЕ МЕНЯЕТСЯ</p>
     <h1>Почему не запускается трейлер?</h1>
-    <p>Сравним настоящий Rutube и прямой MP4 из текущего каталога.
+    <p>Сравним локальный тестовый MP4, внешний MP4 из каталога и Rutube. Локальный ролик — движущаяся тестовая таблица, а не трейлер фильма.
       Проверяем и автопревью, и обычный плеер. Никаких имитаций или автоматической отправки отчётов.</p>
     <div className="demo-actions">
+      <button disabled={!localMP4} onClick={() => { if (localMP4) choose(localMP4); }}>0. Локальный MP4 · тест обложки</button>
       <button onClick={() => choose(TABOO)}>1. Rutube · Табу</button>
       <button onClick={() => choose(DIRECT)}>2. MP4 · 7 психопатов</button>
     </div>
+    <p className="note">Локальный MP4 доступен на HTTPS-версии стенда. Он загружается с самого стенда, без внешнего видеохостинга; при наведении должен двигаться без клика.</p>
+    <label><input type="checkbox" role="switch" checked={autoplay} onChange={event => setAutoplay(event.target.checked)} /> Автозапуск трейлеров при наведении</label>
     <section aria-label="Условия запуска">
       <h2>Условия запуска</h2>
       <p className="note">На телефоне, при экономии трафика или уменьшении движения наведение намеренно отключено.
@@ -133,10 +147,9 @@ function Demo() {
     <h2>А. Наведение на обложку</h2>
     <div ref={area} className="demo-cards">
       {[130, 210].map(width => <article key={width} style={{ width }}>
-        <TrailerSurface className="demo-cover" trailerUrl={url}>
-          {url === TABOO ? <img src="https://www.kino-teatr.ru/movie/posters/big/6/4/124146.jpg" alt="Табу" />
-            : <span className="demo-poster">{url === DIRECT ? '7 психопатов' : 'Тестовый источник'}</span>}
-        </TrailerSurface>
+        <MaterialCover className="demo-cover" film={{ trailerUrl: url, poster: url === TABOO ? 'https://www.kino-teatr.ru/movie/posters/big/6/4/124146.jpg' : '' }} badges={false}>
+          {url !== TABOO && <span className="demo-poster">{url === DIRECT ? '7 психопатов' : url === localMP4 ? 'Локальный тестовый MP4' : 'Тестовый источник'}</span>}
+        </MaterialCover>
         <b>{width} px · наведи на 650 мс</b>
       </article>)}
     </div>
@@ -156,7 +169,7 @@ function Demo() {
     </div>
     <details><summary>Проверить другую ссылку</summary>
       <form onSubmit={event => { event.preventDefault(); choose(draft); }}>
-        <label htmlFor="url">Rutube или прямой MP4/WebM</label>
+        <label htmlFor="url">MP4/WebM, YouTube, Rutube или VK</label>
         <input id="url" type="url" value={draft} onChange={event => setDraft(event.target.value)} />
         <button>Выбрать</button>
       </form>
