@@ -882,6 +882,117 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzzzzzzz-shared-choice.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzz-shared-choice.sql' AND checksum <> 'c52aeb0555fe7d380c3765a65ecbf5e809e963698b8db81fb239382a26450494') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzz-shared-choice.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzz-shared-choice.sql') THEN
+    EXECUTE $file_c52aeb0555fe7d38$
+-- Shared selection extends existing rooms; it does not add synchronized playback.
+ALTER TABLE mg_watch_rooms ALTER COLUMN movie_id DROP NOT NULL;
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS choice_phase text;
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS choice_version integer NOT NULL DEFAULT 1;
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS choice_round integer NOT NULL DEFAULT 0;
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS choice_movie_ids integer[] NOT NULL DEFAULT '{}';
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS choice_expires_at timestamp;
+CREATE INDEX IF NOT EXISTS mg_watch_room_choice_host ON mg_watch_rooms(host_id,choice_expires_at);
+CREATE TABLE IF NOT EXISTS mg_room_choice_members (
+  id serial PRIMARY KEY,
+  room_id text NOT NULL REFERENCES mg_watch_rooms(id) ON DELETE CASCADE,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_room_choice_member ON mg_room_choice_members(room_id,user_id);
+CREATE INDEX IF NOT EXISTS mg_room_choice_member_user ON mg_room_choice_members(user_id,room_id);
+CREATE TABLE IF NOT EXISTS mg_room_choice_ballots (
+  id serial PRIMARY KEY,
+  room_id text NOT NULL REFERENCES mg_watch_rooms(id) ON DELETE CASCADE,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  movie_id integer NOT NULL,
+  accept boolean NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_room_choice_ballot ON mg_room_choice_ballots(room_id,user_id,movie_id);
+-- No direct browser/PostgREST access to membership or private ballots.
+ALTER TABLE mg_watch_rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_room_choice_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_room_choice_ballots ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mg_watch_rooms,mg_room_choice_members,mg_room_choice_ballots FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_room_choice_members_id_seq,mg_room_choice_ballots_id_seq FROM PUBLIC;
+DO $$ DECLARE role_name text; BEGIN
+  FOREACH role_name IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=role_name) THEN
+      EXECUTE format('REVOKE ALL ON mg_watch_rooms,mg_room_choice_members,mg_room_choice_ballots FROM %I',role_name);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_room_choice_members_id_seq,mg_room_choice_ballots_id_seq FROM %I',role_name);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_c52aeb0555fe7d38$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzz-shared-choice.sql', 'c52aeb0555fe7d380c3765a65ecbf5e809e963698b8db81fb239382a26450494');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzzzz-shared-choice-rewatch.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzz-shared-choice-rewatch.sql' AND checksum <> '037147f465515ca5ec320f50931142ea5698b19ea52516186bb6300370c2ccc2') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzz-shared-choice-rewatch.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzz-shared-choice-rewatch.sql') THEN
+    EXECUTE $file_037147f465515ca5$
+-- Per-title, per-voter, per-round consent; older yes ballots never imply consent to rewatch.
+ALTER TABLE mg_room_choice_ballots ADD COLUMN IF NOT EXISTS rewatch boolean NOT NULL DEFAULT false;
+
+$file_037147f465515ca5$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzz-shared-choice-rewatch.sql', '037147f465515ca5ec320f50931142ea5698b19ea52516186bb6300370c2ccc2');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzzzzz-shared-choice-rules.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzz-shared-choice-rules.sql' AND checksum <> 'c3aefa3b10d4775bf19f798aa8b95e2c1010d03e38aa910807fd28fd9bdb3b70') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzz-shared-choice-rules.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzz-shared-choice-rules.sql') THEN
+    EXECUTE $file_c3aefa3b10d4775b$
+-- Unrestricted default preserves existing rooms. Rules become immutable when a round starts.
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS choice_rules jsonb NOT NULL DEFAULT '{"format":"all","maxMinutes":0,"wantedGenres":[],"excludedGenres":[]}'::jsonb;
+
+$file_c3aefa3b10d4775b$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzz-shared-choice-rules.sql', 'c3aefa3b10d4775bf19f798aa8b95e2c1010d03e38aa910807fd28fd9bdb3b70');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzzzzzz-shared-cinema-session.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzz-shared-cinema-session.sql' AND checksum <> '0b68f242007f52f759502453d08130feadc51b267c6893c1186e0cfb7f38174b') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzz-shared-cinema-session.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzz-shared-cinema-session.sql') THEN
+    EXECUTE $file_0b68f242007f52f7$
+-- Approved room programme and authoritative playback anchor. No direct browser access.
+ALTER TABLE mg_watch_rooms ADD COLUMN IF NOT EXISTS cinema_session jsonb;
+
+$file_0b68f242007f52f7$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzz-shared-cinema-session.sql', '0b68f242007f52f759502453d08130feadc51b267c6893c1186e0cfb7f38174b');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -927,13 +1038,15 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_ratings', false),
   ('mg_reactions', false),
   ('mg_realtime_versions', true),
+  ('mg_room_choice_ballots', true),
+  ('mg_room_choice_members', true),
   ('mg_season_ratings', true),
   ('mg_series_completions', true),
   ('mg_series_episodes', true),
   ('mg_series_seasons', true),
   ('mg_user_title_awards', true),
   ('mg_users', false),
-  ('mg_watch_rooms', false),
+  ('mg_watch_rooms', true),
   ('mg_watches', false)
 ), expected_columns(table_name, column_name, sql_type, not_null, needs_default) AS (VALUES
   ('mg_account_challenges', 'id', 'integer', true, true),
@@ -1175,6 +1288,15 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_reactions', 'comment_id', 'integer', true, false),
   ('mg_realtime_versions', 'audience_id', 'integer', true, false),
   ('mg_realtime_versions', 'revision', 'bigint', true, true),
+  ('mg_room_choice_ballots', 'id', 'integer', true, true),
+  ('mg_room_choice_ballots', 'room_id', 'text', true, false),
+  ('mg_room_choice_ballots', 'user_id', 'integer', true, false),
+  ('mg_room_choice_ballots', 'movie_id', 'integer', true, false),
+  ('mg_room_choice_ballots', 'accept', 'boolean', true, false),
+  ('mg_room_choice_ballots', 'rewatch', 'boolean', true, true),
+  ('mg_room_choice_members', 'id', 'integer', true, true),
+  ('mg_room_choice_members', 'room_id', 'text', true, false),
+  ('mg_room_choice_members', 'user_id', 'integer', true, false),
   ('mg_season_ratings', 'id', 'integer', true, true),
   ('mg_season_ratings', 'user_id', 'integer', true, false),
   ('mg_season_ratings', 'season_id', 'integer', true, false),
@@ -1227,10 +1349,17 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_users', 'created_at', 'timestamp without time zone', true, true),
   ('mg_watch_rooms', 'id', 'text', true, false),
   ('mg_watch_rooms', 'host_id', 'integer', true, false),
-  ('mg_watch_rooms', 'movie_id', 'integer', true, false),
+  ('mg_watch_rooms', 'movie_id', 'integer', false, false),
   ('mg_watch_rooms', 'state', 'text', false, true),
   ('mg_watch_rooms', 'time', 'integer', false, true),
   ('mg_watch_rooms', 'updated_at', 'timestamp without time zone', true, true),
+  ('mg_watch_rooms', 'choice_phase', 'text', false, false),
+  ('mg_watch_rooms', 'choice_version', 'integer', true, true),
+  ('mg_watch_rooms', 'choice_round', 'integer', true, true),
+  ('mg_watch_rooms', 'choice_movie_ids', 'integer[]', true, true),
+  ('mg_watch_rooms', 'choice_expires_at', 'timestamp without time zone', false, false),
+  ('mg_watch_rooms', 'cinema_session', 'jsonb', false, false),
+  ('mg_watch_rooms', 'choice_rules', 'jsonb', true, true),
   ('mg_watches', 'id', 'integer', true, true),
   ('mg_watches', 'user_id', 'integer', true, false),
   ('mg_watches', 'movie_id', 'integer', true, false),
@@ -1271,11 +1400,15 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_ratings', 'mg_rating_unique', 'user_id,movie_id', true),
   ('mg_ratings', 'mg_rating_movie_value', 'movie_id,value', false),
   ('mg_reactions', 'mg_reaction_unique', 'user_id,comment_id', true),
+  ('mg_room_choice_ballots', 'mg_room_choice_ballot', 'room_id,user_id,movie_id', true),
+  ('mg_room_choice_members', 'mg_room_choice_member', 'room_id,user_id', true),
+  ('mg_room_choice_members', 'mg_room_choice_member_user', 'user_id,room_id', false),
   ('mg_season_ratings', 'mg_season_rating_unique', 'user_id,season_id', true),
   ('mg_series_completions', 'mg_series_completion_unique', 'user_id,movie_id', true),
   ('mg_series_episodes', 'mg_episode_number_unique', 'season_id,number', true),
   ('mg_series_seasons', 'mg_season_number_unique', 'movie_id,number', true),
   ('mg_user_title_awards', 'mg_user_title_unique', 'user_id,title_id', true),
+  ('mg_watch_rooms', 'mg_watch_room_choice_host', 'host_id,choice_expires_at', false),
   ('mg_watches', 'mg_watch_user_movie', 'user_id,movie_id', false),
   ('mg_watches', 'mg_watch_user_date', 'user_id,watched_at', false),
   ('mg_watches', 'mg_watch_movie', 'movie_id', false)
@@ -1363,6 +1496,12 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_reactions', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_reactions', 'f', 'comment_id', 'mg_comments', 'id', 'a'),
   ('mg_realtime_versions', 'p', 'audience_id', '', '', ''),
+  ('mg_room_choice_ballots', 'p', 'id', '', '', ''),
+  ('mg_room_choice_ballots', 'f', 'room_id', 'mg_watch_rooms', 'id', 'c'),
+  ('mg_room_choice_ballots', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_room_choice_members', 'p', 'id', '', '', ''),
+  ('mg_room_choice_members', 'f', 'room_id', 'mg_watch_rooms', 'id', 'c'),
+  ('mg_room_choice_members', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_season_ratings', 'p', 'id', '', '', ''),
   ('mg_season_ratings', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_season_ratings', 'f', 'season_id', 'mg_series_seasons', 'id', 'c'),

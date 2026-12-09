@@ -26,6 +26,7 @@ import {
 } from '@/lib/community-directory';
 import { CommunityNavigation } from './community-cinema';
 import MaterialCover from '../movie/material-cover';
+import { SharedChoiceEntry } from './shared-cinema-choice';
 type Props = {
   films: Material[];
   viewer: CommunityPerson;
@@ -116,6 +117,7 @@ export function CinemaRoomLobby({
   return (
     <section className="cinema-room-lobby">
       <CommunityNavigation active="profile" go={go} />
+      <SharedChoiceEntry films={films} go={go} />
       <div className="room-lobby-stage">
         <header className="room-editorial">
           <span className="eyebrow">ВМЕСТЕ / ПЕРЕД СЕАНСОМ</span>
@@ -126,8 +128,8 @@ export function CinemaRoomLobby({
           </h1>
           <p>
             Выбери материал и подготовь плеер. Сейчас кинозал работает как
-            локальный предпросмотр — без общей комнаты и синхронного
-            воспроизведения.
+            локальный предпросмотр — без синхронного воспроизведения.
+            Общий выбор, программа вечера и синхронизация YouTube доступны в серверной комнате выше. Этот нижний плеер остаётся локальным.
           </p>
           <div className="room-local-badge">
             <MonitorPlay size={17} />

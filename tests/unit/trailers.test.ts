@@ -14,7 +14,7 @@ test('trailer references normalize known providers, never reuse the watch URL', 
   assert.deepEqual(youtube, {
     kind: 'embed',
     url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
-    hover: false,
+    hover: true,
   });
   assert.equal(
     new URL(trailerPreviewUrl(youtube)).searchParams.get('mute'),
@@ -24,7 +24,7 @@ test('trailer references normalize known providers, never reuse the watch URL', 
   assert.equal(trailerSource('https://rutube.ru/video/abcdef/')?.hover, true);
   assert.equal(
     trailerSource('https://vkvideo.ru/video_ext.php?oid=-10&id=15')?.hover,
-    false,
+    true,
   );
   assert.equal(
     trailerSource('https://cdn.example.test/a.mp4?token=abc')?.kind,
@@ -73,7 +73,7 @@ test('preview URLs use provider-specific settings without changing the saved URL
     ['https://vk.com/video_ext.php?oid=-10&id=15&hash=abc_123-Z', 'vk.com', 'muted'],
   ]) {
     const source = trailerSource(input)!;
-    assert.equal(source.hover, host === 'rutube.ru', input);
+    assert.equal(source.hover, true, input);
     const saved = source.url;
     const preview = new URL(trailerPreviewUrl(source));
     assert.equal(preview.hostname, host);

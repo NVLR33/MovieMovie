@@ -1,5 +1,5 @@
 /** Delegated, local focus treatment. Does not intercept clicks or trailer pointer events. */
-export function connectCardSpotlight(group: HTMLElement, dwellMs = 160) {
+export function connectCardSpotlight(group: HTMLElement, dwellMs = 220) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let selected: HTMLElement | null = null;
   const pointer = matchMedia('(hover: hover) and (pointer: fine)');

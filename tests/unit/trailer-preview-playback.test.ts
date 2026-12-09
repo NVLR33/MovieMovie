@@ -201,3 +201,57 @@ test('advancing native playback time is accepted without changeState, not a fixe
     assert.equal(f.visibility.at(-1), true);
   } finally { f.cleanup(); }
 });
+
+test('YouTube handshake requests mute before play, verifies exact iframe/origin, and ignores late events', () => {
+  const events = new EventTarget(), sent: {event: string; func?: string; args?: unknown[]}[] = [], visibility: boolean[] = [];
+  let stopped = 0;
+  const sender = { postMessage(data: string, origin: string) { assert.equal(origin, 'https://www.youtube-nocookie.com'); sent.push(JSON.parse(data)); } };
+  const frame = Object.assign(new EventTarget(), { contentWindow: sender });
+  const cleanup = connectTrailerPreview(frame as unknown as HTMLIFrameElement, trailerSource('https://youtu.be/dQw4w9WgXcQ')!, value => visibility.push(value), () => stopped++, events as unknown as Window);
+  const message = (data: unknown, origin = 'https://www.youtube-nocookie.com', source: unknown = sender) => {
+    const event = Object.assign(new Event('message'), { data: JSON.stringify(data), origin, source }); events.dispatchEvent(event);
+  };
+  try {
+    const funcs = sent.filter(item => item.event === 'command').map(item => item.func);
+    assert(funcs.indexOf('mute') < funcs.indexOf('playVideo')); assert.deepEqual(visibility, [false]);
+    message({event:'onReady'}); assert(!visibility.includes(true), 'Ready is not playback');
+    message({event:'onStateChange',info:1}, 'https://www.youtube-nocookie.com.evil.test');
+    message({event:'onStateChange',info:1}, undefined, {}); assert(!visibility.includes(true));
+    message({event:'onStateChange',info:1}); assert.equal(visibility.at(-1), true);
+    message({event:'onStateChange',info:2}); assert.equal(stopped, 1);
+    message({event:'onStateChange',info:1}); assert.equal(visibility.at(-1), false);
+  } finally { cleanup(); }
+  assert.equal(sent.at(-1)?.func, 'pauseVideo');
+});
+
+test('YouTube advancing media time is evidence; a fixed timestamp or load alone is not', () => {
+  const events = new EventTarget(), visibility: boolean[] = [];
+  const sender = { postMessage() {} }, frame = Object.assign(new EventTarget(), { contentWindow: sender });
+  const cleanup = connectTrailerPreview(frame as unknown as HTMLIFrameElement, trailerSource('https://youtu.be/dQw4w9WgXcQ')!, value => visibility.push(value), () => {}, events as unknown as Window);
+  const time = (currentTime: number) => events.dispatchEvent(Object.assign(new Event('message'), { origin: 'https://www.youtube-nocookie.com', source: sender, data: { event:'infoDelivery', info: {currentTime} } }));
+  try {
+    frame.dispatchEvent(new Event('load')); time(1); time(1); assert(!visibility.includes(true));
+    time(1.5); assert.equal(visibility.at(-1), true);
+  } finally { cleanup(); }
+});
+
+test('VK API is lazy, muted before play, pending until playback; cleanup unsubscribes and destroys', async () => {
+  const { vkPreviewFixture } = await import('./fixtures/trailer-vk-fixture');
+  const f = vkPreviewFixture(); const visibility: boolean[] = []; let stopped = 0;
+  const cleanup = connectTrailerPreview(new EventTarget() as HTMLIFrameElement, trailerSource('https://vk.com/video1_2')!, value => visibility.push(value), () => stopped++, new EventTarget() as unknown as Window, async () => f.api);
+  try {
+    await Promise.resolve(); assert.deepEqual(visibility, [false]);
+    f.emit('inited'); assert.deepEqual(f.calls.slice(0,2), ['mute','play']); assert(!visibility.includes(true));
+    f.emit('started'); assert.equal(visibility.at(-1), true);
+    f.emit('paused'); assert.equal(stopped, 1); f.emit('resumed'); assert.equal(visibility.at(-1), false);
+  } finally { cleanup(); }
+  assert.deepEqual(f.calls.slice(-2), ['pause','destroy']); assert.equal(f.listeners.size, 0);
+});
+
+test('VK cannot initialize after its hover was cancelled', async () => {
+  let resolve!: (api: import('../../src/lib/trailer-vk-api').VkPreviewAPI) => void, created = false;
+  const waiting = new Promise<import('../../src/lib/trailer-vk-api').VkPreviewAPI>(done => { resolve = done; });
+  const cleanup = connectTrailerPreview(new EventTarget() as HTMLIFrameElement, trailerSource('https://vk.com/video1_2')!, () => {}, () => {}, new EventTarget() as unknown as Window, () => waiting);
+  cleanup(); resolve({ VideoPlayer: () => { created = true; throw new Error('Must not initialize'); } });
+  await Promise.resolve(); assert.equal(created, false);
+});

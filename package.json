@@ -68,6 +68,8 @@
     "test:personal:browser": "node tests/browser/browser-personal-cinema.mjs",
     "test:community-cinema:browser": "node tests/browser/browser-community-cinema.mjs",
     "test:conversations:browser": "node tests/browser/browser-cinema-conversations.mjs",
+    "test:shared-choice:http": "node tests/integration/shared-choice-http.mjs",
+    "test:shared-choice:browser": "node tests/browser/browser-shared-choice.mjs",
     "test:together:browser": "node tests/browser/browser-cinema-together.mjs",
     "test:play:browser": "node tests/browser/browser-cinema-play.mjs",
     "test:journeys:browser": "node tests/browser/browser-cinema-journeys.mjs",

@@ -47,6 +47,8 @@
 
 ## Сообщество и игровые функции
 
+- [Совместный выбор кино: первый серверный раунд](shared-cinema-choice.md)
+
 - [Достижения: четыре уровня и подробный учёт сериалов](achievements.md)
 - [Personal birthdays and the month constellation](birthdays.md)
 - [Conversations and two-view cinema comparison](cinema-conversations.md)
@@ -90,3 +92,5 @@
 - [Аудит истории GitHub и полного CI MovieMovie](github-history-audit.md)
 - [Семь идей: оценка, модернизация и порядок развития](product-roadmap.md)
 - [Карта проекта и правила структуры](project-structure.md)
+
+- [Чек-лист выпуска совместного просмотра](shared-cinema-release-checklist.md) — реальное видео в двух браузерах, миграции, RLS и границы проверок.

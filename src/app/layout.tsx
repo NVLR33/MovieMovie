@@ -27,6 +27,7 @@ import '../components/movie/material-player.css';
 import '../components/movie/material-detail.css';
 import '../components/world/location-showtimes.css';
 import '../components/community/community-section.css';
+import '../components/community/shared-cinema-choice.css';
 import '../components/shell/header-account.css';
 import '../components/shell/shell-navigation.css';
 import '../styles/visual-system.css';

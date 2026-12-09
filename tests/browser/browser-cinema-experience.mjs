@@ -104,7 +104,13 @@ try {
     await page.waitForFunction(() => !history.state?.moviemovieQuickView);
   };
   await openCatalog();
-  await page.locator('.film-card').first().focus();
+  // CSS smooth scrolling also applies to focus(). Finish positioning before
+  // recording the background that the modal must restore, rather than sampling
+  // an intermediate animation frame (0px) and opening the modal at another (10px).
+  await page.locator('.film-card').first().evaluate((card) => {
+    card.scrollIntoView({ behavior: 'instant', block: 'center' });
+    card.focus({ preventScroll: true });
+  });
   const route = page.url();
   const scroll = await page.evaluate(() => scrollY);
   await openQuick();

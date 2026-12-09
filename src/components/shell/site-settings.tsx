@@ -28,6 +28,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
+import { useTrailerAutoplayPreference } from '@/lib/trailer-autoplay-preference';
 import { useAmbientPreference } from './ambient-canvas';
 const themes = [
   { id: 'dark', ru: 'Тёмная', en: 'Dark' },
@@ -244,6 +245,7 @@ export default function SiteSettings({
   const internalTrigger = useRef<HTMLButtonElement>(null),
     trigger = triggerRef ?? internalTrigger,
     [ambient, setAmbient] = useAmbientPreference(),
+    [trailerAutoplay, setTrailerAutoplay] = useTrailerAutoplayPreference(),
     themeGroup = useId(),
     languageGroup = useId(),
     seasonGroup = useId();
@@ -455,6 +457,12 @@ export default function SiteSettings({
               />
             </section>
             <section className="settings-section">
+              <div className="settings-section-heading"><div><h3>{en ? 'Cover trailers' : 'Трейлеры в обложках'}</h3><p>{en ? 'Saved in this browser. Does not control the shared cinema session.' : 'Сохраняется в этом браузере. Не управляет общим сеансом просмотра.'}</p></div></div>
+              <Switch label={en ? 'Autoplay trailers on hover' : 'Автозапуск трейлеров при наведении'}
+                help={en ? 'On by default for MP4/WebM, YouTube, Rutube and VK. One muted preview at a time, after a brief hover. Providers receive requests only on hover. Reduced motion, data saving and browser/provider restrictions still apply; manual playback stays available.' : 'По умолчанию включён для MP4/WebM, YouTube, Rutube и VK. Одно превью без звука после короткого наведения. Запросы к сервисам — только при наведении. Уменьшение движения, экономия трафика и ограничения браузера/сервиса сохраняются; ручной запуск остаётся доступен.'}
+                checked={trailerAutoplay} onChange={setTrailerAutoplay} />
+            </section>
+            <section className="settings-section">
               <div className="settings-section-heading">
                 <WandSparkles size={18} />
                 <div>
@@ -542,8 +550,8 @@ export default function SiteSettings({
               </summary>
               <p>
                 {en
-                  ? 'Dark theme, Russian language, automatic season, particles, glow and film atmosphere on. Your profile decorations, ratings and watch history are not affected.'
-                  : 'Тёмная тема, русский язык, автоматический сезон, частицы, свечение и атмосфера фильма включены. Украшения профиля, оценки и история не изменятся.'}
+                  ? 'Dark theme, Russian language, automatic season, particles, glow, cover autoplay and film atmosphere on. Your profile decorations, ratings and watch history are not affected.'
+                  : 'Тёмная тема, русский язык, автоматический сезон, частицы, свечение, автотрейлеры и атмосфера фильма включены. Украшения профиля, оценки и история не изменятся.'}
               </p>
               <button
                 type="button"
@@ -551,7 +559,7 @@ export default function SiteSettings({
                 disabled={busy}
                 onClick={() => {
                   setAmbient(true);
-                  void run(onReset);
+                  void run(async () => { const saved = await onReset(); if (saved) setTrailerAutoplay(true); return saved; });
                 }}
               >
                 {en ? 'Restore these settings' : 'Восстановить эти настройки'}

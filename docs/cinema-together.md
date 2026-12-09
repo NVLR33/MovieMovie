@@ -1,5 +1,11 @@
 # Together: public ballots and local cinema preparation
 
+> Historical local-room redesign. A subsequent [shared-choice round](shared-cinema-choice.md)
+> now extends the same rooms in code behind explicit migrations, including an approved
+> programme and a YouTube synchronization adapter. The local room documented here stays
+> local; public collection vote counters are unchanged. See the newer document for scope
+> and verification limits (provider playback is not verified by mocked browser tests).
+
 Continuation of `cinema-conversations.md`. This pass redesigns the signed-in **collaborative collections tab**, cinema lobby and local room. Curated studio/cast/genre collections remain available with their existing deep links and browsing behavior.
 
 ## Shared choice, one focused list

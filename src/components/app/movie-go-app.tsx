@@ -34,6 +34,7 @@ import { CommunityDirectory, CommunityNavigation } from '../community/community-
 import CinemaChat, { CinemaChatDrawer } from '../community/cinema-chat';
 import CinemaComparison from '../community/cinema-comparison';
 import {CinemaLocalRoom,CinemaRoomLobby} from '../community/cinema-room';
+import { SharedCinemaChoice } from '../community/shared-cinema-choice';
 import {gameModes,buildPracticeRound,type PracticeQuestion} from '@/lib/cinema-practice';
 import {GameLobby,PlayNavigation,PracticeDialog} from '../games/cinema-play';
 import {achievementState,selectAchievements,nearestAchievement,challengeCatalogPath} from '@/lib/cinema-progression';
@@ -2290,7 +2291,8 @@ function CollabLists({ data, go, action, auth }: { data: Data; go: (s: string) =
 function WatchRoom({ roomId, data, go, auth }: { roomId: string; data: Data; go: (s: string) => void; auth: () => void; }) {
   const params=useSearchParams();
   const movieId=Number(params.get('movie'))||null;
-  if (!data.user) return <Gate title="Локальный кинозал" description="Войди, чтобы подготовить плеер. Синхронный просмотр пока недоступен." auth={auth} />;
+  if (!data.user) return <Gate title={params.get('shared') === '1' ? 'Совместный выбор кино' : 'Локальный кинозал'} description={params.get('shared') === '1' ? 'Войди, чтобы выбрать кино вместе, составить программу и подключить просмотр YouTube.' : 'Войди, чтобы подготовить локальный плеер. Он не синхронизируется с другими вкладками.'} auth={auth} />;
+  if (params.get('shared') === '1') return <SharedCinemaChoice key={`${data.user.id}:${roomId}`} roomId={roomId} userId={data.user.id} films={data.films} go={go} />;
   return <CinemaLocalRoom key={`${data.user.id}:${roomId}:${movieId}`} roomId={roomId} movieId={movieId} films={data.films} viewer={data.user} go={go}/>;
 }
 
@@ -2415,7 +2417,7 @@ function AboutAdmin({ data, go }: { data: Data; go: (s: string) => void; }) {
 }
 
 function WatchRoomLobby({ data, go, action, auth }: { data: Data; go: (s: string) => void; action: (p: Record<string, unknown>) => Promise<boolean>; auth: () => void; }) {
-  if (!data.user) return <Gate title="Локальный кинозал" description="Войди, чтобы выбрать фильм и подготовить плеер. Общая комната и синхронизация пока не реализованы." auth={auth} />;
+  if (!data.user) return <Gate title="Локальный кинозал" description="Войди, чтобы выбрать фильм вместе, составить общую программу и подключить просмотр YouTube — либо открыть отдельный локальный плеер." auth={auth} />;
   return <CinemaRoomLobby key={data.user.id} films={data.films} viewer={data.user} people={data.people} relations={data.friends} go={go} action={action} avatar={person=><Avatar name={person.username} src={person.avatar} size={36}/>} />;
 }
 

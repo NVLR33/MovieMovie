@@ -19,7 +19,7 @@ console.log('Browser screenshots:', artifacts);
 (async()=>{
 const result=await build({stdin:{contents:`
 import React from'react';import{createRoot}from'react-dom/client';import App,{blank}from'./src/components/app/movie-go-app';import{useJsonResource}from'./src/hooks/use-json-resource';
-const now=new Date().toISOString();const films=[1,2,3].map((id)=>({id,title:'Фильм '+id,description:'Описание истории для проверки',category:'Фильм',genre:id===2?'Триллер':'Драма',mood:id===3?'night':null,studio:'',year:2000+id,duration:90,episodes:null,poster:'https://fixture.test/poster.png',backdrop:'https://fixture.test/poster.png',favoriteCount:id===3?0:id*10,rating:8,ratingCount:2,ratingDist:{8:2},views:10,createdAt:now,ageRating:'12+',cast:''}));
+const now=new Date().toISOString();const films=[1,2,3].map((id)=>({id,title:'Фильм '+id,description:'Описание истории для проверки',category:'Фильм',genre:id===2?'Триллер':'Драма',mood:id===3?'night':null,emotionVotes:id===1?{moved:1}:id===3?{inspired:1}:{},studio:'',year:2000+id,duration:90,episodes:null,poster:'https://fixture.test/poster.png',backdrop:'https://fixture.test/poster.png',favoriteCount:id===3?0:id*10,rating:8,ratingCount:2,ratingDist:{8:2},views:10,createdAt:now,ageRating:'12+',cast:''}));
 let data={...blank,films,achievementProgress:{watch:1},comments:[{id:1,movieId:1,parentId:null,body:'Секретный поворот сюжета',spoiler:true,likes:2,createdAt:now,author:{id:2,username:'Зритель',role:'visitor',avatar:null}}],user:{id:1,username:'Киноман',role:'visitor',xp:500,bio:'Кино — это больше, чем история.',createdAt:now},watches:[],ratings:[],bookmarks:[],favoriteIds:[],favorites:[],weeklyPulse:{since:'2026-11-15T00:00:00Z',until:'2026-11-22T00:00:00Z',entries:[{movieId:1,viewers:3},{movieId:2,viewers:2},{movieId:3,viewers:1}]},weeklyLeaders:[{id:1,username:'Киноман',avatar:null,level:2,watches:5}],dailyGame:{id:'daily',date:'2026-11-22',movieId:1,title:'Фильм 1',options:['2001','2002','2003','2004'],correct:'2001'}};
 if(new URLSearchParams(location.search).has('guest'))data.user=null;
 if(new URLSearchParams(location.search).has('memory')){data.watches=[{id:1,movieId:999999,watchedAt:'2026-11-01T00:00:00Z'},{id:2,movieId:1,watchedAt:'2026-11-01T00:00:00Z'}];data.ratings=[{id:1,movieId:1,value:7.5}];}
@@ -99,7 +99,22 @@ await open('/top?metric=favorites&limit=50&category='+encodeURIComponent('Фил
 await open('/');
 await page.locator('.community-section').screenshot({path:join(artifacts, 'home-compact.png')});
 await page.locator('.daily-game-option').first().click();assert.equal(await page.locator('.daily-game-option:not(:disabled)').count(),0);
-await open('/catalog');assert.equal(await page.locator('#catalog-precise-filters').isVisible(),false);await page.getByRole('button',{name:'😭 Поплакать',exact:true}).click();assert.equal(await page.locator('.film-grid .film-card').count(),1);await page.getByRole('button',{name:'🌃 Эстетика ночи',exact:true}).click();assert.equal(await page.locator('.film-grid .film-card').count(),1);assert.equal(await page.locator('.film-grid h3').innerText(),'Фильм 3');await page.getByRole('button',{name:'Все фильтры',exact:true}).click();await page.getByRole('combobox',{name:'Год',exact:true}).selectOption('2001');assert.equal(await page.locator('.empty-state').count(),1);await page.getByRole('button',{name:'Сбросить фильтры',exact:true}).click();assert.equal(await page.locator('.film-grid .film-card').count(),3);for(const width of widths){await page.setViewportSize({width,height:1000});await noOverflow('catalog moods')}
+await open('/catalog');
+assert.equal(await page.locator('#catalog-precise-filters').isVisible(), false);
+const moods = page.getByRole('group', { name: 'Настроение зрителей', exact: true });
+await moods.getByRole('button', { name: 'Растрогал', exact: true }).click();
+assert.equal(await page.locator('.film-grid .film-card').count(), 1);
+assert.equal(await page.locator('.film-grid h3').innerText(), 'Фильм 1');
+await moods.getByRole('button', { name: 'Вдохновил', exact: true }).click();
+assert.equal(await page.locator('.film-grid .film-card').count(), 1);
+assert.equal(await page.locator('.film-grid h3').innerText(), 'Фильм 3');
+await page.getByRole('button', { name: 'Все фильтры', exact: true }).click();
+await page.getByRole('combobox', { name: 'Год', exact: true }).selectOption('2001');
+assert.equal(await page.locator('.empty-state').count(), 1);
+await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click();
+assert.equal(await page.locator('.film-grid .film-card').count(), 3);
+for (const width of widths) { await page.setViewportSize({ width, height: 1000 }); await noOverflow('catalog moods'); }
+
 await open('/achievements');const reveal=page.getByRole('button',{name:'Открыть награду: Первый кадр · Бронза',exact:true});await reveal.click();assert.equal(await page.evaluate(()=>window.__posts.length),0);assert.equal(await page.evaluate(()=>localStorage.getItem('mg_achievement_reveal:1:watch:1')),'1');await open('/achievements');assert.equal(await page.getByRole('button',{name:'Первый кадр · Бронза: оформление открыто',exact:true}).count(),1);
 await open('/collab');assert.equal(await page.locator('.collection-shelf').count(),2);for(const width of widths){await page.setViewportSize({width,height:1000});await noOverflow('collection showcases')}await page.getByRole('textbox',{name:'Поиск подборок',exact:true}).fill('Драма');assert.equal(await page.locator('.collection-shelf').count(),1);await open('/collab?view=personal');await page.getByRole('textbox',{name:'Название совместной подборки',exact:true}).waitFor();for(const width of [320,390,1280]){await page.setViewportSize({width,height:1000});await noOverflow('collaborative collections')}
 await open('/profile');assert.equal(await page.locator('.cinema-pet-studio').count(),0);assert.equal(await page.locator('.cinema-studio').count(),0);assert.equal(await page.locator('.profile-tiles').count(),1);
@@ -167,7 +182,12 @@ await page.waitForTimeout(300);const count=await page.evaluate(()=>window.__fetc
 const fullReads=await page.evaluate(()=>window.__fetches.filter(s=>s==='/api/data').length);const pulseReads=await page.evaluate(()=>window.__fetches.filter(s=>s==='/api/pulse').length);await page.evaluate(()=>window.__sources.findLast(s=>s.readyState===1).emit('sync',{channels:['pulse']}));await page.waitForTimeout(1200);assert.equal(await page.evaluate(()=>window.__fetches.filter(s=>s==='/api/data').length),fullReads);assert.equal(await page.evaluate(()=>window.__fetches.filter(s=>s==='/api/pulse').length),pulseReads+1);
 assert.equal(await page.locator('.fancy-stars,.rating-celebration').count(),0);
 await page.emulateMedia({reducedMotion:'no-preference'});await open('/catalog');await page.screenshot({path:join(artifacts,'catalog-moods.png'),fullPage:true});await page.setViewportSize({width:1280,height:1000});
-const poster=page.locator('.film-card .material-cover').first();await poster.hover({position:{x:12,y:12}});await page.waitForTimeout(500);
+const poster=page.locator('.film-card .material-cover').first();
+// Position instantly before hovering: native smooth focus/scroll can otherwise
+// move the card away from the pointer while its halo is being measured.
+await poster.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+await poster.hover();
+await page.waitForFunction(() => { const card = document.querySelector('.film-grid .film-card:hover'); return card && getComputedStyle(card).boxShadow.includes('24px'); });
 await assertMaterialCovers(page, '.film-grid');
 assert.equal(await page.locator('.tilt-poster,.poster-gloss').count(),0);
 assert.equal(await poster.evaluate(el=>el.style.getPropertyValue('--tilt-x')),'');
