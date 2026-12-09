@@ -29,7 +29,7 @@ export const YEARBOOK_THEMES = [
   {
     id: "premiere",
     label: "Премьера",
-    bg: "#ff724f",
+    bg: "#16090c",
     ink: "#fff9ee",
     accent: "#ff9a45",
     sticker: "#eff597",
@@ -37,7 +37,7 @@ export const YEARBOOK_THEMES = [
   {
     id: "afterglow",
     label: "Послесвечение",
-    bg: "#bfa1ec",
+    bg: "#1c092e",
     ink: "#fff5ff",
     accent: "#d163ff",
     sticker: "#ff9bc9",
@@ -45,7 +45,7 @@ export const YEARBOOK_THEMES = [
   {
     id: "matinee",
     label: "Матине",
-    bg: "#b7e3b0",
+    bg: "#071e21",
     ink: "#ecfff9",
     accent: "#9ef2a2",
     sticker: "#51bceb",
@@ -207,7 +207,7 @@ type Scene = {
   images: Map<string, HTMLImageElement | null>;
   missing: string[];
 };
-function polygon(c: Ctx, points: number[][], color: string) {
+function polygon(c: Ctx, points: number[][], color: string | CanvasGradient) {
   c.beginPath();
   points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.closePath();
@@ -226,26 +226,6 @@ function circle(c: Ctx, x: number, y: number, r: number, color: string) {
   c.arc(x, y, r, 0, Math.PI * 2);
   c.fillStyle = color;
   c.fill();
-}
-function burst(
-  c: Ctx,
-  x: number,
-  y: number,
-  r: number,
-  color: string,
-  points = 12,
-  inner = 0.72,
-  rotation = 0,
-) {
-  polygon(
-    c,
-    Array.from({ length: points * 2 }, (_, i) => {
-      const a = (i * Math.PI) / points + rotation;
-      const radius = i % 2 ? r * inner : r;
-      return [x + Math.cos(a) * radius, y + Math.sin(a) * radius];
-    }),
-    color,
-  );
 }
 function number(
   c: Ctx,
@@ -266,29 +246,113 @@ function number(
   c.fillText(value, 0, 0);
   c.restore();
 }
-/** Seeded, non-statistical party decoration; stable PNGs, no timers or random facts. */
-function confetti(c: Ctx, colors: string[], seed = 7, amount = 65) {
-  for (let i = 0; i < amount; i++) {
-    const x = (i * 197 + seed * 71) % 1080,
-      y = (i * i * 53 + seed * 97) % 1920;
-    c.save();
-    c.translate(x, y);
-    c.rotate(i * 1.37);
-    c.globalAlpha = 0.7;
-    if (i % 4 === 0)
-      stroke(
-        c,
-        [
-          [-13, 0],
-          [0, -13],
-          [13, 0],
-        ],
-        colors[i % colors.length],
-        4,
-      );
-    else rect(c, -4, -11, 8, 22, colors[i % colors.length], 2);
-    c.restore();
+/** Stable film stock; no remote decoration, randomness, clocks or per-frame work. */
+let stock: HTMLCanvasElement | undefined;
+function filmStock(c: Ctx, opacity = 0.1) {
+  if (!stock) {
+    stock = document.createElement("canvas");
+    stock.width = 540;
+    stock.height = 960;
+    const g = stock.getContext("2d");
+    if (g) {
+      const pixels = g.createImageData(540, 960);
+      let seed = 1977;
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const v = seed >>> 24;
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = v;
+        pixels.data[i + 3] = 255;
+      }
+      g.putImageData(pixels, 0, 0);
+    }
   }
+  c.save();
+  c.globalCompositeOperation = "soft-light";
+  c.globalAlpha = opacity;
+  c.drawImage(stock, 0, 0, 1080, 1920);
+  c.restore();
+}
+function glow(
+  c: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  strength = 0.5,
+) {
+  c.save();
+  c.globalAlpha = strength;
+  const light = c.createRadialGradient(x, y, 0, x, y, r);
+  light.addColorStop(0, color);
+  light.addColorStop(0.25, color + "90");
+  light.addColorStop(1, color + "00");
+  c.fillStyle = light;
+  c.fillRect(0, 0, 1080, 1920);
+  c.restore();
+}
+function drawCrop(
+  c: Ctx,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  c.drawImage(
+    img,
+    x + (w - img.naturalWidth * scale) / 2,
+    y + (h - img.naturalHeight * scale) / 2,
+    img.naturalWidth * scale,
+    img.naturalHeight * scale,
+  );
+}
+/** Only already-selected authentic covers are used; never inferred as genre stills. */
+function photographicBackdrop(
+  scene: Scene,
+  movie: WrappedTitle | null | undefined,
+  opacity = 0.6,
+) {
+  const { c, images, colors: p } = scene,
+    img = images.get(wrappedPosterSource(movie));
+  if (!img) return;
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, 1080, 1920);
+  c.clip();
+  c.globalAlpha = opacity;
+  drawCrop(c, img, 0, -80, 1080, 2080);
+  c.globalAlpha = 1;
+  const shade = c.createLinearGradient(0, 0, 0, 1920);
+  shade.addColorStop(0, p.background + "f5");
+  shade.addColorStop(0.38, p.background + "70");
+  shade.addColorStop(0.7, p.background + "a0");
+  shade.addColorStop(1, p.background);
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 1080, 1920);
+  c.restore();
+}
+function atmosphere(scene: Scene, card: YearbookCard) {
+  const { c, colors: p, data } = scene;
+  rect(c, 0, 0, 1080, 1920, p.background);
+  const subject =
+    card === "movie"
+      ? data.facts?.topRated[0] || data.bestMovie
+      : card === "runtime"
+        ? data.facts?.topTime[0]
+        : data.posters[0];
+  if (["intro", "movie", "runtime", "summary"].includes(card))
+    photographicBackdrop(scene, subject);
+  if (card !== "first") {
+    glow(c, 1020, 400, 850, p.accent, 0.42);
+    glow(c, -160, 1300, 700, p.secondary, 0.5);
+    const vignette = c.createRadialGradient(540, 880, 170, 540, 880, 1100);
+    vignette.addColorStop(0, "#00000000");
+    vignette.addColorStop(1, "#000000a0");
+    c.fillStyle = vignette;
+    c.fillRect(0, 0, 1080, 1920);
+  }
+  filmStock(c, card === "first" ? 0.16 : 0.09);
 }
 function cover(
   scene: Scene,
@@ -305,8 +369,8 @@ function cover(
   c.save();
   c.translate(x + w / 2, y + h / 2);
   c.rotate((angle * Math.PI) / 180);
-  c.shadowColor = "#17122545";
-  c.shadowBlur = 25;
+  c.shadowColor = "#000000a0";
+  c.shadowBlur = 26;
   c.shadowOffsetY = 12;
   rect(
     c,
@@ -314,8 +378,8 @@ function cover(
     -h / 2 - frame,
     w + frame * 2,
     h + frame * 2,
-    colors.ink,
-    6,
+    "#17171b",
+    2,
   );
   c.shadowColor = "transparent";
   c.beginPath();
@@ -397,130 +461,105 @@ function filmFrame(
     rect(c, x + w - 20, y + 15 + (i * (h - 30)) / 8, 12, 20, "#fff7df", 2);
   }
 }
-function arch(
-  c: Ctx,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string,
-) {
-  c.beginPath();
-  c.moveTo(x, y + h);
-  c.lineTo(x, y + w / 2);
-  c.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0);
-  c.lineTo(x + w, y + h);
-  c.closePath();
-  c.fillStyle = color;
-  c.fill();
-}
-
 function intro(scene: Scene) {
   const { c, data, colors: p } = scene;
-  confetti(c, [p.ink, p.accent, p.secondary], data.year);
-  burst(c, 1010, 560, 290, p.accent, 14, 0.6);
-  circle(c, 55, 1320, 300, p.secondary);
-  headline(c, "Кино захватило\nтвой год.", p.ink, 300, 82, 2);
+  label(c, "ЛИЧНАЯ ПРЕМЬЕРА / ТОЛЬКО ТВОИ ИСТОРИИ", 90, 250, p.ink);
+  headline(c, "Это был\nтвой киногод.", p.ink, 370, 78, 2);
+  // Oversized transparent-year impression, like a film festival's printed key art.
   c.save();
-  c.translate(540, 735);
-  c.rotate(-0.055);
-  for (let depth = 28; depth > 0; depth -= 2)
-    number(c, String(data.year), depth, depth, 300, p.secondary, 850);
-  number(c, String(data.year), 0, 0, 300, p.accent, 850);
+  c.shadowColor = p.accent + "80";
+  c.shadowBlur = 65;
+  number(c, String(data.year), 540, 800, 355, p.ink, 910);
   c.restore();
   const posters = data.posters.slice(0, 6),
-    total = posters.length;
-  posters.forEach((movie, i) => {
-    const row = total > 3 ? Math.floor(i / 3) : 0,
-      count = total > 3 ? Math.min(3, total - row * 3) : total;
-    const x = (1080 - (count * 230 + (count - 1) * 35)) / 2 + (i % 3) * 265;
+    count = posters.length;
+  // Covers have real scale and overlap; no confetti, cartoon burst or placeholder films.
+  posters.forEach((item, i) => {
+    const center = (count - 1) / 2,
+      dx = i - center;
     cover(
       scene,
-      movie,
-      x,
-      870 + row * 225,
-      230,
-      total > 3 ? 320 : 440,
-      [-9, 5, -4, 6, -6, 8][i],
-      7,
+      item,
+      540 + dx * 132 - 165,
+      920 + Math.abs(dx) * 32,
+      330,
+      480,
+      dx * 7,
+      5,
     );
   });
-  if (!total) {
-    burst(c, 540, 1100, 190, p.accent, 8, 0.4);
-    label(c, "ТВОЯ ИСТОРИЯ УЖЕ НАЧАЛАСЬ", 540, 1370, p.ink, 880, "center");
-  }
-  rect(c, 72, 1430, 936, 142, p.accent, 8);
-  lines(
-    c,
-    "И все эти истории — твои.",
-    540,
-    1490,
-    830,
-    48,
-    p.ink,
-    2,
-    "center",
-    display,
-  );
-}
-function time(scene: Scene) {
-  const { c, data, colors: p } = scene;
-  // Perspective projector beam, not another glowing ring.
-  const light = c.createLinearGradient(0, 350, 0, 1410);
-  light.addColorStop(0, p.accent + "00");
-  light.addColorStop(0.6, p.accent + "30");
-  light.addColorStop(1, p.ink + "bb");
-  c.fillStyle = light;
-  c.beginPath();
-  c.moveTo(-200, 260);
-  c.lineTo(1280, 260);
-  c.lineTo(540, 1420);
-  c.closePath();
-  c.fill();
-  for (let i = 0; i < 8; i++)
+  if (!count) {
     stroke(
       c,
       [
-        [540, 1420],
-        [-160 + i * 200, 350],
+        [90, 1060],
+        [990, 1060],
       ],
-      p.ink + "12",
-      2,
+      p.accent,
+      3,
     );
-  label(c, "ПРИГЛУШАЕМ СВЕТ. НАЧИНАЕТСЯ КИНО.", 90, 250, p.ink);
-  headline(c, "Ты был в других\nмирах целых", p.ink, 400, 68, 2);
-  number(c, n(data.hours), 540, 1010, 500, p.ink, 890);
+    headline(c, "Твоя история\nуже началась.", p.ink, 1180, 64, 2);
+  }
+  rect(c, 90, 1500, 64, 5, p.accent);
+  label(c, "И ВСЕ ЭТИ ИСТОРИИ — ТВОИ.", 180, 1520, p.ink, 800);
+}
+
+function time(scene: Scene) {
+  const { c, data, colors: p } = scene;
+  // A smoky projection cone, photographic falloff instead of illustrated auditorium seats.
+  glow(c, 880, 1270, 800, p.accent, 0.3);
+  const beam = c.createLinearGradient(850, 1300, 150, 400);
+  beam.addColorStop(0, p.accent + "60");
+  beam.addColorStop(1, p.ink + "00");
+  polygon(
+    c,
+    [
+      [850, 1320],
+      [-100, 240],
+      [1180, 200],
+    ],
+    beam,
+  );
+  filmStock(c, 0.07);
+  label(c, "ПРИГЛУШАЕМ СВЕТ. НАЧИНАЕТСЯ КИНО.", 90, 260, p.ink);
+  headline(c, "Ты был в других\nмирах целых", p.ink, 410, 68, 2);
+  c.save();
+  c.shadowColor = p.accent + "80";
+  c.shadowBlur = 75;
+  number(c, n(data.hours), 540, 1050, 500, p.ink, 900);
+  c.restore();
   label(
     c,
     yearbookNoun(data.hours, "час", "часа", "часов").toUpperCase(),
     540,
-    1110,
+    1160,
     p.ink,
     800,
     "center",
   );
+  stroke(
+    c,
+    [
+      [90, 1330],
+      [990, 1330],
+    ],
+    p.accent,
+    2,
+  );
   text(
     c,
     `${n(data.minutes)} ${yearbookNoun(data.minutes, "минута", "минуты", "минут")} вне повседневности`,
-    540,
-    1215,
-    35,
+    90,
+    1420,
+    40,
     p.ink,
-    880,
-    "center",
+    900,
+    "left",
     body,
   );
-  // A small viewer in a graphic cinema. Rows are decorative, not a count of people.
-  for (let row = 0; row < 3; row++)
-    for (let i = 0; i < 7; i++) {
-      const x = 35 + i * 160 + (row % 2 ? -70 : 0),
-        y = 1370 + row * 60;
-      rect(c, x, y, 130, 90, row === 2 ? p.accent : p.secondary, 32);
-      rect(c, x + 8, y + 55, 114, 14, p.background, 5);
-    }
-  circle(c, 540, 1328, 35, p.background);
-  rect(c, 485, 1360, 110, 100, p.background, 42);
+  label(c, "ВРЕМЯ ПО КАТАЛОГУ · НЕ ТАЙМЕР ПРОСМОТРА", 90, 1540, p.ink, 900);
 }
+
 function watches(scene: Scene) {
   const { c, data, colors: p } = scene,
     facts = data.facts;
@@ -548,12 +587,20 @@ function watches(scene: Scene) {
     return;
   }
   standalone.slice(0, 3).forEach((movie, i) => {
-    filmFrame(c, 580 + i * 38, 500 + i * 25, 300, 410, p.ink);
+    filmFrame(c, 580 + i * 38, 500 + i * 25, 300, 410, "#111113");
     cover(scene, movie, 612 + i * 38, 520 + i * 25, 236, 365, 0);
   });
   if (!standalone.length) {
-    filmFrame(c, 610, 555, 280, 340, p.ink);
-    burst(c, 750, 725, 70, p.accent, 6, 0.4);
+    stroke(
+      c,
+      [
+        [620, 720],
+        [890, 720],
+      ],
+      p.ink + "55",
+      2,
+    );
+    label(c, "ИСТОРИИ ЗА КАДРОМ", 750, 775, p.ink, 290, "center");
   }
   number(c, n(facts.standaloneMarks), 310, 795, 270, p.ink, 410);
   lines(
@@ -581,19 +628,16 @@ function watches(scene: Scene) {
       ),
     );
   if (!episodic.length) {
-    rect(c, 620, 1110, 285, 350, p.accent, 30);
     stroke(
       c,
       [
-        [655, 1150],
-        [870, 1150],
-        [870, 1380],
-        [655, 1380],
-        [655, 1150],
+        [620, 1250],
+        [890, 1250],
       ],
-      p.ink,
-      6,
+      p.ink + "55",
+      2,
     );
+    label(c, "ИСТОРИИ ЗА КАДРОМ", 750, 1305, p.ink, 290, "center");
   }
   number(c, n(facts.episodicMarks), 310, 1300, 245, p.ink, 410);
   lines(
@@ -612,198 +656,63 @@ function genre(scene: Scene) {
   const { c, data, colors: p } = scene,
     name = data.topGenres[0]?.name,
     world = yearbookGenreWorld(name || "");
-  label(c, "БИЛЕТ В ТВОЮ ВСЕЛЕННУЮ", 90, 260, p.ink);
+  // Abstract light/scattering; never present arbitrary watched covers as genre evidence.
+  const horizon = world === "cosmos" ? 880 : 1040;
+  c.save();
+  c.translate(540, horizon);
+  c.rotate(world === "noir" ? -0.32 : world === "curtain" ? 0.16 : -0.1);
+  for (let i = 0; i < 9; i++) {
+    const x = (i - 4) * 145;
+    const light = c.createLinearGradient(0, -850, 0, 500);
+    light.addColorStop(0, p.accent + "00");
+    light.addColorStop(0.65, p.accent + (i % 2 ? "20" : "50"));
+    light.addColorStop(1, p.accent + "00");
+    c.fillStyle = light;
+    c.fillRect(x, -850, 8 + (i % 3) * 7, 1350);
+  }
+  c.restore();
+  glow(c, world === "noir" ? 880 : 540, horizon, 500, p.accent, 0.75);
+  // Hazy horizon, dust and subtle anamorphic flare are light, not new factual imagery.
+  const flare = c.createLinearGradient(90, 0, 990, 0);
+  flare.addColorStop(0, p.accent + "00");
+  flare.addColorStop(0.5, p.ink + "b0");
+  flare.addColorStop(1, p.accent + "00");
+  c.fillStyle = flare;
+  c.fillRect(90, horizon, 900, 2);
+  filmStock(c, 0.08);
+  label(c, "ТВОЁ КИНО ПРИТЯГИВАЕТ", 90, 260, p.ink);
   lines(
     c,
     name || "Кино без границ",
     90,
-    400,
+    410,
     900,
-    94,
+    104,
     p.ink,
     3,
     "left",
     display,
   );
-  if (world === "portal") {
-    circle(c, 820, 740, 90, p.secondary);
-    arch(c, 270, 650, 540, 700, p.secondary);
-    arch(c, 305, 685, 470, 665, p.accent);
-    polygon(
-      c,
-      [
-        [305, 1350],
-        [540, 980],
-        [775, 1350],
-      ],
-      "#39664b",
-    );
-    polygon(
-      c,
-      [
-        [420, 1350],
-        [540, 1080],
-        [665, 1350],
-      ],
-      p.ink,
-    );
-    for (let i = 0; i < 9; i++) {
-      const x = i * 145 - 40,
-        y = 1000 + (i % 3) * 70;
-      polygon(
-        c,
-        [
-          [x, y + 400],
-          [x + 60, y],
-          [x + 120, y + 400],
-        ],
-        p.background,
-      );
-      stroke(
-        c,
-        [
-          [x + 60, y + 40],
-          [x + 60, y + 410],
-        ],
-        p.accent + "55",
-        2,
-      );
-    }
-  } else if (world === "cosmos") {
-    for (let i = 0; i < 45; i++)
-      circle(
-        c,
-        (i * 197 + 43) % 1080,
-        660 + ((i * i * 37) % 670),
-        i % 4 === 0 ? 4 : 2,
-        p.ink,
-      );
-    circle(c, 560, 980, 270, p.secondary);
-    circle(c, 470, 900, 200, p.background);
-    c.save();
-    c.translate(560, 980);
-    c.rotate(-0.4);
-    c.beginPath();
-    c.ellipse(0, 0, 470, 125, 0, 0, Math.PI * 2);
-    c.strokeStyle = p.accent;
-    c.lineWidth = 22;
-    c.stroke();
-    c.restore();
-    circle(c, 800, 710, 45, p.accent);
-    polygon(
-      c,
-      [
-        [150, 1280],
-        [210, 1110],
-        [270, 1280],
-        [210, 1250],
-      ],
-      p.ink,
-    );
-  } else if (world === "curtain") {
-    rect(c, 150, 680, 780, 650, "#1c1729", 360);
-    for (let i = 0; i < 6; i++) {
-      c.save();
-      c.globalAlpha = 1 - i * 0.09;
-      polygon(
-        c,
-        [
-          [0 + i * 55, 620],
-          [230 + i * 25, 620],
-          [190 - i * 10, 1320],
-          [i * 30, 1400],
-        ],
-        p.accent,
-      );
-      polygon(
-        c,
-        [
-          [1080 - i * 55, 620],
-          [850 - i * 25, 620],
-          [890 + i * 10, 1320],
-          [1080 - i * 30, 1400],
-        ],
-        p.accent,
-      );
-      c.restore();
-    }
-    burst(c, 540, 1000, 140, p.ink, 8, 0.32);
-    rect(c, 360, 1300, 360, 35, p.secondary, 12);
-  } else if (world === "noir") {
-    for (let i = 0; i < 9; i++)
-      polygon(
-        c,
-        [
-          [-200, 700 + i * 100],
-          [1150, 500 + i * 100],
-          [1150, 540 + i * 100],
-          [-200, 740 + i * 100],
-        ],
-        p.ink + "30",
-      );
-    circle(c, 540, 970, 245, p.accent);
-    circle(c, 540, 970, 190, p.background);
-    stroke(
-      c,
-      [
-        [700, 1140],
-        [880, 1320],
-      ],
-      p.accent,
-      70,
-    );
-    rect(c, 465, 860, 150, 200, p.ink, 10);
-    rect(c, 450, 840, 180, 20, p.accent);
-  } else if (world === "sunrise") {
-    burst(c, 540, 1010, 400, p.accent, 16, 0.82, 0.1);
-    circle(c, 540, 1010, 245, p.ink);
-    c.beginPath();
-    c.arc(540, 1010, 130, 0.15, Math.PI - 0.15);
-    c.strokeStyle = p.background;
-    c.lineWidth = 13;
-    c.stroke();
-    circle(c, 455, 930, 18, p.background);
-    circle(c, 625, 930, 18, p.background);
-  } else {
-    for (let i = 0; i < 5; i++)
-      rect(
-        c,
-        130 + i * 175,
-        750 + (i % 2) * 100,
-        130,
-        500 - (i % 2) * 100,
-        i % 2 ? p.secondary : p.accent,
-        65,
-      );
-    polygon(
-      c,
-      [
-        [425, 900],
-        [425, 1210],
-        [705, 1055],
-      ],
-      p.background,
-    );
-  }
-  const genres = data.topGenres.slice(0, 3);
-  genres.forEach((item, i) => {
-    const y = 1405 + i * 66;
-    rect(c, 90, y - 40, 900, 57, p.ink + "15", 28);
-    text(c, item.name, 120, y, 30, p.ink, 730, "left", body);
-    text(c, n(item.count), 960, y, 30, p.ink, 95, "right", body);
+  const count = data.topGenres[0]?.count;
+  if (count !== undefined) {
+    number(c, n(count), 540, 1100, 330, p.ink, 850);
+    label(c, "ОТМЕТОК С ЭТИМ ЖАНРОМ", 540, 1195, p.ink, 880, "center");
+  } else headline(c, "Целая вселенная\nвпереди.", p.ink, 960, 70, 2);
+  stroke(
+    c,
+    [
+      [90, 1310],
+      [990, 1310],
+    ],
+    p.ink + "55",
+    2,
+  );
+  data.topGenres.slice(1, 4).forEach((item, i) => {
+    label(c, item.name, 90, 1395 + i * 70, p.ink, 720);
+    text(c, n(item.count), 990, 1395 + i * 70, 36, p.ink, 150, "right", body);
   });
-  if (!genres.length)
-    lines(
-      c,
-      "У этой истории ещё нет жанровых границ.",
-      540,
-      1480,
-      850,
-      40,
-      p.ink,
-      2,
-    );
 }
+
 function first(scene: Scene) {
   const { c, data, colors: p } = scene,
     first = data.facts?.firstWatch;
@@ -823,7 +732,7 @@ function first(scene: Scene) {
   c.rotate(-0.055);
   c.shadowColor = p.ink + "30";
   c.shadowBlur = 35;
-  rect(c, -375, -430, 750, 900, "#fff9e9", 6);
+  rect(c, -375, -430, 750, 900, "#f6edda", 2);
   c.restore();
   cover(scene, first, 230, 590, 620, 720, -3.15);
   tape(c, 300, 580, 230, p.secondary, 0.14);
@@ -856,117 +765,83 @@ function first(scene: Scene) {
 function movie(scene: Scene) {
   const { c, data, colors: p } = scene,
     rated = data.facts?.topRated || (data.bestMovie ? [data.bestMovie] : []);
-  confetti(c, [p.accent, p.secondary], 13, 38);
+  label(c, "ОФИЦИАЛЬНЫЙ ВЫБОР / ТВОИ ОЦЕНКИ", 90, 255, p.accent);
   headline(
     c,
-    rated.length ? "Твой личный\nкаст мечты." : "Главная роль\nещё свободна.",
+    rated.length ? "Главную роль\nты отдал им." : "Главная роль\nещё свободна.",
     p.ink,
-    300,
-    78,
+    380,
+    76,
     2,
   );
-  // The actual personal rating leaders form a podium; no invented silver/bronze winners.
-  const podium = [
-    { x: 360, y: 550, w: 360, h: 510, base: 1060 },
-    { x: 105, y: 760, w: 230, h: 340, base: 1100 },
-    { x: 745, y: 800, w: 230, h: 340, base: 1140 },
-  ];
-  [2, 1, 0].forEach((i) => {
-    const item = rated[i],
-      box = podium[i];
-    if (!item) return;
-    cover(scene, item, box.x, box.y, box.w, box.h, (i - 1) * 3, 6);
-    rect(c, box.x, box.base, box.w, 1270 - box.base, p.secondary, 4);
-    number(
-      c,
-      String(i + 1),
-      box.x + box.w / 2,
-      1240,
-      i === 0 ? 130 : 85,
-      p.accent,
-      box.w - 20,
-    );
-  });
   if (rated[0]) {
-    burst(c, 835, 630, 95, p.accent, 12, 0.82);
+    // The winning cover dominates the frame, flanked by real runners-up only.
+    if (rated[1]) cover(scene, rated[1], 100, 790, 250, 380, -8, 4);
+    if (rated[2]) cover(scene, rated[2], 730, 790, 250, 380, 8, 4);
+    glow(c, 540, 890, 440, p.accent, 0.35);
+    cover(scene, rated[0], 320, 600, 440, 660, 0, 5);
+    rect(c, 360, 1210, 360, 110, "#15120d", 2);
     text(
       c,
-      `★ ${n(rated[0].rating)}`,
-      835,
-      645,
-      40,
-      p.ink,
-      150,
+      `★ ${n(rated[0].rating)} / 10`,
+      540,
+      1280,
+      52,
+      p.accent,
+      320,
       "center",
       body,
     );
   } else {
-    arch(c, 300, 620, 480, 630, p.secondary);
-    burst(c, 540, 960, 115, p.accent, 5, 0.45);
+    number(c, "—", 540, 1030, 300, p.accent);
   }
   lines(
     c,
     rated[0]?.title ||
       "Поставь оценку любимой истории — и она займёт своё место.",
     540,
-    1360,
+    1410,
     900,
-    40,
+    43,
     p.ink,
-    3,
+    2,
     "center",
     display,
   );
-  label(c, "ТВОЙ ВКУС. ТВОИ ПРАВИЛА.", 540, 1560, p.ink, 900, "center");
+  label(c, "ТВОЙ ВКУС. ТВОИ ПРАВИЛА.", 540, 1570, p.accent, 900, "center");
 }
+
 function runtime(scene: Scene) {
   const { c, data, colors: p } = scene,
     top = data.facts?.topTime || [],
     lead = top[0];
-  // A separate mint marathon poster, not a second column on the ratings podium.
-  for (let i = 0; i < 13; i++) {
-    rect(c, 0, i * 160, 24, 80, p.secondary);
-    rect(c, 1056, i * 160, 24, 80, p.secondary);
-  }
-  headline(c, "Из этой истории\nне хотелось уходить.", p.ink, 300, 67, 2);
+  label(c, "ДОЛЬШЕ ТИТРОВ / ПО ВРЕМЕНИ КАТАЛОГА", 90, 255, p.ink);
+  headline(c, "Из этой истории\nне хотелось уходить.", p.ink, 380, 67, 2);
   if (lead) {
-    cover(scene, lead, 135, 570, 420, 630, -4, 9);
-    circle(c, 785, 755, 155, p.accent);
-    circle(c, 785, 755, 130, p.background);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6;
-      stroke(
-        c,
-        [
-          [785 + Math.sin(a) * 108, 755 - Math.cos(a) * 108],
-          [785 + Math.sin(a) * 121, 755 - Math.cos(a) * 121],
-        ],
-        p.ink,
-        5,
-      );
-    }
+    cover(scene, lead, 140, 610, 430, 650, -5, 5);
+    // Editorial timecode, not a cartoon clock.
+    label(c, "В ТВОЁМ КИНОГОДУ", 620, 710, p.accent, 370);
+    number(c, n(lead.minutes / 60), 790, 1020, 230, p.ink, 400);
+    lines(c, "ч · по каталогу", 790, 1110, 350, 32, p.ink, 2);
     stroke(
       c,
       [
-        [785, 670],
-        [785, 755],
-        [855, 785],
+        [620, 1180],
+        [990, 1180],
       ],
-      p.ink,
-      12,
+      p.accent,
+      3,
     );
-    number(c, n(lead.minutes / 60), 785, 1080, 205, p.ink, 340);
-    lines(c, "ч · по каталогу", 785, 1150, 330, 31, p.ink, 2);
-    lines(c, lead.title, 90, 1320, 900, 42, p.ink, 2, "left", display);
+    lines(c, lead.title, 90, 1350, 900, 43, p.ink, 2, "left", display);
     top.slice(1, 5).forEach((item, i) => {
-      const y = 1440 + i * 50;
-      text(c, `${i + 2}. ${item.title}`, 90, y, 29, p.ink, 700, "left", body);
+      const y = 1460 + i * 45;
+      text(c, `${i + 2}. ${item.title}`, 90, y, 28, p.ink, 700, "left", body);
       text(
         c,
         `${n(item.minutes / 60)} ч`,
         990,
         y,
-        29,
+        28,
         p.ink,
         150,
         "right",
@@ -974,13 +849,12 @@ function runtime(scene: Scene) {
       );
     });
   } else {
-    arch(c, 275, 650, 530, 700, p.accent);
-    circle(c, 540, 970, 115, p.secondary);
+    number(c, "—", 540, 1080, 380, p.accent);
     lines(
       c,
       "Время по отдельным историям пока не собрано.",
       540,
-      1460,
+      1440,
       880,
       44,
       p.ink,
@@ -1043,10 +917,10 @@ function months(scene: Scene) {
     const x = 90 + (i % 4) * 230,
       y = 1010 + Math.floor(i / 4) * 155,
       active = i === index;
-    rect(c, x, y, 210, 135, active ? p.accent : p.secondary, 10);
+    rect(c, x, y, 210, 135, active ? "#15140f" : p.secondary, 2);
     text(c, labels[i], x + 20, y + 35, 23, p.ink, 170, "left", body);
     text(c, n(value), x + 20, y + 105, 50, p.ink, 170, "left", display);
-    if (active) burst(c, x + 185, y + 17, 22, p.ink, 6, 0.45);
+    if (active) rect(c, x + 20, y + 124, 170, 3, p.accent);
   });
   label(
     c,
@@ -1060,116 +934,85 @@ function months(scene: Scene) {
 }
 function achievements(scene: Scene) {
   const { c, data, colors: p } = scene,
-    quests = data.facts?.completedChallenges.slice(0, 3) || [];
-  confetti(c, [p.secondary, p.accent, p.ink], 33, 55);
+    quests = data.facts?.completedChallenges.slice(0, 3) || [],
+    earned = data.challengesCompleted > 0;
+  glow(c, 540, 850, 650, p.accent, 0.15);
+  label(c, "НЕ ПРОСТО ЗРИТЕЛЬ", 90, 255, p.accent);
   headline(
     c,
-    data.challengesCompleted
-      ? "Вызов принят.\nИ пройден!"
-      : "Приключение\nтолько начинается.",
+    earned ? "Вызов принят.\nИ пройден!" : "Приключение\nтолько начинается.",
     p.ink,
-    300,
-    75,
+    380,
+    76,
     2,
+  );
+  c.save();
+  c.shadowBlur = 65;
+  c.shadowColor = p.accent + "50";
+  number(c, n(data.challengesCompleted), 540, 1000, 480, p.ink, 880);
+  c.restore();
+  label(
+    c,
+    yearbookNoun(
+      data.challengesCompleted,
+      "ЧЕЛЛЕНДЖ",
+      "ЧЕЛЛЕНДЖА",
+      "ЧЕЛЛЕНДЖЕЙ",
+    ),
+    540,
+    1090,
+    p.ink,
+    900,
+    "center",
   );
   text(
     c,
-    `${n(data.challengesCompleted)} ${yearbookNoun(data.challengesCompleted, "челлендж", "челленджа", "челленджей")} · +${n(data.challengeXP)} XP`,
-    90,
-    530,
-    42,
-    p.ink,
-    900,
-    "left",
+    `+${n(data.challengeXP)} XP`,
+    540,
+    1220,
+    80,
+    p.accent,
+    880,
+    "center",
     display,
   );
-  const earned = data.challengesCompleted > 0;
-  if (earned && quests.length) {
-    const spots =
-      quests.length === 1
-        ? [[540, 990, 280]]
-        : quests.length === 2
-          ? [
-              [340, 840, 195],
-              [750, 1170, 195],
-            ]
-          : [
-              [320, 760, 175],
-              [770, 1000, 175],
-              [320, 1260, 175],
-            ];
-    quests.forEach((quest, i) => {
-      const [x, y, r] = spots[i];
-      burst(c, x + 7, y + 14, r, p.ink, 12, 0.85);
-      burst(c, x, y, r, i % 2 ? p.secondary : p.accent, 12, 0.85);
-      circle(c, x, y, r * 0.74, p.ink);
-      stroke(
-        c,
-        [
-          [x - r * 0.35, y],
-          [x - r * 0.05, y + r * 0.24],
-          [x + r * 0.4, y - r * 0.3],
-        ],
-        p.secondary,
-        18,
-      );
-      lines(
-        c,
-        quest.title,
-        x,
-        y + r + 52,
-        quests.length === 1 ? 880 : 420,
-        quests.length === 1 ? 40 : 28,
-        p.ink,
-        2,
-        "center",
-        display,
-      );
-    });
-  } else if (earned) {
-    burst(c, 540, 1010, 300, p.accent, 12, 0.8);
-    number(c, n(data.challengesCompleted), 540, 1110, 280, p.ink, 550);
-    label(c, "ТВОЯ КОЛЛЕКЦИЯ ПОБЕД", 540, 1460, p.ink, 880, "center");
-  } else {
-    rect(c, 160, 700, 760, 700, p.secondary, 24);
+  quests.forEach((quest, i) => {
+    const y = 1340 + i * 90;
     stroke(
       c,
       [
-        [160, 850],
-        [920, 850],
+        [90, y - 36],
+        [990, y - 36],
       ],
-      p.ink,
-      4,
+      p.ink + "30",
+      1,
     );
-    burst(c, 540, 1090, 155, p.accent, 8, 0.7);
-    stroke(
-      c,
-      [
-        [490, 1090],
-        [590, 1090],
-        [550, 1050],
-        [590, 1090],
-        [550, 1130],
-      ],
-      p.ink,
-      13,
-    );
+    text(c, quest.title, 90, y, 30, p.ink, 720, "left", body);
+    text(c, `+${n(quest.xp)} XP`, 990, y, 26, p.accent, 155, "right", body);
+  });
+  if (!quests.length)
     lines(
       c,
-      "Новый квест. Новый повод открыть кино.",
-      540,
-      1490,
-      850,
-      45,
+      earned
+        ? "Твоя коллекция побед."
+        : "Новый квест. Новый повод открыть кино.",
+      90,
+      1450,
+      900,
+      46,
       p.ink,
       2,
-      "center",
+      "left",
       display,
     );
-  }
 }
+
 function summary(scene: Scene) {
   const { c, data, colors: p } = scene;
+  const banner = c.createLinearGradient(0, 0, 900, 700);
+  banner.addColorStop(0, p.accent);
+  banner.addColorStop(1, p.background);
+  c.save();
   polygon(
     c,
     [
@@ -1178,8 +1021,11 @@ function summary(scene: Scene) {
       [1080, 580],
       [0, 670],
     ],
-    p.accent,
+    banner,
   );
+  c.clip();
+  filmStock(c, 0.12);
+  c.restore();
   headline(c, "Это было\nтвоё кино.", p.ink, 300, 92, 2);
   label(c, `${data.year} / ЛИЧНАЯ ПРЕМЬЕРА`, 90, 560, p.ink);
   const posters = data.posters.slice(0, 5),
@@ -1187,10 +1033,7 @@ function summary(scene: Scene) {
   posters.forEach((item, i) =>
     cover(scene, item, left + i * 183, 700, 168, 310, 0, 4),
   );
-  if (posters.length) {
-    tape(c, left + 70, 699, 150, p.secondary, -0.1);
-    tape(c, left + (posters.length - 1) * 183 + 100, 1010, 140, p.accent, 0.1);
-  }
+
   number(c, n(data.watches), 310, 1240, 155, p.ink, 410);
   number(c, n(data.hours), 770, 1240, 155, p.ink, 410);
   stroke(
@@ -1309,6 +1152,7 @@ export async function renderYearbookArtwork(
   c.translate(offset, 0);
   c.scale(scale, scale);
   const scene: Scene = { c, data, colors, images, missing };
+  atmosphere(scene, card);
   ({
     intro,
     time,

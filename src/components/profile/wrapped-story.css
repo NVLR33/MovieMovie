@@ -148,15 +148,22 @@
   transition: background 0.35s ease;
 }
 .wr2-card-image {
-  animation: wr2-reveal 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: wr2-reveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: 50% 60%;
 }
 .wr2-tone-intro .wr2-card-image,
-.wr2-tone-challenges .wr2-card-image {
-  animation-name: wr2-pop;
+.wr2-tone-final .wr2-card-image {
+  animation-name: wr2-premiere;
+  animation-duration: 0.85s;
+}
+.wr2-tone-time .wr2-card-image,
+.wr2-tone-genres .wr2-card-image {
+  animation-name: wr2-develop;
+  animation-duration: 1s;
 }
 .wr2-tone-first .wr2-card-image {
-  animation-name: wr2-develop;
-  animation-duration: 0.55s;
+  animation-name: wr2-print;
+  animation-duration: 0.7s;
 }
 .wr2-method {
   width: 100%;
@@ -188,34 +195,49 @@
   line-height: 1.6;
   font-size: 11px;
 }
+/* A single cinematic entrance per selected Blob: no loops, flash or automatic advancing. */
 @keyframes wr2-reveal {
   from {
     opacity: 0;
-    transform: translateY(15px) scale(1.025);
+    transform: translateY(20px) scale(1.055);
+    clip-path: inset(5% 0 5% 0);
   }
   to {
     opacity: 1;
     transform: none;
+    clip-path: inset(0);
   }
 }
-@keyframes wr2-pop {
+@keyframes wr2-premiere {
   from {
     opacity: 0;
-    transform: scale(0.92) rotate(-2deg);
+    transform: scale(1.1);
+    clip-path: inset(35% 0 35% 0);
   }
   to {
     opacity: 1;
     transform: none;
+    clip-path: inset(0);
   }
 }
 @keyframes wr2-develop {
   from {
     opacity: 0;
-    filter: brightness(1.7);
+    transform: scale(1.06);
   }
   to {
     opacity: 1;
-    filter: none;
+    transform: none;
+  }
+}
+@keyframes wr2-print {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(-2deg) scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 .wr2-stage {
@@ -234,11 +256,12 @@
   aspect-ratio: 9/16;
   height: 100%;
   max-width: 100%;
-  border-radius: 18px;
+  border-radius: 5px;
   overflow: hidden;
   background: #121116;
   box-shadow:
-    0 35px 100px #0008,
+    0 35px 100px #000b,
+    0 0 80px color-mix(in srgb, var(--wr-party-color) 12%, transparent),
     0 0 0 1px #ffffff18;
 }
 .wr2-card-image {
