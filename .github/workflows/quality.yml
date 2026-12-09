@@ -7,7 +7,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Full sequential production-browser matrix now exceeds 45 minutes.
+    # Individual request/browser waits remain bounded by their test timeouts.
+    timeout-minutes: 90
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost/app_db?host=/tmp/mm-audit-pg
       AUDIT_DATABASE_URL: postgresql://postgres:postgres@localhost/app_db?host=/tmp/mm-audit-pg
