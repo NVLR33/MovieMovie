@@ -1,5 +1,5 @@
 export const CINEMA_YEAR_CHAPTERS = [
-  { title: "Пролог", note: "Это было кино", icon: "intro" },
+  { title: "Пролог", note: "Твой год. Как кино.", icon: "intro" },
   { title: "Время", note: "Часы в других мирах", icon: "time" },
   { title: "Истории", note: "Твоя коллекция впечатлений", icon: "watches" },
   { title: "Жанры", note: "Что тебя увлекало", icon: "genres" },

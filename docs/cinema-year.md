@@ -8,14 +8,14 @@
 - Nine chapter entry points matching the existing immersive story order. Opening a chapter starts there; the overview and story year selectors stay in sync.
 - Explicit story launch and explicit export. Nothing auto-advances or publishes, and browsing does not add watches, XP or popcorn.
 - Empty years offer a different year or the catalog, not fabricated statistics. Load failures offer a retry. Aborted previous-year requests cannot overwrite a newer selection.
-- A named desktop chapter rail, accessible progress buttons, keyboard navigation and horizontal-only swipe navigation outside form controls.
+- Accessible named chapter-progress buttons, keyboard navigation and horizontal-only swipe navigation outside form controls. The current slide redesign replaces the old desktop chapter rail with a centred cinematic stage; see [yearbook design](yearbook.md).
 - Story and export use native modal dialogs with inert backgrounds, Tab wrapping, topmost Escape handling and focus restoration. If changing year replaces the launch card, focus returns to the overview heading. Scroll locking follows open dialogs in CSS rather than order-dependent nested effect cleanup.
 
 ## Data and exports
 
 The authenticated `/api/wrapped` endpoint, database schema, aggregation and reward rules are unchanged. The picker exposes its existing accepted range, 2000 through the current UTC year. Watches use the endpoint’s UTC date boundaries; repeats count as watches, distinct material IDs count separately, and episodic duration uses the catalog’s episode count. The overview explicitly explains that ratings are **current ratings on materials watched in the selected year**, not ratings filtered by the date they were assigned.
 
-The existing five canvas card designs and three PNG sizes are retained: story 1080×1920, post 1080×1350 and square 1080×1080. The chapter shortcut now actually selects the corresponding card (time, genre, movie, achievements or summary). Controls follow the site theme while exported canvas artwork keeps its existing design. PNG-generation failures can be retried, and the existing native-share fallback and object-URL cleanup remain intact.
+The five canvas card subjects and three PNG sizes remain: story 1080×1920, post 1080×1350 and square 1080×1080. Their redesigned compositions, palettes and privacy controls are documented in [yearbook design](yearbook.md). The chapter shortcut now actually selects the corresponding card (time, genre, movie, achievements or summary). Controls follow the site theme while exported artwork uses its selected independent palette. PNG-generation failures can be retried, and the existing native-share fallback and object-URL cleanup remain intact.
 
 ## Validation
 
