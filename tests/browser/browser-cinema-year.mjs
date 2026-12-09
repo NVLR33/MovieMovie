@@ -296,7 +296,7 @@ try {
         null,
     );
     const choice = share.getByRole("button", { name, exact: true });
-    if (await choice.getAttribute("aria-pressed") === "true") return;
+    if ((await choice.getAttribute("aria-pressed")) === "true") return;
     await choice.click();
     await page.waitForFunction((previous) => {
       const image = document.querySelector(".wshare-preview img");
@@ -340,28 +340,74 @@ try {
   await share.getByRole("status").waitFor();
   // Real preview blob is handed to the native share API, not a URL or a different render.
   await page.evaluate(() => {
-    Object.defineProperty(navigator, 'canShare', { configurable: true, value: ({files}) => files.length === 1 && files[0].type === 'image/png' });
-    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({files}) => { window.yearbookShared = Array.from(new Uint8Array(await files[0].arrayBuffer())); } });
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: ({ files }) => files.length === 1 && files[0].type === "image/png",
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async ({ files }) => {
+        window.yearbookShared = Array.from(
+          new Uint8Array(await files[0].arrayBuffer()),
+        );
+      },
+    });
   });
-  await share.getByRole('button', { name:'Поделиться изображением', exact:true }).click();
+  await share
+    .getByRole("button", { name: "Поделиться изображением", exact: true })
+    .click();
   await page.waitForFunction(() => window.yearbookShared?.length > 0);
-  assert(await page.evaluate(async () => {
-    const preview = await (await fetch(document.querySelector('.wshare-preview img').src)).arrayBuffer();
-    return Array.from(new Uint8Array(preview)).every((byte,i) => byte === window.yearbookShared[i]) && preview.byteLength === window.yearbookShared.length;
-  }), 'Native share sends the exact preview PNG');
-  await page.evaluate(() => Object.defineProperty(navigator, 'share', {configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}}));
-  await share.getByRole('button', {name:'Поделиться изображением',exact:true}).click();
-  assert.equal(await share.locator('.wshare-message').count(), 0, 'Cancelling native share is quiet');
-  for (const name of ['Послесвечение','Матине','Премьера']) await renderChoice(name);
-  const oldNamePreview = await share.locator('.wshare-preview img').getAttribute('src');
-  await share.getByRole('checkbox', {name:'Показывать моё имя на карточке'}).uncheck();
-  await page.waitForFunction(previous => document.querySelector('.wshare-preview img')?.getAttribute('src') !== previous && !!document.querySelector('.wshare-preview img'), oldNamePreview);
-  assert.equal(await share.getByRole('checkbox').isChecked(), false);
+  assert(
+    await page.evaluate(async () => {
+      const preview = await (
+        await fetch(document.querySelector(".wshare-preview img").src)
+      ).arrayBuffer();
+      return (
+        Array.from(new Uint8Array(preview)).every(
+          (byte, i) => byte === window.yearbookShared[i],
+        ) && preview.byteLength === window.yearbookShared.length
+      );
+    }),
+    "Native share sends the exact preview PNG",
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async () => {
+        throw new DOMException("Cancelled", "AbortError");
+      },
+    }),
+  );
+  await share
+    .getByRole("button", { name: "Поделиться изображением", exact: true })
+    .click();
+  assert.equal(
+    await share.locator(".wshare-message").count(),
+    0,
+    "Cancelling native share is quiet",
+  );
+  for (const name of ["Послесвечение", "Матине", "Премьера"])
+    await renderChoice(name);
+  const oldNamePreview = await share
+    .locator(".wshare-preview img")
+    .getAttribute("src");
+  await share
+    .getByRole("checkbox", { name: "Показывать моё имя на карточке" })
+    .uncheck();
+  await page.waitForFunction(
+    (previous) =>
+      document.querySelector(".wshare-preview img")?.getAttribute("src") !==
+        previous && !!document.querySelector(".wshare-preview img"),
+    oldNamePreview,
+  );
+  assert.equal(await share.getByRole("checkbox").isChecked(), false);
   if (capture) {
     await renderChoice(/Мой киногод/);
-    await renderChoice('История');
-    await share.locator('.wshare-body').evaluate(body => body.scrollTop = 0);
-    await page.screenshot({path:`${shots}/share-studio.png`});
+    await renderChoice("История");
+    await share
+      .locator(".wshare-body")
+      .evaluate((body) => (body.scrollTop = 0));
+    await page.screenshot({ path: `${shots}/share-studio.png` });
   }
   // Native focus containment, topmost Escape, trigger restoration and scroll unlock.
   await share.getByRole("button", { name: "Закрыть", exact: true }).focus();
@@ -437,7 +483,38 @@ try {
             ),
         index,
       );
-      if (capture && [390, 1440].includes(width)) await page.screenshot({path:`${shots}/chapter-${width}-${index}.png`});
+      const composition = [
+        ".ybs-poster-fan",
+        ".ybs-ticket",
+        ".ybs-contact-sheet",
+        ".ybs-orbit",
+        ".ybs-rating-seal",
+        ".ybs-marquee",
+        ".ybs-equalizer",
+        ".ybs-quest-pass",
+        ".ybs-ending-receipt",
+      ][index];
+      assert.equal(
+        await story.locator(composition).count(),
+        1,
+        `chapter ${index} has its own new composition`,
+      );
+      if (index === 8 && width === 390) {
+        assert(
+          await story.locator(".ww-final").evaluate((slide) => {
+            const action = slide
+              .querySelector(".ww-final-actions button")
+              .getBoundingClientRect();
+            const bounds = slide.getBoundingClientRect();
+            return action.top >= bounds.top && action.bottom <= bounds.bottom;
+          }),
+          "Final save action is visible without scrolling at 390×740",
+        );
+      }
+      if (capture && [390, 1440].includes(width))
+        await page.screenshot({
+          path: `${shots}/chapter-${width}-${index}.png`,
+        });
       const geometry = await story.evaluate((root) => ({
         scroll: root.scrollWidth,
         width: root.clientWidth,
@@ -475,6 +552,116 @@ try {
     );
     await page.keyboard.press("Escape");
     await story.waitFor({ state: "detached" });
+  }
+  // Presentation edge cases only: real authenticated app, explicitly synthetic API responses.
+  for (const scenario of ["sparse", "long"]) {
+    const fixture =
+      scenario === "sparse"
+        ? {
+            ...actual,
+            username: "Зритель",
+            watches: 1,
+            uniqueMovies: 1,
+            hours: 0,
+            days: 0,
+            minutes: 0,
+            posters: [],
+            bestMovie: null,
+            topGenres: [],
+            averageRating: null,
+            ratingsCount: 0,
+            challengesCompleted: 0,
+            challengeXP: 0,
+          }
+        : {
+            ...actual,
+            username: "ОченьДлинноеИмяБезПробелов".repeat(6),
+            watches: 987654,
+            uniqueMovies: 12345,
+            hours: 123456,
+            days: 5144,
+            minutes: 7407360,
+            months: [
+              12345, 9876, 2345, 789, 0, 55, 2000, 9999, 12, 7896, 34, 1234,
+            ],
+            bestMonth: { name: "Сентябрь", count: 12345 },
+            bestMovie: {
+              ...actual.bestMovie,
+              title:
+                "Очень длинное название истории о невероятных приключениях ".repeat(
+                  6,
+                ),
+            },
+            topGenres: Array.from({ length: 5 }, (_, i) => ({
+              name:
+                i === 0
+                  ? "ФантастическиДлинныйЖанрБезПробелов".repeat(3)
+                  : "Приключения, путешествия и другие истории ".repeat(2),
+              count: 9999 - i * 100,
+            })),
+            challengesCompleted: 12345,
+            challengeXP: 987654,
+          };
+    const response = (route) => route.fulfill({ status: 200, json: fixture });
+    await page.route("**/api/wrapped?year=*", response);
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [760, 740],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await openChapter(0);
+      for (let index = 0; index < 9; index++) {
+        await story
+          .locator(".ww-progress-item")
+          .nth(index)
+          .evaluate((button) => button.click());
+        await page.waitForFunction(
+          (index) =>
+            document
+              .querySelector(".ww-slide")
+              ?.classList.contains(
+                [
+                  "ww-intro",
+                  "ww-time",
+                  "ww-watches",
+                  "ww-genres",
+                  "ww-ratings",
+                  "ww-best",
+                  "ww-months",
+                  "ww-challenges",
+                  "ww-final",
+                ][index],
+              ),
+          index,
+        );
+        const bounds = await story
+          .locator(".ww-slide")
+          .evaluate((slide) => ({
+            width: slide.clientWidth,
+            scroll: slide.scrollWidth,
+            text: slide.textContent,
+          }));
+        assert(
+          bounds.scroll <= bounds.width + 1,
+          `${scenario}/${width}/chapter${index} horizontal overflow`,
+        );
+        assert(
+          !bounds.text.includes("NaN"),
+          `${scenario}/${width}/chapter${index} invalid statistic`,
+        );
+        if (capture && width === 390)
+          await page.screenshot({
+            path: `${shots}/${scenario}-chapter-${index}.png`,
+          });
+      }
+      await story
+        .getByRole("button", { name: "Завершить", exact: true })
+        .click();
+      await story.waitFor({ state: "detached" });
+    }
+    await page.unroute("**/api/wrapped?year=*", response);
   }
   // The entrance is usable across every site theme and responsive shell width.
   for (const theme of ["dark", "light", "pink", "purple", "yellow"]) {
@@ -598,7 +785,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS cinema year: real UTC-scoped own data, repeated watches/episodic time/current ratings, year switching/empty/stale and error recovery; nine story chapters ×5 widths, keyboard and nested modal focus/Escape; real PNG downloads in all three formats/all card previews; 5 themes ×8 entrance widths; guest privacy; no watches, XP or popcorn mutations.",
+    "PASS cinema year: real UTC-scoped own data, repeated watches/episodic time/current ratings, year switching/empty/stale and error recovery; nine distinct story compositions ×5 widths, sparse/long fixtures ×4 sizes, final save action visible at 390×740, keyboard and nested modal focus/Escape; real PNG downloads in all three formats/all card previews; 5 themes ×8 entrance widths; guest privacy; no watches, XP or popcorn mutations.",
   );
   await context.close();
   await peer.close();

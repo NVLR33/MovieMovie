@@ -2,6 +2,22 @@
 
 Annual recap uses the authenticated `/api/wrapped?year=` data, never generated statistics. The entrance and nine manually navigated chapters remain accessible through native dialogs, keyboard, touch and the year selector. This redesign changes presentation, not watch/rating/XP calculation or persistence.
 
+## Immersive slides — new compositions, not colour overrides
+
+`cinema-year-slides.tsx` owns the nine compositions; `cinema-year-story.css` owns their scoped visual styles. The old inline slide renderer/styles and layered story overrides were removed. `wrapped-experience.tsx` remains the controller for authenticated data, request cancellation, years, navigation and native-dialog behaviour.
+
+1. Editorial peach cover with a fan of the user's actual posters.
+2. Perforated travel ticket showing catalog-duration hours, minutes and approximate days.
+3. Photographic contact sheet with watches, distinct materials and repeated marks.
+4. Genre orbit and typographic ranked ribbons (not fabricated percentages).
+5. Personal newspaper review with a ten-point rating seal; no score when unrated.
+6. Picture-house marquee for the highest-rated watched material; an explicitly empty frame when no favourite is rated.
+7. Twelve-track equalizer preserving all monthly watch counts and an accessible textual chart description.
+8. Collectible challenge pass with actual completions/XP; zero completions do not become an invented award.
+9. Keepsake receipt with watch/time/rating/genre totals, actual posters and save/replay/finish actions.
+
+The desktop stage is centred with no competing chapter rail. Every chapter remains directly reachable through the named progress segments. Mobile layouts are recomposed, not scaled desktop art; at 390×740 the final save button is visible without scrolling. Small viewports, large text and unusually long data can scroll inside the poster without covering the fixed navigation. Reduced-motion preference disables transitions/entrances. No autoplay or auto-publication was added. Existing share-studio PNG cards are retained rather than screenshots of the responsive viewer.
+
 ## Share studio
 
 - Default: story PNG, 1080×1920. Alternatives: post 1080×1350 and square 1080×1080.
@@ -33,3 +49,7 @@ Browser dependencies may be supplied through `UI_TEST_DEPS`; authenticated suite
 The database-free artwork test bundles the real renderer and local font files into Chromium. It checks 45 compositions (5 cards × 3 formats × 3 palettes), PNG dimensions, all five poster colours in exported pixels, long text bounds, username privacy and sparse/missing data. Output images are review artifacts under `/tmp/mm-yearbook-artwork`, not tracked assets.
 
 The authenticated suites verify actual download bytes, native-share file equality with the preview (API stub, not an actual OS/app integration), cancellation, customisation, nested focus/Escape behaviour, year/error races, nine chapters at five widths, five site themes at eight widths, poster failures/retry, and no watch/XP/popcorn mutations. `YEAR_SCREENSHOTS=1` saves review screenshots under `/tmp/mm-year-screenshots`.
+
+### Slide regression coverage
+
+The authenticated browser suite asserts each of the nine new layout structures, final-action visibility at 390×740, and all chapters with synthetic sparse/long data at 320×568, 390×844, 760×740 and 1440×900. These presentation fixtures include missing favourite/ratings/genres/posters, zero challenges, large counts and long unbroken usernames/genres/titles; they do not mutate the database. The real-data and poster/export checks continue to run separately in the same local suite.
