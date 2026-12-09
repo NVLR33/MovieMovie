@@ -37,6 +37,14 @@ try {
       fonts += `@font-face{font-family:"${family} Variable";font-weight:100 900;src:url(data:font/woff2;base64,${font.toString("base64")}) format('woff2');unicode-range:${subset === "cyrillic" ? "U+0400-052F" : "U+0000-00FF"}}`;
     }
   const colors = ["#ef3848", "#149971", "#2285ce", "#cf741e", "#bc339e"];
+  // Optional local-only review photographs are never added to Git or production data.
+  const reviewPosters = process.env.YEARBOOK_REVIEW_POSTERS
+    ? await Promise.all(
+        [0, 1, 2, 3, 4].map((i) =>
+          readFile(resolve(process.env.YEARBOOK_REVIEW_POSTERS, `${i}.jpg`)),
+        ),
+      )
+    : [];
   const posters = await Promise.all(
     colors.map((background) =>
       sharp({ create: { width: 200, height: 300, channels: 3, background } })
@@ -46,6 +54,11 @@ try {
   );
   await page.route("http://yearbook.test/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.startsWith("/review"))
+      return route.fulfill({
+        contentType: "image/jpeg",
+        body: reviewPosters[Number(path.slice(7))],
+      });
     if (path.startsWith("/poster"))
       return route.fulfill({
         contentType: "image/png",
@@ -297,6 +310,99 @@ try {
       Buffer.from(result.bytes, "base64"),
     );
   }
+  // Deterministic film stock: rerendering the same private facts produces identical bytes.
+  const stable = await page.evaluate(async (data) => {
+    const draw = async () => {
+      const blob = await window.art.renderYearbookArtwork(
+        data,
+        "story",
+        "intro",
+        "premiere",
+        false,
+        [],
+      );
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+    };
+    return [await draw(), await draw()];
+  }, data);
+  assert.equal(
+    stable[0],
+    stable[1],
+    "grain and lighting never change the saved frame",
+  );
+  if (reviewPosters.length) {
+    const names = [
+      "Мстители: Финал",
+      "Форсаж",
+      "Саахо",
+      "Киноистория IV",
+      "Киноистория V",
+    ];
+    const review = {
+      ...data,
+      username: "Зритель",
+      watches: 127,
+      hours: 248,
+      minutes: 14880,
+      days: 10.3,
+      topGenres: [
+        { name: "Фантастика", count: 48 },
+        { name: "Драма", count: 32 },
+        { name: "Приключения", count: 27 },
+      ],
+      posters: data.posters.map((item, i) => ({
+        ...item,
+        title: names[i],
+        poster: `/review${i}`,
+      })),
+    };
+    review.facts = {
+      ...data.facts,
+      firstWatch: {
+        ...review.posters[2],
+        date: "2026-01-02T12:00:00Z",
+        category: "Фильм",
+      },
+      standalonePosters: review.posters.slice(0, 3),
+      episodicPosters: [],
+      topRated: review.posters
+        .slice(0, 3)
+        .map((item, i) => ({ ...item, rating: 9.5 - i * 0.5 })),
+      topTime: review.posters.map((item, i) => ({
+        ...item,
+        minutes: 1200 - i * 120,
+      })),
+      completedChallenges: [
+        { title: "Большое кино", xp: 1200 },
+        { title: "За пределами жанра", xp: 600 },
+      ],
+    };
+    for (const { id } of await page.evaluate(() => window.art.YEARBOOK_CARDS)) {
+      const bytes = await page.evaluate(
+        async ({ data, id }) => {
+          const blob = await window.art.renderYearbookArtwork(
+            data,
+            "story",
+            id,
+            "premiere",
+            true,
+            [],
+          );
+          return new Promise((resolve) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result.split(",")[1]);
+            r.readAsDataURL(blob);
+          });
+        },
+        { data: review, id },
+      );
+      await writeFile(`${out}/review-${id}.png`, Buffer.from(bytes, "base64"));
+    }
+  }
   const sparse = await page.evaluate(async () => {
     const data = {
       year: 2026,
@@ -333,7 +439,7 @@ try {
   });
   assert.deepEqual(sparse, ["Без постера"]);
   console.log(
-    `PASS ${count} PNG compositions: dimensions, poster pixels, username privacy, transformed text bounds, local fonts, plus six genre worlds and sparse/missing facts. Outputs: ${out}`,
+    `PASS ${count} PNG compositions: dimensions, poster pixels, username privacy, transformed text bounds, local fonts, plus six genre light worlds, deterministic film stock and sparse/missing facts. Outputs: ${out}`,
   );
 } finally {
   await browser.close();

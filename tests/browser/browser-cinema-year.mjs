@@ -249,6 +249,31 @@ try {
     .click();
   await story.locator(".ww-time").waitFor();
   assert.equal(await page.locator("dialog[open]").count(), 1);
+  await story.locator(".wr2-card-image").waitFor();
+  assert.equal(
+    await story
+      .locator(".wr2-card-image")
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "none",
+    "Reduced motion removes cinematic entrances",
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const entrance = await story
+    .locator(".wr2-card-image")
+    .evaluate((el) => ({
+      name: getComputedStyle(el).animationName,
+      duration: getComputedStyle(el).animationDuration,
+      iterations: getComputedStyle(el).animationIterationCount,
+    }));
+  assert.equal(entrance.name, "wr2-develop");
+  assert.equal(entrance.duration, "1s");
+  assert.equal(
+    entrance.iterations,
+    "1",
+    "Entrance is bounded, not ambient looping motion",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
   await page.keyboard.press("ArrowRight");
   await story.locator(".ww-watches").waitFor();
   await page.keyboard.press("ArrowLeft");

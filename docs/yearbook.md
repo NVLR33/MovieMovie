@@ -1,6 +1,6 @@
 # Wrapped / личный киногод
 
-Wrapped is a personal cinema **celebration**, not one statistics template with changing numbers. Each chapter has its own composition, illustration, colour and scale. The site's typography, actual watched catalogue covers and private facts connect the story. It does not copy another service's branding or invent statistics.
+Wrapped is a personal cinema **celebration**, not one statistics template with changing numbers. Each chapter has its own composition, light, colour and scale. The visual language is a high-contrast cinema-festival poster: authentic watched covers, photographic backdrops, film grain, theatrical light and tactile ticket stock, not a pastel vector illustration set. The site's typography, actual watched catalogue covers and private facts connect the story. It does not copy another service's branding or invent statistics.
 
 ## Presentation
 
@@ -10,30 +10,30 @@ Wrapped is a personal cinema **celebration**, not one statistics template with c
 
 Ten chapters have ten matching export subjects:
 
-1. **Intro / poster confetti** — a coral premiere poster, extruded year, irregular stars and tilted actual watched covers. Sparse collections stay intentional; random titles are never added.
-2. **Time / cinema auditorium** — dark navy, monumental light-yellow hours, a perspective projector beam and illustrated seats/viewer. No glowing statistic ring.
-3. **Watches / double feature** — a diagonal lavender/paper split, separate film-strip and serial-cover collections with actual mark counts. Films include feature animation/anime. Serial marks are **not** claimed as watched episodes.
-4. **Genre / illustrated universe** — a forest portal for fantasy, planets for sci-fi, noir for detective/thriller/horror, curtains for drama/romance, a sun for comedy/adventure, and a neutral cinema scene for other/missing genres. Worlds are procedural illustrations, not film stills. Genre counts remain real.
-5. **First / paper ticket** — an oversized date stamp, taped polaroid cover and decorative barcode. Date is the earliest selected-year UTC watch mark, not the person's first lifetime viewing. Barcode is decorative, not an admission ticket.
-6. **Favourites / personal podium** — up to three current own-rating leaders as an actual stepped podium, a rating seal and the winner's name. Missing runners-up are not fabricated.
-7. **Runtime / marathon poster** — a separate mint card for estimated catalogue-runtime leaders, with a large actual cover, illustrated clock and ranked titles. This is deliberately not a tiny second column on the ratings card.
-8. **Rhythm / calendar party** — a tilted ticket for the peak month and all twelve monthly counts in a bright calendar grid. First peak month wins ties; empty months stay zero.
-9. **Challenges / collectible seals** — a lime collection of illustrated challenge seals with actual earned challenge names, completion count and claimed XP. An empty year shows an invitation, not a fake earned award.
-10. **Summary / keepsake poster** — a warm paper/coral collage, taped covers and clear watch/hour/rating/genre facts to save.
+1. **Intro / premiere wall** — oversized year, a full-bleed crop of an actual watched cover and an overlapping fan of up to six authentic covers. Sparse collections stay intentional; random titles are never added.
+2. **Time / projection** — deep blue-black, monumental warm-white hours and a luminous projector cone with fine grain. No illustrated seats or statistic ring.
+3. **Watches / double feature** — saturated cobalt, separate film-strip and serial-cover collections with actual mark counts. Films include feature animation/anime. Serial marks are **not** claimed as watched episodes. Missing cover collections use quiet typography rather than fake poster artwork.
+4. **Genre / light world** — an abstract lighting direction follows the actual leading genre: green fantasy, indigo sci-fi, red noir, crimson drama, amber comedy or cyan cinema. It is explicitly not a movie still or evidence that unrelated covers belong to that genre. The real leading count and runners-up remain legible.
+5. **First / paper ticket** — a contrasting light paper intermission, oversized date stamp, taped photographic cover and decorative barcode. Date is the earliest selected-year UTC watch mark, not a first lifetime viewing. Barcode is decorative.
+6. **Favourites / personal premiere** — black/gold lighting, an enlarged winning cover with its current own rating and up to two real runners-up. Only actual rating leaders supply foreground and backdrop; missing winners are not fabricated.
+7. **Runtime / marathon poster** — deep oxblood, actual leading cover enlarged into the backdrop, editorial timecode and ranked runtime titles. No cartoon clock.
+8. **Rhythm / printed calendar** — saturated vermilion, peak-month ticket and all twelve counts. First peak wins ties; empty months stay zero.
+9. **Challenges / closing credits** — near-black/neon, monumental actual completion count, claimed XP and up to three earned challenge titles/XP. No illustrated collectible seals or fake earned awards.
+10. **Summary / festival keepsake** — graded colour banner, photographic backdrop, untouched foreground covers and clear watch/hour/rating/genre facts.
 
-`yearbook-direction.ts` owns art directions, genre classification, Russian count endings and per-subject methodology. The three export palettes preserve contrasting dark/light/colour chapters rather than recolouring every chapter into one template. Stars, seats, confetti and ticket perforations are decorative, not hidden numeric encodings or new account rewards.
+`yearbook-direction.ts` owns art directions, genre classification, Russian count endings and per-subject methodology. All three palettes retain dark, saturated and light-paper chapters rather than applying one pastel wash. Fine grain is seeded once on a small reusable raster canvas, then composited before text and foreground covers; it is deterministic, has no animation loop and cannot alter the exact current-card PNG during download. Foreground covers preserve original colours. Lighting, grain and ticket perforations encode no statistics or new rewards.
 
-The header offers direct chapter progress, year selection and close. Below the image are current-card share/download and customisation. The final chapter adds replay/finish. A keyboard-accessible **«Как считали»** disclosure explains estimates, repeat marks, current ratings and UTC dates outside the shareable art. It is closed by default, resets on chapter changes and does not intercept story navigation. The image, pagination, actions and any failure notices occupy separate layout rows on mobile, so a poster warning cannot push buttons across the image. Desktop arrows flank the gallery. Chapter-specific reveal/pop/develop transitions animate the active image only; they do not auto-advance or move focus. Reduced-motion disables them and the loading spin. No automatic publication, watch mutation or rewards are triggered.
+The header offers direct chapter progress, year selection and close. Below the image are current-card share/download and customisation. The final chapter adds replay/finish. A keyboard-accessible **«Как считали»** disclosure explains estimates, repeat marks, current ratings and UTC dates outside the shareable art. It is closed by default, resets on chapter changes and does not intercept story navigation. The image, pagination, actions and any failure notices occupy separate layout rows on mobile, so a poster warning cannot push buttons across the image. Desktop arrows flank the gallery. Chapter-specific aperture/develop/print entrances animate the active image only; they do not auto-advance or move focus. Entrances are one-shot (0.7–1 seconds), use opacity/transform/clip rather than flashing brightness, never auto-advance, and add no decorative overlay to the PNG. Reduced-motion disables them and the loading spin. No automatic publication, watch mutation or rewards are triggered.
 
 ## One artwork, viewer and export
 
 `src/lib/yearbook-artwork.ts` draws the art; the story displays its local PNG Blob. The viewer's direct download and native share use that **exact Blob**. The customisation studio uses the same renderer and opens on the matching chapter, rather than falling back to a summary for half of the story.
 
 - Story: **1080×1920**. Post: 1080×1350. Square: 1080×1080. The two shorter formats fit the full portrait composition on a matching background; they do not crop facts. Story remains the recommended format.
-- Three independent palettes: Премьера (coral/lavender/paper), Послесвечение (violet/pink), Матине (mint). Each retains distinct chapter backgrounds.
+- Three independent palettes: Премьера (black/red/cobalt/paper), Послесвечение (black/ultraviolet/pink), Матине (black/teal/chartreuse). Each retains distinct chapter backgrounds.
 - Optional username in the studio. Disabling it removes the name from PNG pixels. Direct story actions share the displayed named card; the explicit customisation button exposes privacy controls.
 - Portrait foreground stays within conservative story bounds x=72…1008, y=190…1700. These allowances cannot guarantee compatibility with every social app's overlays.
-- Bundled **Unbounded Variable**, **Golos Text Variable** and **Rubik Variable** are loaded before drawing. No remote font, decorative asset, chart or 3D dependency is added. Theatres, portals, clocks, collectible seals and sculpted type are procedural canvas graphics.
+- Bundled **Unbounded Variable**, **Golos Text Variable** and **Rubik Variable** are loaded before drawing. No remote font, decorative asset, chart or 3D dependency is added. Poster imagery is already selected from the private watched facts. Film stock, light falloff, projection and printed details are local canvas work; no remote decorative assets or AI pictures enter the product.
 - Word-based wrapping, long-word fallback, bounded fitting and ellipsis handle unusual names/titles. The story has an equivalent screen-reader text layer for facts/charts/top lists.
 - Posters use `wrappedPosterSource` and the authenticated same-origin raster endpoint, not CORS-dependent direct reads from remote CDNs. Failed covers retain title fallbacks and a named notice with retry. Only successful image loads are cached, scoped to the fetched private data object.
 - Pending/stale image results cannot replace a newer selected chapter/year. Blob URLs are revoked on change/close. The viewer bounds neighbouring artwork preloads to the current and adjacent chapters, with rendered artwork cached only against that data object.
@@ -60,7 +60,13 @@ npm run test:year-posters:browser
 Use the production server for authenticated suites: their one-shot 503 fixture is not intended for Strict Mode's development effect replays. Browser dependencies can be provided through `UI_TEST_DEPS`. Authenticated suites accept `AUDIT_BASE_URL` (localhost only) and `AUDIT_DATABASE_URL` (marker-guarded `/tmp/mm-audit-pg` socket), never production.
 
 - Unit tests cover empty data, chronology/ties, repeats, series/standalone classification, catalogue duration, own watched-title rating intersection, bounded tops and input immutability.
-- Database-free Chromium artwork test checks **90 PNG compositions** (10 chapters × 3 sizes × 3 palettes), plus six illustrated genre-world cases, real poster pixels, dimensions, local fonts, transformed text bounds, username removal and sparse/missing data. Outputs: `/tmp/mm-yearbook-artwork`.
+- Database-free Chromium artwork test checks **90 PNG compositions** (10 chapters × 3 sizes × 3 palettes), plus six abstract genre-light cases and byte-stable film grain, real poster pixels, dimensions, local fonts, transformed text bounds, username removal and sparse/missing data. Outputs: `/tmp/mm-yearbook-artwork`.
 - Authenticated story suite checks API facts/privacy, UTC year isolation, repeats/current ratings, load/year races, errors/retries, keyboard/touch/control guards, nested dialog focus/Escape, all ten chapters at five widths, sparse/long fixtures at four sizes, five site themes at eight entrance widths, matching share-studio subjects, PNG formats and direct current-card download/native-share byte equality. It asserts no changes to watches, XP or popcorn.
 - Poster suite checks real endpoint guest/invalid/missing/private-address errors, blocked direct remote reads, named missing posters/retry, six responsive sizes, and all five real cover colours near their top/bottom in all exported sizes.
 - Native-share tests stub the browser API and compare PNG bytes; actual OS/social-app publishing is not covered. `YEAR_SCREENSHOTS=1` saves local review images under `/tmp/mm-year-screenshots`, not Git. Fixture titles/covers are test data, not claimed production catalogue results.
+
+For optional photographic layout review, set `YEARBOOK_REVIEW_POSTERS` to a local
+folder containing five `0.jpg`…`4.jpg` fixtures when running the database-free artwork
+suite. It adds `review-*.png` under `/tmp/mm-yearbook-artwork`; these are synthetic
+review facts, not a user's watch history. Keep third-party review images outside Git;
+production only uses the authenticated user's actual selected-year covers.

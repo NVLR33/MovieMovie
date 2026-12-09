@@ -22,150 +22,149 @@ export type YearbookDirection = {
   secondary: string;
   scene: string;
 };
+// High-contrast festival stock, not a pastel illustration palette.
 const directions: Record<YearbookCard, YearbookDirection> = {
   intro: {
-    background: "#ff724f",
-    ink: "#301a39",
-    accent: "#eff597",
-    secondary: "#7852be",
-    scene: "poster-confetti",
+    background: "#16090c",
+    ink: "#fff5e5",
+    accent: "#ff3b24",
+    secondary: "#8e1e19",
+    scene: "premiere-wall",
   },
   time: {
-    background: "#17172f",
-    ink: "#f1f6a0",
-    accent: "#bfa0ef",
-    secondary: "#f98565",
+    background: "#080d16",
+    ink: "#fff4d6",
+    accent: "#ffb52e",
+    secondary: "#222d46",
     scene: "projector-theatre",
   },
   watches: {
-    background: "#bba2f0",
-    ink: "#2c2042",
-    accent: "#fa7952",
-    secondary: "#f5ebbb",
+    background: "#123ccc",
+    ink: "#fff9ec",
+    accent: "#ff4b24",
+    secondary: "#091b53",
     scene: "double-feature",
   },
   genre: {
-    background: "#163c36",
-    ink: "#eff8c6",
-    accent: "#cef78a",
-    secondary: "#ba9bf3",
+    background: "#071c1b",
+    ink: "#f3ffea",
+    accent: "#89ff39",
+    secondary: "#193d35",
     scene: "genre-world",
   },
   first: {
-    background: "#f2e2c6",
-    ink: "#393041",
-    accent: "#be423b",
-    secondary: "#736389",
+    background: "#e5d4b5",
+    ink: "#291a18",
+    accent: "#9f2118",
+    secondary: "#b9a17b",
     scene: "first-ticket",
   },
   movie: {
-    background: "#f58c9f",
-    ink: "#392045",
-    accent: "#fff0ac",
-    secondary: "#7854bd",
-    scene: "personal-podium",
+    background: "#11100e",
+    ink: "#fff5db",
+    accent: "#ffcc55",
+    secondary: "#4c3920",
+    scene: "personal-premiere",
   },
   runtime: {
-    background: "#8cd8d2",
-    ink: "#243d4e",
-    accent: "#ffe69d",
-    secondary: "#f28b67",
+    background: "#300c16",
+    ink: "#fff1dd",
+    accent: "#ff603d",
+    secondary: "#5e2332",
     scene: "marathon-poster",
   },
   months: {
-    background: "#a8c5f4",
-    ink: "#243553",
-    accent: "#ec6546",
-    secondary: "#fcf0ce",
+    background: "#ed4b18",
+    ink: "#fff5dd",
+    accent: "#ffdc48",
+    secondary: "#7b220e",
     scene: "calendar-party",
   },
   achievements: {
-    background: "#e0ee8c",
-    ink: "#253c32",
-    accent: "#a986d4",
-    secondary: "#f6a562",
+    background: "#151914",
+    ink: "#f2f5df",
+    accent: "#d5ff40",
+    secondary: "#384329",
     scene: "quest-collection",
   },
   summary: {
-    background: "#f6ebd5",
-    ink: "#37283d",
-    accent: "#f5774c",
-    secondary: "#ab91df",
+    background: "#111014",
+    ink: "#fff4df",
+    accent: "#f44429",
+    secondary: "#422326",
     scene: "keepsake-poster",
   },
 };
-/** Distinct light/dark/colour chapters stay distinct in every export palette. */
+/** Every palette retains dark, saturated and tactile-paper chapters. */
 export function yearbookDirection(
   card: YearbookCard,
   theme: YearbookTheme,
   genre = "",
 ): YearbookDirection {
   let result = { ...directions[card] };
+  if (theme === "afterglow") {
+    const backgrounds: Record<YearbookCard, string> = {
+      intro: "#1c092e",
+      time: "#0d0a18",
+      watches: "#5623c7",
+      genre: "#17102b",
+      first: "#ddd0df",
+      movie: "#160f21",
+      runtime: "#270c2d",
+      months: "#8c1cba",
+      achievements: "#181122",
+      summary: "#150c21",
+    };
+    result = {
+      ...result,
+      background: backgrounds[card],
+      accent: card === "first" ? "#74244c" : "#ff65cb",
+      secondary: card === "first" ? "#af97af" : "#512365",
+    };
+  }
+  if (theme === "matinee") {
+    const backgrounds: Record<YearbookCard, string> = {
+      intro: "#071e21",
+      time: "#07151b",
+      watches: "#00666d",
+      genre: "#082b2a",
+      first: "#d6dcc5",
+      movie: "#101d19",
+      runtime: "#073538",
+      months: "#00796e",
+      achievements: "#12241c",
+      summary: "#081d1c",
+    };
+    result = {
+      ...result,
+      background: backgrounds[card],
+      accent: card === "first" ? "#1d594c" : "#d5ff42",
+      secondary: card === "first" ? "#9eae8e" : "#22483e",
+    };
+  }
   if (card === "genre") {
     const world = yearbookGenreWorld(genre);
     const colors: Record<GenreWorld, [string, string, string]> = {
-      portal: ["#163c36", "#eff8c6", "#cef78a"],
-      cosmos: ["#152b50", "#f3f1fc", "#f8c69b"],
-      noir: ["#212e40", "#f6e6c7", "#ff885f"],
-      curtain: ["#631c3a", "#ffe9c9", "#f8a8a0"],
-      sunrise: ["#ffdd7e", "#44304c", "#ed7851"],
-      cinema: ["#184a5b", "#edffd9", "#afe0d0"],
+      portal: ["#071c16", "#f3ffdc", "#9aff38"],
+      cosmos: ["#080c29", "#f3f3ff", "#626dff"],
+      noir: ["#100e14", "#fff0dd", "#ff363c"],
+      curtain: ["#300610", "#fff3d9", "#ff5b35"],
+      sunrise: ["#78200d", "#fff3d7", "#ffbd24"],
+      cinema: ["#071c25", "#f0fff9", "#25e1ff"],
     };
     const [background, ink, accent] = colors[world];
     result = { ...result, background, ink, accent, scene: `genre-${world}` };
   }
-  if (theme === "afterglow")
-    result = {
-      ...result,
-      background:
-        card === "time"
-          ? "#27163a"
-          : card === "genre"
-            ? result.background
-            : ["first", "summary"].includes(card)
-              ? "#f2e3f4"
-              : card === "watches"
-                ? "#b5c9ef"
-                : card === "months"
-                  ? "#d9b5ec"
-                  : card === "achievements"
-                    ? "#f3c1cb"
-                    : "#bfa1ec",
-      accent: card === "time" ? "#f7a3ce" : "#f5c1df",
-      secondary: "#6e469f",
-    };
-  if (theme === "matinee")
-    result = {
-      ...result,
-      background:
-        card === "time"
-          ? "#0d333e"
-          : card === "genre"
-            ? result.background
-            : ["first", "summary"].includes(card)
-              ? "#e7f1d4"
-              : card === "movie"
-                ? "#a8dacc"
-                : card === "intro"
-                  ? "#b7e3b0"
-                  : card === "months"
-                    ? "#ddd9a6"
-                    : card === "achievements"
-                      ? "#c5dfef"
-                      : "#b0dacc",
-      accent: card === "time" ? "#c0f2cf" : "#f8e7a8",
-      secondary: "#528a99",
-    };
   return result;
 }
 export const YEARBOOK_METHODS: Record<YearbookCard, string> = {
   intro:
-    "Постеры — только из твоих просмотров выбранного года. Декоративные звёзды и конфетти не обозначают статистику.",
+    "Постеры — только из твоих просмотров выбранного года. Свет и плёночная фактура — оформление и не обозначают статистику.",
   time: "Время рассчитано по хронометражу каталога, с учётом повторных отметок. Для сериала используется длительность серии × число серий в каталоге (или одна, если число неизвестно). Это не таймер просмотра.",
   watches:
     "Считаем отметки «Просмотрено» за выбранный UTC-год. Фильмы включают полнометражную анимацию и аниме. Сериалы — отметки сериальных материалов, не отдельные эпизоды. Повторные отметки учитываются.",
   genre:
-    "Жанры считаются по отмеченным материалам, включая повторы. У материала может быть несколько жанров. Иллюстрация — оформление любимого жанра, не кадр из фильма.",
+    "Жанры считаются по отмеченным материалам, включая повторы. У материала может быть несколько жанров. Световая сцена — абстрактное оформление любимого жанра, не кадр из фильма и не постеры этого жанра.",
   first:
     "Это первая по дате отметка «Просмотрено» в выбранном UTC-году, а не обязательно твой первый просмотр в жизни.",
   movie:
@@ -175,7 +174,7 @@ export const YEARBOOK_METHODS: Record<YearbookCard, string> = {
   months:
     "Календарь строится по датам отметок в UTC. Реальные даты просмотра могут отличаться. При равенстве выделяем первый из самых активных месяцев.",
   achievements:
-    "Показываем челленджи выбранного года с полученной наградой и их XP. Иллюстрации значков — оформление, не новые награды аккаунта.",
+    "Показываем челленджи выбранного года с полученной наградой и их XP. Оформление наград не добавляет новые награды аккаунта.",
   summary:
     "Личные итоги выбранного UTC-года: отметки просмотра, расчётные часы по каталогу и текущие оценки просмотренных материалов. Скрыть имя можно в «Оформлении».",
 };

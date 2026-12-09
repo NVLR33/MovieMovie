@@ -33,3 +33,14 @@ Overview and canvas share `wrappedPosterSource`. Local images retain their paths
 - `npm run test:year-posters:browser`: six-size portrait/action containment, same-origin image policy, missing-cover retry and actual exported cover pixels.
 
 Authenticated browser tests require the isolated marker-guarded local fixture. They are registered in the existing sequential isolated CI browser job. Screenshots/downloads remain outside Git. OS/social-app publication is not asserted by the stubbed Web Share checks.
+
+### Cinematic visual direction
+
+The ten-chapter format and data contracts are unchanged. Artwork now uses a
+high-contrast festival treatment: actual watched posters at larger scale (also
+as graded backdrops on intro/favourites/runtime/finale), seeded fine film grain,
+light falloff and a tactile light ticket between saturated/dark chapters. Cartoon
+worlds, clock, podium blocks, party confetti and collectible seals are removed.
+Genre lighting is abstract, explicitly not a film still or an inferred genre poster.
+Single-use aperture/develop/print entrances respect reduced motion; manual navigation
+and the exact displayed-Blob download/share contract are preserved.
