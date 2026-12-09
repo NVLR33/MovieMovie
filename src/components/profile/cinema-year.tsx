@@ -104,13 +104,12 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
       </nav>
       <header className="year-heading">
         <div>
-          <span className="eyebrow">ЛИЧНАЯ РЕТРОСПЕКТИВА</span>
+          <span className="eyebrow">moviemovie / YEARBOOK</span>
           <h1 ref={heading} tabIndex={-1}>
-            У этого года <em>твой почерк.</em>
+            Твой год <em>в кадре.</em>
           </h1>
           <p>
-            Истории, которым ты подарил время. Моменты, которые остались с
-            тобой.
+            Большие истории. Твои маленькие ритуалы. Собрали всё в один киногод.
           </p>
         </div>
         <label className="year-picker">
@@ -184,12 +183,11 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
                 <div className="year-premiere-copy">
                   <span className="eyebrow">В ГЛАВНОЙ РОЛИ — ТЫ</span>
                   <h2>
-                    Это было <em>кино.</em>
+                    Главный герой — <em>ты.</em>
                   </h2>
                   <p className="year-username">@{data.username}</p>
                   <p>
-                    Девять глав о твоём годе. Без спешки, автопереключения и
-                    обязательной публикации.
+                    Девять глав, десятки миров и только твоя история. Листай, вспоминай и забирай лучшие моменты в сторис.
                   </p>
                   <div className="year-actions">
                     <button className="primary-btn" onClick={() => setStory(0)}>

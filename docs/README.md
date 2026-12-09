@@ -36,6 +36,7 @@
 
 - [Личный кинопаспорт](cinema-passport.md)
 - [My cinema year](cinema-year.md)
+- [Киногод: дизайн карточек и экспорт в сторис](yearbook.md)
 - [Кинематографичные подборки](collection-showcase.md)
 - [Friend and public profiles](friend-profiles.md)
 - [Орбита воспоминаний](memory-orbit.md)

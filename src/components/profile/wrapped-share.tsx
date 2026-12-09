@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Clapperboard,
+  Clock3,
+  Sparkles,
+  Star,
+  Trophy,
   ArrowDownToLine,
   Check,
   ChevronDown,
@@ -14,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 
-import { wrappedPosterSource } from "@/lib/wrapped-poster";
+import { renderYearbookArtwork, YEARBOOK_THEMES, YEARBOOK_FORMATS, type YearbookTheme } from "@/lib/yearbook-artwork";
 import { cinemaYearCard } from "@/lib/cinema-year";
 import { trapDialogFocus } from "@/lib/dialog-focus";
 import type { WrappedData } from "./wrapped-experience";
@@ -33,557 +38,28 @@ type Format = "story" | "post" | "square";
 
 type CardType = "summary" | "time" | "genre" | "movie" | "achievements";
 
-const FORMATS: Record<
-  Format,
-  { label: string; width: number; height: number }
-> = {
-  story: { label: "История", width: 1080, height: 1920 },
-  post: { label: "Публикация", width: 1080, height: 1350 },
-  square: { label: "Квадрат", width: 1080, height: 1080 },
-};
+const FORMATS = YEARBOOK_FORMATS;
 
-const CARDS: { id: CardType; title: string; emoji: string }[] = [
-  { id: "summary", title: "Мой киногод", emoji: "🎬" },
-  { id: "time", title: "Время в кино", emoji: "⏱️" },
-  { id: "genre", title: "Мой жанр", emoji: "🎭" },
-  { id: "movie", title: "Фильм года", emoji: "⭐" },
-  { id: "achievements", title: "Достижения", emoji: "🏆" },
+const CARDS: { id: CardType; title: string; icon: typeof ImageIcon }[] = [
+  { id: "summary", title: "Мой киногод", icon: Clapperboard },
+  { id: "time", title: "Время в кино", icon: Clock3 },
+  { id: "genre", title: "Мой жанр", icon: Sparkles },
+  { id: "movie", title: "Фильм года", icon: Star },
+  { id: "achievements", title: "Достижения", icon: Trophy },
 ];
-
-const nf = new Intl.NumberFormat("ru-RU");
-
-/* ============================================
-   CANVAS HELPERS
-============================================ */
-
-function roundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-  fill: string,
-) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, radius);
-  ctx.fill();
-}
-
-function text(
-  ctx: CanvasRenderingContext2D,
-  value: string,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-  weight = 800,
-  align: CanvasTextAlign = "left",
-) {
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.textBaseline = "alphabetic";
-  ctx.font = `${weight} ${size}px "Unbounded", "Rubik", Arial, sans-serif`;
-  ctx.fillText(value, x, y);
-}
-
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  value: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-  maxLines = 4,
-) {
-  const words = value.split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-
-  if (line) lines.push(line);
-
-  lines.slice(0, maxLines).forEach((item, index) => {
-    ctx.fillText(item, x, y + index * lineHeight);
-  });
-}
-
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const image = new window.Image();
-    let settled = false;
-    const finish = (value: HTMLImageElement | null) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timeout);
-      image.onload = null;
-      image.onerror = null;
-      resolve(value);
-    };
-    const timeout = window.setTimeout(() => {
-      finish(null);
-      image.src = "";
-    }, 15000);
-    image.referrerPolicy = "no-referrer";
-    image.onload = () =>
-      finish(image.naturalWidth && image.naturalHeight ? image : null);
-    image.onerror = () => finish(null);
-    image.src = src;
-  });
-}
-
-function drawCover(
-  ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-) {
-  const ratio = Math.max(
-    width / image.naturalWidth,
-    height / image.naturalHeight,
-  );
-
-  const w = image.naturalWidth * ratio;
-  const h = image.naturalHeight * ratio;
-
-  ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
-}
-
-function drawPoster(
-  ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement | null,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  title = "Постер недоступен",
-) {
-  ctx.save();
-
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, 18);
-  ctx.clip();
-
-  if (image) {
-    drawCover(ctx, image, x, y, width, height);
-  } else {
-    const gradient = ctx.createLinearGradient(x, y, x + width, y + height);
-    gradient.addColorStop(0, "#474757");
-    gradient.addColorStop(1, "#22222e");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(x, y, width, height);
-
-    ctx.fillStyle = "#dedee8";
-    ctx.font = "700 21px Arial, sans-serif";
-    wrapText(ctx, title, x + 12, y + height / 2 - 20, width - 24, 28, 3);
-  }
-
-  ctx.restore();
-}
-
-/* ============================================
-   IMAGE GENERATOR
-============================================ */
-
-async function generateWrappedImage(
-  data: WrappedData,
-  format: Format,
-  card: CardType,
-  missing: string[],
-): Promise<Blob> {
-  const { width: W, height: H } = FORMATS[format];
-
-  await document.fonts.ready;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-
-  const ctx = canvas.getContext("2d");
-
-  if (!ctx) {
-    throw new Error("Canvas недоступен в этом браузере.");
-  }
-
-  const compact = format === "square";
-  const story = format === "story";
-
-  const M = 85;
-  const white = "#f8f8f4";
-  const muted = "#a5a5b4";
-  const lime = "#d8ff63";
-
-  /* Background */
-
-  const backgrounds: Record<CardType, string> = {
-    summary: "#17171e",
-    time: "#111317",
-    genre: "#d8ff63",
-    movie: "#17171f",
-    achievements: "#224de2",
-  };
-
-  ctx.fillStyle = backgrounds[card];
-  ctx.fillRect(0, 0, W, H);
-
-  const darkText = card === "genre";
-  const mainColor = darkText ? "#191b16" : white;
-  const secondaryColor = darkText ? "#444b32" : muted;
-
-  /* Decorative circle */
-
-  ctx.save();
-  ctx.globalAlpha = 0.07;
-  ctx.fillStyle = darkText ? "#000" : "#fff";
-  ctx.beginPath();
-  ctx.arc(W + 150, H * 0.35, 500, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  /* Header */
-
-  text(ctx, "moviemovie", M, 135, 43, darkText ? "#191b16" : lime, 900);
-
-  text(ctx, `WRAPPED ${data.year}`, W - M, 135, 27, mainColor, 800, "right");
-
-  ctx.fillStyle = darkText ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.16)";
-  ctx.fillRect(M, 168, W - M * 2, 2);
-
-  /* Content area */
-
-  const top = story ? 350 : compact ? 265 : 295;
-
-  if (card === "summary") {
-    const headingY = compact ? 235 : top;
-    text(ctx, "ЭТО БЫЛО", M, headingY, compact ? 60 : 74, white);
-    text(
-      ctx,
-      "КИНО.",
-      M,
-      headingY + (compact ? 90 : 107),
-      compact ? 100 : 125,
-      lime,
-    );
-
-    text(
-      ctx,
-      `@${data.username}`,
-      M,
-      headingY + (compact ? 153 : 185),
-      compact ? 28 : 33,
-      muted,
-    );
-
-    const statsY = compact ? 440 : story ? top + 350 : top + 280;
-    const statsHeight = compact ? 140 : 180;
-    const numberOffset = compact ? 75 : 92;
-    const labelOffset = compact ? 108 : 137;
-
-    const statWidth = (W - M * 2 - 28) / 2;
-
-    roundedRect(ctx, M, statsY, statWidth, statsHeight, 24, "#292b37");
-
-    roundedRect(
-      ctx,
-      M + statWidth + 28,
-      statsY,
-      statWidth,
-      statsHeight,
-      24,
-      "#292b37",
-    );
-
-    text(
-      ctx,
-      nf.format(data.watches),
-      M + 30,
-      statsY + numberOffset,
-      67,
-      white,
-    );
-
-    text(ctx, "ПРОСМОТРОВ", M + 30, statsY + labelOffset, 20, muted);
-
-    text(
-      ctx,
-      nf.format(data.hours),
-      M + statWidth + 58,
-      statsY + numberOffset,
-      67,
-      lime,
-    );
-
-    text(
-      ctx,
-      "ЧАСОВ КИНО",
-      M + statWidth + 58,
-      statsY + labelOffset,
-      20,
-      muted,
-    );
-
-    const genreY = statsY + (compact ? 180 : 240);
-
-    text(ctx, "МОЙ ГЛАВНЫЙ ЖАНР", M, genreY, 22, muted);
-
-    ctx.font = `900 ${compact ? 43 : 55}px "Unbounded", Arial, sans-serif`;
-    ctx.fillStyle = lime;
-
-    wrapText(
-      ctx,
-      data.topGenres[0]?.name || "Кино",
-      M,
-      genreY + (compact ? 50 : 75),
-      W - M * 2,
-      compact ? 48 : 60,
-      2,
-    );
-
-    /* Poster strip */
-
-    const posterY = story ? H - 570 : compact ? H - 295 : H - 380;
-
-    const posterWidth = (W - M * 2 - 40) / 5;
-    const posterHeight = compact ? 190 : 275;
-
-    const images = await Promise.all(
-      data.posters.slice(0, 5).map(async (movie) => {
-        const image = await loadImage(wrappedPosterSource(movie));
-        if (!image) missing.push(movie.title);
-        return image;
-      }),
-    );
-
-    for (let i = 0; i < 5; i++) {
-      drawPoster(
-        ctx,
-        images[i] || null,
-        M + i * (posterWidth + 10),
-        posterY,
-        posterWidth,
-        posterHeight,
-        data.posters[i]?.title || "Нет материала",
-      );
-    }
-  }
-
-  if (card === "time") {
-    text(ctx, "ТВОЁ ВРЕМЯ", M, top, 49, white);
-
-    text(
-      ctx,
-      nf.format(data.hours),
-      M,
-      top + (story ? 300 : 240),
-      data.hours >= 1000 ? 180 : 220,
-      lime,
-    );
-
-    text(ctx, "ЧАСОВ КИНО", M, top + (story ? 390 : 325), 58, white);
-
-    ctx.font = '500 34px "Rubik", Arial, sans-serif';
-    ctx.fillStyle = muted;
-
-    wrapText(
-      ctx,
-      "За это время можно было освоить новый навык. Но ты освоил кинематограф.",
-      M,
-      top + (story ? 505 : 440),
-      W - M * 2,
-      51,
-      4,
-    );
-
-    roundedRect(
-      ctx,
-      M,
-      story ? H - 600 : H - 360,
-      W - M * 2,
-      170,
-      26,
-      "#252832",
-    );
-
-    text(
-      ctx,
-      `≈ ${data.days.toLocaleString("ru-RU")} суток`,
-      M + 35,
-      (story ? H - 600 : H - 360) + 102,
-      55,
-      lime,
-    );
-  }
-
-  if (card === "genre") {
-    text(ctx, "МОЯ ЖАНРОВАЯ", M, top, 43, mainColor);
-
-    text(ctx, "ДУША.", M, top + 75, 75, mainColor);
-
-    const genreName = data.topGenres[0]?.name || "Кино";
-
-    ctx.fillStyle = mainColor;
-    ctx.font = '900 90px "Unbounded", Arial, sans-serif';
-
-    wrapText(ctx, genreName, M, top + 220, W - M * 2, 100, 2);
-
-    const genres = data.topGenres.slice(0, 5);
-    const max = Math.max(genres[0]?.count || 1, 1);
-
-    const listY = story ? 900 : compact ? 530 : 660;
-    const gap = story ? 150 : compact ? 91 : 112;
-
-    genres.forEach((genre, index) => {
-      const y = listY + index * gap;
-
-      text(ctx, `${index + 1}. ${genre.name}`, M, y, 29, mainColor);
-
-      text(ctx, String(genre.count), W - M, y, 29, mainColor, 800, "right");
-
-      roundedRect(ctx, M, y + 20, W - M * 2, 18, 9, "rgba(0,0,0,.13)");
-
-      roundedRect(
-        ctx,
-        M,
-        y + 20,
-        (W - M * 2) * (genre.count / max),
-        18,
-        9,
-        "#20241b",
-      );
-    });
-  }
-
-  if (card === "movie") {
-    text(ctx, "МОЙ ФИЛЬМ ГОДА", M, top, 47, white);
-
-    const movie = data.bestMovie;
-
-    const posterWidth = story ? 570 : compact ? 320 : 420;
-    const posterHeight = posterWidth * 1.5;
-
-    const posterX = (W - posterWidth) / 2;
-    const posterY = story ? 440 : compact ? 330 : 370;
-
-    const image = await loadImage(wrappedPosterSource(movie));
-    if (movie && !image) missing.push(movie.title);
-
-    drawPoster(
-      ctx,
-      image,
-      posterX,
-      posterY,
-      posterWidth,
-      posterHeight,
-      movie?.title,
-    );
-
-    const titleY = posterY + posterHeight + 85;
-
-    ctx.font = '900 48px "Unbounded", Arial, sans-serif';
-    ctx.fillStyle = white;
-
-    wrapText(
-      ctx,
-      movie?.title || "Интрига сохраняется",
-      M,
-      titleY,
-      W - M * 2,
-      65,
-      3,
-    );
-
-    if (movie) {
-      text(ctx, `★ ${movie.rating}/10`, M, titleY + 150, 56, lime);
-    }
-  }
-
-  if (card === "achievements") {
-    text(ctx, "ПОБОЧНЫЕ КВЕСТЫ", M, top, 42, white);
-
-    text(
-      ctx,
-      nf.format(data.challengesCompleted),
-      M,
-      top + (story ? 335 : 265),
-      220,
-      white,
-    );
-
-    text(ctx, "ЧЕЛЛЕНДЖЕЙ", M, top + (story ? 430 : 355), 54, white);
-
-    text(ctx, "ПРОЙДЕНО", M, top + (story ? 510 : 425), 54, white);
-
-    roundedRect(
-      ctx,
-      M,
-      story ? 1150 : compact ? 690 : 850,
-      W - M * 2,
-      200,
-      27,
-      lime,
-    );
-
-    text(
-      ctx,
-      `+${nf.format(data.challengeXP)} XP`,
-      W / 2,
-      (story ? 1150 : compact ? 690 : 850) + 126,
-      73,
-      "#17191d",
-      900,
-      "center",
-    );
-  }
-
-  /* Footer */
-
-  const footerY = H - (story ? 210 : 55);
-
-  ctx.fillStyle = darkText ? "rgba(0,0,0,.22)" : "rgba(255,255,255,.2)";
-
-  ctx.fillRect(M, footerY - 35, W - M * 2, 2);
-
-  text(ctx, "ТВОЙ ГОД. ТВОЁ КИНО.", M, footerY + 17, 21, secondaryColor);
-
-  text(ctx, "moviemovie", W - M, footerY + 17, 22, mainColor, 900, "right");
-
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Не удалось создать PNG."));
-    }, "image/png");
-  });
-}
-
-/* ============================================
-   SHARE STUDIO
-============================================ */
 
 export default function WrappedShare({
   data,
   onClose,
   initialSlide = 8,
 }: Props) {
-  const [format, setFormat] = useState<Format>("post");
+  const [format, setFormat] = useState<Format>("story");
   const [card, setCard] = useState<CardType>(() =>
     cinemaYearCard(initialSlide),
   );
 
+  const [theme, setTheme] = useState<YearbookTheme>("premiere");
+  const [showName, setShowName] = useState(true);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -620,7 +96,7 @@ export default function WrappedShare({
 
       try {
         const missing: string[] = [];
-        const blob = await generateWrappedImage(data, format, card, missing);
+        const blob = await renderYearbookArtwork(data, format, card, theme, showName, missing);
 
         if (cancelled) return;
 
@@ -649,7 +125,7 @@ export default function WrappedShare({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [data, format, card, revision]);
+  }, [data, format, card, theme, showName, revision]);
 
   /* Download */
 
@@ -668,13 +144,14 @@ export default function WrappedShare({
 
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    setMessage("PNG готов! Изображение сохранено.");
+    setMessage("PNG готов! Скачивание началось.");
   }, [imageBlob, data.year, card, format]);
 
   /* Native share */
 
   async function nativeShare() {
     if (!imageBlob) return;
+    setMessage("");
 
     const file = new File([imageBlob], `moviemovie-wrapped-${data.year}.png`, {
       type: "image/png",
@@ -1032,7 +509,7 @@ export default function WrappedShare({
                     aria-pressed={card === item.id}
                     onClick={() => setCard(item.id)}
                   >
-                    <span>{item.emoji}</span>
+                    <item.icon size={16} aria-hidden="true" />
                     {item.title}
                   </button>
                 ))}
@@ -1086,8 +563,16 @@ export default function WrappedShare({
               </div>
             </div>
 
+            <div className="yearbook-customize">
+              <div className="wshare-label">03 / Твоё оформление</div>
+              <div className="wshare-options" role="group" aria-label="Оформление карточки">
+                {YEARBOOK_THEMES.map(item => <button key={item.id} className={`wshare-option yearbook-swatch ${theme === item.id ? 'active' : ''}`} aria-pressed={theme === item.id} onClick={() => setTheme(item.id)}><i style={{ background: item.bg, borderColor: item.sticker }} />{item.label}</button>)}
+              </div>
+              <label className="yearbook-privacy"><input type="checkbox" checked={showName} onChange={event => setShowName(event.target.checked)} />Показывать моё имя на карточке</label>
+              <p className="wshare-note">{format === 'story' ? '9:16 · Важное — в центре, вдали от панелей сторис.' : 'Тот же дизайн, адаптированный под ленту.'} Предпросмотр и скачиваемый PNG совпадают.</p>
+            </div>
             <div className="wshare-actions">
-              <div className="wshare-label">03 / Поделись результатом</div>
+              <div className="wshare-label">04 / В твою историю</div>
 
               <button
                 className="wshare-primary"

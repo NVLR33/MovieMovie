@@ -74,6 +74,7 @@
     "test:play:browser": "node tests/browser/browser-cinema-play.mjs",
     "test:journeys:browser": "node tests/browser/browser-cinema-journeys.mjs",
     "test:pet:browser": "node tests/browser/browser-cinema-pet.mjs",
+    "test:year-artwork:browser": "node tests/browser/browser-yearbook-artwork.mjs",
     "test:year:browser": "node tests/browser/browser-cinema-year.mjs",
     "test:premiere": "node tests/integration/site-premiere.mjs",
     "test:premiere:browser": "node tests/browser/browser-site-premiere.mjs",

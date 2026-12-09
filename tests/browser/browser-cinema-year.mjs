@@ -295,7 +295,9 @@ try {
         document.querySelector(".wshare-preview img")?.getAttribute("src") ||
         null,
     );
-    await share.getByRole("button", { name, exact: true }).click();
+    const choice = share.getByRole("button", { name, exact: true });
+    if (await choice.getAttribute("aria-pressed") === "true") return;
+    await choice.click();
     await page.waitForFunction((previous) => {
       const image = document.querySelector(".wshare-preview img");
       return (
@@ -336,6 +338,31 @@ try {
     .getByRole("button", { name: "Поделиться изображением", exact: true })
     .click();
   await share.getByRole("status").waitFor();
+  // Real preview blob is handed to the native share API, not a URL or a different render.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: ({files}) => files.length === 1 && files[0].type === 'image/png' });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({files}) => { window.yearbookShared = Array.from(new Uint8Array(await files[0].arrayBuffer())); } });
+  });
+  await share.getByRole('button', { name:'Поделиться изображением', exact:true }).click();
+  await page.waitForFunction(() => window.yearbookShared?.length > 0);
+  assert(await page.evaluate(async () => {
+    const preview = await (await fetch(document.querySelector('.wshare-preview img').src)).arrayBuffer();
+    return Array.from(new Uint8Array(preview)).every((byte,i) => byte === window.yearbookShared[i]) && preview.byteLength === window.yearbookShared.length;
+  }), 'Native share sends the exact preview PNG');
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', {configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}}));
+  await share.getByRole('button', {name:'Поделиться изображением',exact:true}).click();
+  assert.equal(await share.locator('.wshare-message').count(), 0, 'Cancelling native share is quiet');
+  for (const name of ['Послесвечение','Матине','Премьера']) await renderChoice(name);
+  const oldNamePreview = await share.locator('.wshare-preview img').getAttribute('src');
+  await share.getByRole('checkbox', {name:'Показывать моё имя на карточке'}).uncheck();
+  await page.waitForFunction(previous => document.querySelector('.wshare-preview img')?.getAttribute('src') !== previous && !!document.querySelector('.wshare-preview img'), oldNamePreview);
+  assert.equal(await share.getByRole('checkbox').isChecked(), false);
+  if (capture) {
+    await renderChoice(/Мой киногод/);
+    await renderChoice('История');
+    await share.locator('.wshare-body').evaluate(body => body.scrollTop = 0);
+    await page.screenshot({path:`${shots}/share-studio.png`});
+  }
   // Native focus containment, topmost Escape, trigger restoration and scroll unlock.
   await share.getByRole("button", { name: "Закрыть", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
@@ -410,6 +437,7 @@ try {
             ),
         index,
       );
+      if (capture && [390, 1440].includes(width)) await page.screenshot({path:`${shots}/chapter-${width}-${index}.png`});
       const geometry = await story.evaluate((root) => ({
         scroll: root.scrollWidth,
         width: root.clientWidth,
