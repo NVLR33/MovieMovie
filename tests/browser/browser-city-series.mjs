@@ -249,7 +249,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.mouse.move(0, 0);
-  await page.waitForTimeout(450);
+  await serial.evaluate(async (el) => { await Promise.all(el.getAnimations().map(animation => animation.finished)); });
   const idleShadow = await serial.evaluate(
     (el) => getComputedStyle(el).boxShadow,
   );
@@ -259,7 +259,11 @@ try {
       document.documentElement.dataset.seasonGlow = 'off';
     }, season);
     await serial.hover({ position: { x: 30, y: 40 } });
-    await page.waitForTimeout(500);
+    // Inspect the final halo, not an interpolated radius at an arbitrary time.
+    await page.waitForFunction(() => {
+      const card = document.querySelector('.film-grid .film-card:hover');
+      return card && getComputedStyle(card).boxShadow.includes('24px');
+    });
     const hover = await serial.evaluate((el) => {
       const surface = el.querySelector('.poster-wrap');
       const nodes = [
@@ -273,7 +277,9 @@ try {
           node.className,
           getComputedStyle(node).transform,
         ]),
-        stationary: nodes.every(
+        // Artwork/chips stay still; the card's new spotlight has a subtle lift.
+        subtleCard: (() => { const m = new DOMMatrix(getComputedStyle(el).transform); return m.a >= 1 && m.a <= 1.009 && m.d >= 1 && m.d <= 1.009 && Math.abs(m.m42) <= 2.01 && m.b === 0 && m.c === 0; })(),
+        stationary: nodes.slice(1).every(
           (node) =>
             new DOMMatrix(getComputedStyle(node).transform).isIdentity,
         ),
@@ -291,7 +297,7 @@ try {
       };
     });
     assert(
-      hover.stationary && hover.unfiltered && hover.clean,
+      hover.subtleCard && hover.stationary && hover.unfiltered && hover.clean,
       `No old effects/${season}: ${JSON.stringify(hover)}`,
     );
     assert.notEqual(
