@@ -20,7 +20,7 @@
   opacity: 0.35;
   cursor: default;
 }
-.wr2-root :is(button, select):focus-visible {
+.wr2-root :is(button, select, summary):focus-visible {
   outline: 2px solid #edce98;
   outline-offset: 4px;
 }
@@ -135,18 +135,88 @@
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse at 25% 30%, #16555444, transparent 50%),
-    radial-gradient(ellipse at 70% 65%, #b35c1740, transparent 55%);
-  filter: blur(30px);
+    radial-gradient(
+      ellipse at 50% 50%,
+      color-mix(in srgb, var(--wr-party-backdrop) 25%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 80% 80%,
+      color-mix(in srgb, var(--wr-party-color) 12%, transparent),
+      transparent 50%
+    );
+  transition: background 0.35s ease;
 }
-.wr2-tone-first .wr2-aurora {
-  background: radial-gradient(ellipse at 65% 45%, #922cd355, transparent 60%);
+.wr2-card-image {
+  animation: wr2-reveal 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.wr2-tone-genres .wr2-aurora {
-  background: radial-gradient(ellipse at 45% 50%, #1a7c604d, transparent 60%);
+.wr2-tone-intro .wr2-card-image,
+.wr2-tone-challenges .wr2-card-image {
+  animation-name: wr2-pop;
 }
-.wr2-tone-months .wr2-aurora {
-  background: radial-gradient(ellipse at 45% 50%, #34579255, transparent 60%);
+.wr2-tone-first .wr2-card-image {
+  animation-name: wr2-develop;
+  animation-duration: 0.55s;
+}
+.wr2-method {
+  width: 100%;
+  text-align: center;
+  color: #d4c6bc;
+  font-size: 10px;
+}
+.wr2-method summary {
+  cursor: pointer;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1px dashed #ffffff40;
+  list-style: none;
+}
+.wr2-method summary::-webkit-details-marker {
+  display: none;
+}
+.wr2-method[open] {
+  background: #211f26;
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  padding: 4px 12px;
+}
+.wr2-method p {
+  margin: 6px 0;
+  max-height: min(100px, 15dvh);
+  overflow: auto;
+  line-height: 1.6;
+  font-size: 11px;
+}
+@keyframes wr2-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes wr2-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes wr2-develop {
+  from {
+    opacity: 0;
+    filter: brightness(1.7);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
 }
 .wr2-stage {
   display: flex;

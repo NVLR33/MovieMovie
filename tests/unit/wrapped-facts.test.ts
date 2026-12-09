@@ -33,6 +33,14 @@ test("Wrapped derives chronological first mark and counts marks, not episodes", 
   assert.equal(result.standaloneMarks, 1);
   assert.equal(result.episodicMarks, 2);
   assert.deepEqual(
+    result.standalonePosters?.map((item) => item.id),
+    [1],
+  );
+  assert.deepEqual(
+    result.episodicPosters?.map((item) => item.id),
+    [2],
+  );
+  assert.deepEqual(
     result.topTime.map((item) => [item.id, item.minutes]),
     [
       [2, 900],
@@ -84,6 +92,8 @@ test("Wrapped empty history has no first watch or invented top and tops stop at 
     firstWatch: null,
     standaloneMarks: 0,
     episodicMarks: 0,
+    standalonePosters: [],
+    episodicPosters: [],
     topRated: [],
     topTime: [],
     completedChallenges: [],

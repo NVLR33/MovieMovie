@@ -27,7 +27,7 @@ import {
   type YearbookCard,
   type YearbookTheme,
 } from "@/lib/yearbook-artwork";
-import { cinemaYearCard } from "@/lib/cinema-year";
+import { cinemaYearCard, CINEMA_YEAR_CHAPTERS } from "@/lib/cinema-year";
 import { trapDialogFocus } from "@/lib/dialog-focus";
 import type { WrappedData } from "./wrapped-experience";
 
@@ -60,13 +60,14 @@ const CARDS = YEARBOOK_CARDS.map((item) => ({
     first: ImageIcon,
     watches: Clapperboard,
     months: Clock3,
+    runtime: Clock3,
   }[item.id],
 }));
 
 export default function WrappedShare({
   data,
   onClose,
-  initialSlide = 8,
+  initialSlide = CINEMA_YEAR_CHAPTERS.length - 1,
 }: Props) {
   const [format, setFormat] = useState<Format>("story");
   const [card, setCard] = useState<CardType>(() =>

@@ -12,6 +12,8 @@ export type WrappedFacts = {
   firstWatch: (WrappedTitle & { date: string; category: string }) | null;
   standaloneMarks: number;
   episodicMarks: number;
+  standalonePosters?: WrappedTitle[];
+  episodicPosters?: WrappedTitle[];
   topRated: (WrappedTitle & { rating: number })[];
   topTime: (WrappedTitle & { minutes: number })[];
   completedChallenges: { title: string; xp: number }[];
@@ -62,6 +64,14 @@ export function wrappedFacts(
       .length,
     episodicMarks: ordered.filter((item) => isWrappedSeries(item.category))
       .length,
+    standalonePosters: [...unique.values()]
+      .filter((item) => !isWrappedSeries(item.category))
+      .slice(0, 6)
+      .map(title),
+    episodicPosters: [...unique.values()]
+      .filter((item) => isWrappedSeries(item.category))
+      .slice(0, 6)
+      .map(title),
     topRated: ratings
       .filter((item) => unique.has(item.movieId))
       .sort((a, b) => b.value - a.value || a.movieId - b.movieId)

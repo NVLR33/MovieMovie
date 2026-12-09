@@ -120,6 +120,14 @@ try {
   assert.equal(actual.facts.standaloneMarks, 2);
   assert.equal(actual.facts.episodicMarks, 1);
   assert.deepEqual(
+    actual.facts.standalonePosters.map((item) => item.id),
+    [movies[0]],
+  );
+  assert.deepEqual(
+    actual.facts.episodicPosters.map((item) => item.id),
+    [movies[1]],
+  );
+  assert.deepEqual(
     actual.facts.topRated.map((item) => [item.id, item.rating]),
     [
       [movies[0], 8],
@@ -510,11 +518,11 @@ try {
       () => !!document.activeElement?.matches(".year-heading h1"),
     ),
   );
-  // All nine chapters are directly reachable and stay inside the viewport, including short screens.
+  // All ten chapters are directly reachable and stay inside the viewport, including short screens.
   for (const width of [320, 390, 760, 1000, 1440]) {
     await page.setViewportSize({ width, height: 740 });
     await openChapter(0);
-    for (let index = 0; index < 9; index++) {
+    for (let index = 0; index < 10; index++) {
       await story
         .locator(".ww-progress-item")
         .nth(index)
@@ -532,6 +540,7 @@ try {
                 "ww-genres",
                 "ww-first",
                 "ww-best",
+                "ww-runtime",
                 "ww-months",
                 "ww-challenges",
                 "ww-final",
@@ -558,7 +567,7 @@ try {
           ),
         };
       });
-      if (index === 8) {
+      if (index === 9) {
         assert(
           await story.evaluate((root) => {
             const nav = root
@@ -585,6 +594,40 @@ try {
         composition.actionsFit,
         `${width}: current-card actions visible below image`,
       );
+      // Methodology is available on demand, not printed as a disclaimer across the art.
+      if (width === 390 && [1, 2, 5, 6].includes(index)) {
+        const explanation = story.locator(".wr2-method");
+        await explanation.locator("summary").click();
+        assert(await explanation.locator("p").isVisible());
+        const unchanged = await story
+          .locator(".ww-progress-item[aria-current]")
+          .getAttribute("aria-label");
+        await page.keyboard.press("ArrowRight");
+        assert.equal(
+          await story
+            .locator(".ww-progress-item[aria-current]")
+            .getAttribute("aria-label"),
+          unchanged,
+          "Methodology keyboard interaction does not turn the story",
+        );
+        assert(
+          await story
+            .locator(".wr2-direct-actions")
+            .evaluate(
+              (actions) =>
+                actions.getBoundingClientRect().bottom <= innerHeight,
+            ),
+          "Open methodology preserves action visibility",
+        );
+        await explanation.locator("summary").click();
+      }
+      if (capture && width === 1440)
+        await page.waitForFunction(() =>
+          [...document.querySelectorAll("button.wr2-peek")].every((button) => {
+            const img = button.querySelector("img");
+            return img?.complete && img?.naturalWidth > 0;
+          }),
+        );
       if (capture && [390, 1440].includes(width))
         await page.screenshot({
           path: `${shots}/chapter-${width}-${index}.png`,
@@ -668,7 +711,7 @@ try {
             months: [
               12345, 9876, 2345, 789, 0, 55, 2000, 9999, 12, 7896, 34, 1234,
             ],
-            bestMonth: { name: "Сентябрь", count: 12345 },
+            bestMonth: { name: "Январь", count: 12345 },
             bestMovie: {
               ...actual.bestMovie,
               title:
@@ -696,7 +739,7 @@ try {
     ]) {
       await page.setViewportSize({ width, height });
       await openChapter(0);
-      for (let index = 0; index < 9; index++) {
+      for (let index = 0; index < 10; index++) {
         await story
           .locator(".ww-progress-item")
           .nth(index)
@@ -713,6 +756,7 @@ try {
                   "ww-genres",
                   "ww-first",
                   "ww-best",
+                  "ww-runtime",
                   "ww-months",
                   "ww-challenges",
                   "ww-final",
@@ -868,7 +912,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS cinema year: real UTC-scoped own data, repeated watches/episodic time/current ratings, year switching/empty/stale and error recovery; nine portrait story compositions ×5 widths; direct download/share byte equality, sparse/long fixtures ×4 sizes, final save action visible at 390×740, keyboard and nested modal focus/Escape; real PNG downloads in all three formats/all card previews; 5 themes ×8 entrance widths; guest privacy; no watches, XP or popcorn mutations.",
+    "PASS cinema year: real UTC-scoped own data, repeated watches/episodic time/current ratings, year switching/empty/stale and error recovery; ten celebration story compositions ×5 widths; direct download/share byte equality, sparse/long fixtures ×4 sizes, final save action visible at 390×740, keyboard and nested modal focus/Escape; real PNG downloads in all three formats/all card previews; 5 themes ×8 entrance widths; guest privacy; no watches, XP or popcorn mutations.",
   );
   await context.close();
   await peer.close();

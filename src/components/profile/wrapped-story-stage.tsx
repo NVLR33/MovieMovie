@@ -1,7 +1,7 @@
 /* Blob URLs are already-rendered local PNGs; next/image cannot optimize them. */
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type CSSProperties } from "react";
 import {
   ArrowDownToLine,
   Loader2,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { WrappedData } from "./wrapped-experience";
 import { CINEMA_YEAR_CHAPTERS, cinemaYearCard } from "@/lib/cinema-year";
+import { yearbookDirection, YEARBOOK_METHODS } from "@/lib/yearbook-direction";
 import { renderYearbookArtwork } from "@/lib/yearbook-artwork";
 
 type Artwork = { blob: Blob; missing: string[] };
@@ -136,6 +137,12 @@ export default function WrappedStoryStage({
   const setMessage = (text: string) => setFeedback({ step, text });
   const active = useArtwork(data, step, revision),
     chapter = CINEMA_YEAR_CHAPTERS[step];
+  const card = cinemaYearCard(step);
+  const direction = yearbookDirection(
+    cinemaYearCard(step),
+    "premiere",
+    data.topGenres[0]?.name || "",
+  );
   function download() {
     if (!active?.art) return;
     const url = URL.createObjectURL(active.art.blob);
@@ -173,7 +180,15 @@ export default function WrappedStoryStage({
     }
   }
   return (
-    <div className={`wr2-experience wr2-tone-${chapter.icon}`}>
+    <div
+      className={`wr2-experience wr2-tone-${chapter.icon}`}
+      style={
+        {
+          "--wr-party-color": direction.accent,
+          "--wr-party-backdrop": direction.background,
+        } as CSSProperties
+      }
+    >
       <div className="wr2-aurora" aria-hidden="true" />
       <div className="ww-stage wr2-stage">
         <Peek data={data} step={step - 1} onSelect={() => onStep(step - 1)} />
@@ -187,6 +202,7 @@ export default function WrappedStoryStage({
           </h2>
           {active?.url ? (
             <img
+              key={active.url}
               className="wr2-card-image"
               src={active.url}
               alt={`Карточка «${chapter.title}» за ${data.year} год`}
@@ -224,14 +240,14 @@ export default function WrappedStoryStage({
               длительности каталога, не таймер просмотра. Оценки — текущие на
               материалах выбранного года.
             </p>
-            {step === 2 && data.facts && (
+            {card === "watches" && data.facts && (
               <p>
                 Отметок отдельных историй: {data.facts.standaloneMarks}. Отметок
                 сериальных материалов: {data.facts.episodicMarks}. Это отметки
                 материалов, не число эпизодов.
               </p>
             )}
-            {step === 3 && (
+            {card === "genre" && (
               <ol>
                 {data.topGenres.slice(0, 4).map((genre) => (
                   <li key={genre.name}>
@@ -240,7 +256,7 @@ export default function WrappedStoryStage({
                 ))}
               </ol>
             )}
-            {step === 4 && data.facts?.firstWatch && (
+            {card === "first" && data.facts?.firstWatch && (
               <p>
                 Первая отметка: {data.facts.firstWatch.title},{" "}
                 {new Date(data.facts.firstWatch.date).toLocaleDateString(
@@ -249,16 +265,25 @@ export default function WrappedStoryStage({
                 )}
               </p>
             )}
-            {step === 5 && (
+            {card === "movie" && (
               <>
-                <h3>По оценкам</h3>
+                <h3>Твой пьедестал по оценкам</h3>
                 <ol>
-                  {data.facts?.topRated.map((item) => (
-                    <li key={item.id}>
-                      {item.title}: {item.rating}
-                    </li>
-                  ))}
+                  {(
+                    data.facts?.topRated ||
+                    (data.bestMovie ? [data.bestMovie] : [])
+                  )
+                    .slice(0, 3)
+                    .map((item) => (
+                      <li key={item.id}>
+                        {item.title}: {item.rating}
+                      </li>
+                    ))}
                 </ol>
+              </>
+            )}
+            {card === "runtime" && (
+              <>
                 <h3>По времени каталога</h3>
                 <ol>
                   {data.facts?.topTime.map((item) => (
@@ -269,8 +294,10 @@ export default function WrappedStoryStage({
                 </ol>
               </>
             )}
-            {step === 6 && <p>Отметки по месяцам: {data.months.join(", ")}</p>}
-            {step === 7 && (
+            {card === "months" && (
+              <p>Отметки по месяцам: {data.months.join(", ")}</p>
+            )}
+            {card === "achievements" && (
               <p>
                 Челленджей: {data.challengesCompleted}. Получено XP:{" "}
                 {data.challengeXP}.{" "}
@@ -309,6 +336,10 @@ export default function WrappedStoryStage({
             </button>
           )}
         </div>
+        <details key={step} className="wr2-method">
+          <summary tabIndex={0}>Как считали</summary>
+          <p>{YEARBOOK_METHODS[cinemaYearCard(step)]}</p>
+        </details>
         {active?.art?.missing.length ? (
           <p className="wr2-notice" role="status">
             Не загрузились постеры: {active.art.missing.join(", ")}. Названия
@@ -320,7 +351,7 @@ export default function WrappedStoryStage({
             {message}
           </p>
         )}
-        {step === 8 && (
+        {card === "summary" && (
           <div className="ww-final-actions wr2-final-actions">
             <button onClick={() => onStep(0)}>Ещё раз</button>
             <button onClick={onClose}>Завершить</button>

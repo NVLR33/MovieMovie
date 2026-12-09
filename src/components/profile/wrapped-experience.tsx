@@ -90,7 +90,7 @@ type Props = {
   onYearChange?: (year: number) => void;
 };
 
-const TOTAL_SLIDES = 9;
+const TOTAL_SLIDES = CINEMA_YEAR_CHAPTERS.length;
 
 export default function WrappedExperience({
   onClose,
@@ -199,7 +199,9 @@ export default function WrappedExperience({
         return;
       if (
         event.target instanceof HTMLElement &&
-        event.target.closest('select,input,textarea,[contenteditable="true"]')
+        event.target.closest(
+          'select,input,textarea,summary,[contenteditable="true"]',
+        )
       )
         return;
       if (event.key === "ArrowRight") {
@@ -235,7 +237,7 @@ export default function WrappedExperience({
     touchStart.current = null;
     if (
       event.target instanceof Element &&
-      event.target.closest("button,select,input,a")
+      event.target.closest("button,select,input,a,details")
     )
       return;
     const touch = event.touches[0];

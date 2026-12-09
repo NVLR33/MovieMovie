@@ -169,7 +169,7 @@ try {
       .innerText(),
     /Проверка постера 5/,
   );
-  await hub.locator(".year-chapter").nth(8).click();
+  await hub.locator(".year-chapter").nth(9).click();
   await story.locator(".wr2-card-image").waitFor();
   await story.getByText(/Не загрузились постеры:/).waitFor();
   for (const [width, height] of [
@@ -278,7 +278,7 @@ try {
     const scale = height / 1920,
       left = (1080 - 1080 * scale) / 2;
     for (let i = 0; i < 5; i++)
-      for (const sourceY of [495, 745]) {
+      for (const sourceY of [750, 980]) {
         const x = Math.floor(left + (90 + i * 183 + 80) * scale),
           y = Math.floor(sourceY * scale),
           offset = (y * 1080 + x) * 3;

@@ -17,6 +17,7 @@ import {
   Sparkles,
   Star,
   Trophy,
+  type LucideIcon,
 } from "lucide-react";
 import WrappedExperience, { type WrappedData } from "./wrapped-experience";
 import WrappedShare from "./wrapped-share";
@@ -24,17 +25,19 @@ import MaterialCover from "../movie/material-cover";
 import { wrappedPosterSource } from "@/lib/wrapped-poster";
 import { CINEMA_YEAR_CHAPTERS, cinemaYears } from "@/lib/cinema-year";
 
-const icons = [
-  Clapperboard,
-  Clock3,
-  Film,
-  Sparkles,
-  Star,
-  Heart,
-  CalendarDays,
-  Trophy,
-  BookOpen,
-];
+const icons: Record<(typeof CINEMA_YEAR_CHAPTERS)[number]["icon"], LucideIcon> =
+  {
+    intro: Clapperboard,
+    time: Clock3,
+    watches: Film,
+    genres: Sparkles,
+    first: Star,
+    best: Heart,
+    runtime: Clock3,
+    months: CalendarDays,
+    challenges: Trophy,
+    final: BookOpen,
+  };
 const number = (value: number) => value.toLocaleString("ru-RU");
 export default function CinemaYear({ go }: { go: (path: string) => void }) {
   const [year, setYear] = useState(() => new Date().getUTCFullYear());
@@ -187,7 +190,8 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
                   </h2>
                   <p className="year-username">@{data.username}</p>
                   <p>
-                    Первый сеанс, личные топы, любимые жанры и наши челленджи. Девять карточек, которые можно сразу забрать в свою историю.
+                    Первый сеанс, личные топы, любимые жанры и наши челленджи.
+                    Десять карточек, которые можно сразу забрать в свою историю.
                   </p>
                   <div className="year-actions">
                     <button className="primary-btn" onClick={() => setStory(0)}>
@@ -196,7 +200,12 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
                     </button>
                     <button
                       className="outline-btn"
-                      onClick={() => setShare({ data, step: 8 })}
+                      onClick={() =>
+                        setShare({
+                          data,
+                          step: CINEMA_YEAR_CHAPTERS.length - 1,
+                        })
+                      }
                     >
                       <Share2 size={16} />
                       Создать карточку
@@ -289,7 +298,7 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
               </header>
               <div className="year-chapter-grid">
                 {CINEMA_YEAR_CHAPTERS.map((chapter, index) => {
-                  const Icon = icons[index];
+                  const Icon = icons[chapter.icon];
                   return (
                     <button
                       key={chapter.icon}
