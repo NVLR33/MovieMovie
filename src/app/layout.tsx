@@ -42,6 +42,7 @@ import '../styles/cinema-journeys.css';
 import '../components/pet/cinema-pet-workspace.css';
 import '../components/profile/cinema-year.css';
 import '../components/profile/cinema-year-story.css';
+import '../components/profile/cinema-year-atmosphere.css';
 import '../components/community/birthdays.css';
 import '../components/shell/site-premiere.css';
 import '../components/auth/account-methods.css';

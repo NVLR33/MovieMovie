@@ -1,5 +1,6 @@
 import type { WrappedData } from '@/components/profile/wrapped-experience';
 import { wrappedPosterSource } from './wrapped-poster';
+import { YEARBOOK_SCENERY } from './yearbook-scene';
 
 export const YEARBOOK_FORMATS = {
   story: { label: 'История', width: 1080, height: 1920 },
@@ -91,6 +92,32 @@ export async function renderYearbookArtwork(data: WrappedData, format: YearbookF
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas недоступен');
   ctx.fillStyle = palette.bg; ctx.fillRect(0, 0, W, H);
+  // Abstract local sets add depth without pretending to be frames from watched films.
+  if (theme === 'premiere') {
+    const scenery = await image(card === 'time' ? YEARBOOK_SCENERY.portal : YEARBOOK_SCENERY.reel);
+    if (scenery) {
+      const layer = document.createElement('canvas');
+      layer.width = W; layer.height = Math.ceil(W * 1.3 * 9 / 16);
+      const light = layer.getContext('2d');
+      if (light) {
+        light.drawImage(scenery, -W * .15, 0, W * 1.3, layer.height);
+        light.globalCompositeOperation = 'destination-in';
+        const fade = light.createLinearGradient(0,0,0,layer.height);
+        fade.addColorStop(0,'#0000'); fade.addColorStop(.18,'#000'); fade.addColorStop(.8,'#000'); fade.addColorStop(1,'#0000');
+        light.fillStyle = fade; light.fillRect(0,0,W,layer.height);
+        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .55;
+        ctx.drawImage(layer,0,H * .24); ctx.restore();
+      }
+    }
+  }
+
+  ctx.save(); ctx.globalAlpha = theme === 'premiere' ? .1 : .055;
+  ctx.strokeStyle = theme === 'premiere' ? '#c17bff' : palette.ink; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 72) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 72) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.fillStyle = palette.ink;
+  for (let y = 46; y < H - 46; y += 27) ctx.fillRect(W - 27, y, 4, 12);
+  ctx.restore();
   // Decorative shapes may bleed; all meaningful foreground remains in the safe area.
   ctx.save(); ctx.globalAlpha = .07; ctx.strokeStyle = palette.ink; ctx.lineWidth = 2;
   for (let r = 180; r < 900; r += 80) { ctx.beginPath(); ctx.arc(W + 70, H * .28, r, 0, Math.PI * 2); ctx.stroke(); }
