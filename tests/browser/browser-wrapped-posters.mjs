@@ -246,8 +246,15 @@ try {
     ['Пост', 'post', 1350],
     ['Квадрат', 'square', 1080],
   ]) {
-    await share.getByRole('button', { name: label, exact: true }).click();
-    await share.locator('.wshare-preview img').waitFor();
+    const choice = share.getByRole('button', { name: label, exact: true });
+    const previous = await share.locator('.wshare-preview img').getAttribute('src');
+    if (await choice.getAttribute('aria-pressed') !== 'true') {
+      await choice.click();
+      await page.waitForFunction(previous => {
+        const img = document.querySelector('.wshare-preview img');
+        return img?.getAttribute('src') !== previous && img?.complete && img?.naturalWidth > 0 && !document.querySelector('.wshare-primary').disabled;
+      }, previous);
+    }
     const download = page.waitForEvent('download');
     await share
       .getByRole('button', { name: 'Скачать PNG', exact: true })
@@ -257,12 +264,11 @@ try {
     assert.equal(png.readUInt32BE(16), 1080);
     assert.equal(png.readUInt32BE(20), height);
     const raw = await sharp(png).removeAlpha().raw().toBuffer();
-    const y =
-      height -
-      (format === 'story' ? 570 : format === 'square' ? 295 : 380) +
-      80;
+    const posterHeight = format === 'story' ? 320 : format === 'square' ? 176 : 220;
+    const posterTop = height - (format === 'story' ? 220 : 64) - posterHeight - 66;
+    const y = posterTop + 40;
     for (let i = 0; i < 5; i++) {
-      const x = Math.floor(85 + i * 184 + 80),
+      const x = Math.floor(72 + i * 189.6 + 80),
         offset = (y * 1080 + x) * 3;
       const actual = [...raw.subarray(offset, offset + 3)];
       const wanted = colors[i]
@@ -274,7 +280,7 @@ try {
         wanted,
         `${format}: actual exported cover ${i + 1}, not a placeholder`,
       );
-      const lowerY = y - 80 + (format === 'square' ? 190 : 275) - 20;
+      const lowerY = posterTop + posterHeight - 20;
       const lowerOffset = (lowerY * 1080 + x) * 3;
       assert.deepEqual(
         [...raw.subarray(lowerOffset, lowerOffset + 3)],
