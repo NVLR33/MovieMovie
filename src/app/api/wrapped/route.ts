@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { NextRequest, NextResponse } from "next/server";
+import { and, eq, gte, lt } from "drizzle-orm";
 
-import { db } from '@/db';
-import { getUser } from '@/lib/auth';
+import { db } from "@/db";
+import { getUser } from "@/lib/auth";
+import { wrappedFacts, wrappedMinutes } from "@/lib/wrapped-facts";
 
 import {
   watches,
@@ -10,30 +11,7 @@ import {
   ratings,
   challenges,
   challengeProgress,
-} from '@/db/schema';
-
-type WatchedMovie = {
-  movieId: number;
-  watchedAt: Date;
-  title: string;
-  poster: string;
-  genre: string;
-  category: string;
-  duration: number;
-  episodes: number | null;
-};
-
-function getMinutes(movie: WatchedMovie) {
-  const episodic = [
-    'Сериал',
-    'Мультсериал',
-    'Аниме-сериал',
-  ].includes(movie.category);
-
-  return episodic
-    ? movie.duration * (movie.episodes || 1)
-    : movie.duration;
-}
+} from "@/db/schema";
 
 export async function GET(request: NextRequest) {
   try {
@@ -41,16 +19,15 @@ export async function GET(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json(
-        { error: 'Необходима авторизация' },
-        { status: 401 }
+        { error: "Необходима авторизация" },
+        { status: 401 },
       );
     }
 
     const currentYear = new Date().getUTCFullYear();
 
     const requestedYear = Number(
-      request.nextUrl.searchParams.get('year') ||
-        currentYear
+      request.nextUrl.searchParams.get("year") || currentYear,
     );
 
     if (
@@ -58,19 +35,12 @@ export async function GET(request: NextRequest) {
       requestedYear < 2000 ||
       requestedYear > currentYear
     ) {
-      return NextResponse.json(
-        { error: 'Некорректный год' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Некорректный год" }, { status: 400 });
     }
 
-    const start = new Date(
-      Date.UTC(requestedYear, 0, 1)
-    );
+    const start = new Date(Date.UTC(requestedYear, 0, 1));
 
-    const end = new Date(
-      Date.UTC(requestedYear + 1, 0, 1)
-    );
+    const end = new Date(Date.UTC(requestedYear + 1, 0, 1));
 
     // Просмотры только выбранного года
     const watched = await db
@@ -86,27 +56,22 @@ export async function GET(request: NextRequest) {
         episodes: movies.episodes,
       })
       .from(watches)
-      .innerJoin(
-        movies,
-        eq(watches.movieId, movies.id)
-      )
+      .innerJoin(movies, eq(watches.movieId, movies.id))
       .where(
         and(
           eq(watches.userId, user.id),
           gte(watches.watchedAt, start),
-          lt(watches.watchedAt, end)
-        )
+          lt(watches.watchedAt, end),
+        ),
       );
 
     // Уникальные материалы
-    const uniqueMovieIds = new Set(
-      watched.map(w => w.movieId)
-    );
+    const uniqueMovieIds = new Set(watched.map((w) => w.movieId));
 
     // Общее время просмотра
     const totalMinutes = watched.reduce(
-      (sum, movie) => sum + getMinutes(movie),
-      0
+      (sum, movie) => sum + wrappedMinutes(movie),
+      0,
     );
 
     // Любимые жанры
@@ -115,21 +80,18 @@ export async function GET(request: NextRequest) {
     for (const movie of watched) {
       const genres = new Set(
         movie.genre
-          .split(',')
-          .map(g => g.trim())
-          .filter(Boolean)
+          .split(",")
+          .map((g) => g.trim())
+          .filter(Boolean),
       );
 
       for (const genre of genres) {
-        genreMap.set(
-          genre,
-          (genreMap.get(genre) || 0) + 1
-        );
+        genreMap.set(genre, (genreMap.get(genre) || 0) + 1);
       }
     }
 
     const topGenres = [...genreMap.entries()]
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru"))
       .slice(0, 5)
       .map(([name, count]) => ({
         name,
@@ -137,36 +99,29 @@ export async function GET(request: NextRequest) {
       }));
 
     // Активность по месяцам
-    const months = Array.from(
-      { length: 12 },
-      () => 0
-    );
+    const months = Array.from({ length: 12 }, () => 0);
 
     for (const movie of watched) {
-      const month = new Date(
-        movie.watchedAt
-      ).getUTCMonth();
+      const month = new Date(movie.watchedAt).getUTCMonth();
 
       months[month]++;
     }
 
-    const bestMonthIndex = months.indexOf(
-      Math.max(...months)
-    );
+    const bestMonthIndex = months.indexOf(Math.max(...months));
 
     const monthNames = [
-      'Январь',
-      'Февраль',
-      'Март',
-      'Апрель',
-      'Май',
-      'Июнь',
-      'Июль',
-      'Август',
-      'Сентябрь',
-      'Октябрь',
-      'Ноябрь',
-      'Декабрь',
+      "Январь",
+      "Февраль",
+      "Март",
+      "Апрель",
+      "Май",
+      "Июнь",
+      "Июль",
+      "Август",
+      "Сентябрь",
+      "Октябрь",
+      "Ноябрь",
+      "Декабрь",
     ];
 
     // Оценки просмотренных материалов
@@ -178,29 +133,25 @@ export async function GET(request: NextRequest) {
       .from(ratings)
       .where(eq(ratings.userId, user.id));
 
-    const yearRatings = userRatings.filter(
-      rating => uniqueMovieIds.has(rating.movieId)
+    const yearRatings = userRatings.filter((rating) =>
+      uniqueMovieIds.has(rating.movieId),
     );
 
     const averageRating = yearRatings.length
       ? Number(
           (
-            yearRatings.reduce(
-              (sum, rating) => sum + rating.value,
-              0
-            ) / yearRatings.length
-          ).toFixed(1)
+            yearRatings.reduce((sum, rating) => sum + rating.value, 0) /
+            yearRatings.length
+          ).toFixed(1),
         )
       : null;
 
     const bestRating = [...yearRatings].sort(
-      (a, b) => b.value - a.value
+      (a, b) => b.value - a.value || a.movieId - b.movieId,
     )[0];
 
     const bestMovie = bestRating
-      ? watched.find(
-          movie => movie.movieId === bestRating.movieId
-        )
+      ? watched.find((movie) => movie.movieId === bestRating.movieId)
       : null;
 
     // Выполненные челленджи выбранного года
@@ -212,86 +163,92 @@ export async function GET(request: NextRequest) {
         xpReward: challenges.xpReward,
       })
       .from(challengeProgress)
-      .innerJoin(
-        challenges,
-        eq(challengeProgress.challengeId, challenges.id)
-      )
+      .innerJoin(challenges, eq(challengeProgress.challengeId, challenges.id))
       .where(
         and(
           eq(challengeProgress.userId, user.id),
           eq(challengeProgress.year, requestedYear),
-          eq(challengeProgress.rewardClaimed, true)
-        )
+          eq(challengeProgress.rewardClaimed, true),
+        ),
       );
 
     const challengeXP = completedChallenges.reduce(
       (sum, challenge) => sum + challenge.xpReward,
-      0
+      0,
     );
+
+    watched.sort(
+      (a, b) =>
+        new Date(a.watchedAt).getTime() - new Date(b.watchedAt).getTime() ||
+        a.movieId - b.movieId,
+    );
+    completedChallenges.sort((a, b) => a.id - b.id);
 
     // Постеры для оформления Wrapped
     const posters = [
       ...new Map(
-        watched.map(movie => [
+        watched.map((movie) => [
           movie.movieId,
           {
             id: movie.movieId,
             title: movie.title,
             poster: movie.poster,
           },
-        ])
+        ]),
       ).values(),
     ].slice(0, 12);
 
-    return NextResponse.json({
-      year: requestedYear,
-      username: user.username,
+    return NextResponse.json(
+      {
+        year: requestedYear,
+        username: user.username,
 
-      watches: watched.length,
-      uniqueMovies: uniqueMovieIds.size,
+        watches: watched.length,
+        uniqueMovies: uniqueMovieIds.size,
 
-      minutes: totalMinutes,
-      hours: Math.floor(totalMinutes / 60),
-      days: Number(
-        (totalMinutes / 1440).toFixed(1)
-      ),
+        minutes: totalMinutes,
+        hours: Math.floor(totalMinutes / 60),
+        days: Number((totalMinutes / 1440).toFixed(1)),
 
-      topGenres,
+        topGenres,
 
-      months,
+        months,
 
-      bestMonth: watched.length
-        ? {
-            name: monthNames[bestMonthIndex],
-            count: months[bestMonthIndex],
-          }
-        : null,
+        bestMonth: watched.length
+          ? {
+              name: monthNames[bestMonthIndex],
+              count: months[bestMonthIndex],
+            }
+          : null,
 
-      averageRating,
-      ratingsCount: yearRatings.length,
+        averageRating,
+        ratingsCount: yearRatings.length,
 
-      bestMovie: bestMovie
-        ? {
-            id: bestMovie.movieId,
-            title: bestMovie.title,
-            poster: bestMovie.poster,
-            rating: bestRating.value,
-          }
-        : null,
+        bestMovie: bestMovie
+          ? {
+              id: bestMovie.movieId,
+              title: bestMovie.title,
+              poster: bestMovie.poster,
+              rating: bestRating.value,
+            }
+          : null,
 
-      challengesCompleted: completedChallenges.length,
-      challengeXP,
+        challengesCompleted: completedChallenges.length,
+        challengeXP,
 
-      posters,
+        posters,
+        facts: wrappedFacts(watched, yearRatings, completedChallenges),
 
-      hasData: watched.length > 0,
-    }, { headers: { 'Cache-Control': 'private, no-store' } });
+        hasData: watched.length > 0,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
-    console.error('Wrapped API error:', error);
+    console.error("Wrapped API error:", error);
 
     return NextResponse.json(
-      { error: 'Не удалось загрузить итоги года' },
-      { status: 500 }
+      { error: "Не удалось загрузить итоги года" },
+      { status: 500 },
     );
   }
 }

@@ -1,5 +1,6 @@
 "use client";
-import { cinemaYearSlides } from "./cinema-year-slides";
+import WrappedStoryStage from "./wrapped-story-stage";
+import type { WrappedFacts } from "@/lib/wrapped-facts";
 import {
   CINEMA_YEAR_CHAPTERS,
   cinemaYearStep,
@@ -18,7 +19,6 @@ import {
 import {
   Clapperboard,
   Film,
-  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -79,6 +79,7 @@ export type WrappedData = {
   posters: WrappedMovie[];
 
   hasData: boolean;
+  facts?: WrappedFacts;
 };
 
 type Props = {
@@ -273,7 +274,7 @@ export default function WrappedExperience({
     return (
       <dialog
         ref={dialogRef}
-        className="ww-root ww-cinema-story ww-poster-story"
+        className="ww-root ww-cinema-story wr2-root"
         aria-label="Мой киногод"
         onCancel={(event) => {
           event.preventDefault();
@@ -300,7 +301,7 @@ export default function WrappedExperience({
     return (
       <dialog
         ref={dialogRef}
-        className="ww-root ww-cinema-story ww-poster-story"
+        className="ww-root ww-cinema-story wr2-root"
         aria-label="Мой киногод"
         onCancel={(event) => {
           event.preventDefault();
@@ -337,7 +338,7 @@ export default function WrappedExperience({
     return (
       <dialog
         ref={dialogRef}
-        className="ww-root ww-cinema-story ww-poster-story"
+        className="ww-root ww-cinema-story wr2-root"
         aria-label="Мой киногод"
         onCancel={(event) => {
           event.preventDefault();
@@ -386,13 +387,6 @@ export default function WrappedExperience({
     );
   }
 
-  const slides = cinemaYearSlides(data, {
-    next,
-    replay: () => setStep(0),
-    close: onClose,
-    share: onShare ? () => onShare(data, step) : undefined,
-  });
-
   /* ============================================
      RENDER
   ============================================ */
@@ -400,7 +394,7 @@ export default function WrappedExperience({
   return (
     <dialog
       ref={dialogRef}
-      className="ww-root ww-cinema-story ww-poster-story"
+      className="ww-root ww-cinema-story wr2-root"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -479,61 +473,39 @@ export default function WrappedExperience({
         </div>
       </div>
 
-      {/* Slides */}
+      <WrappedStoryStage
+        key={data.year}
+        data={data}
+        step={step}
+        onStep={setStep}
+        onCustomize={onShare ? () => onShare(data, step) : undefined}
+        onClose={onClose}
+        navigation={
+          <div className="ww-navigation">
+            <button
+              onClick={previous}
+              disabled={step === 0}
+              aria-label="Предыдущий экран"
+            >
+              <ChevronLeft size={25} />
+            </button>
 
-      <div className="ww-stage">
-        <div className="ww-slide-animation" key={`${year}-${step}`}>
-          {slides[step]}
-        </div>
-      </div>
+            <span>
+              {String(step + 1).padStart(2, "0")}
+              <span className="ww-nav-divider">/</span>
+              {String(TOTAL_SLIDES).padStart(2, "0")}
+            </span>
 
-      {/* Navigation */}
-
-      <div className="ww-navigation">
-        <button
-          onClick={previous}
-          disabled={step === 0}
-          aria-label="Предыдущий экран"
-        >
-          <ChevronLeft size={25} />
-        </button>
-
-        <span>
-          {String(step + 1).padStart(2, "0")}
-          <span className="ww-nav-divider">/</span>
-          {String(TOTAL_SLIDES).padStart(2, "0")}
-        </span>
-
-        <button
-          onClick={next}
-          disabled={step === TOTAL_SLIDES - 1}
-          aria-label="Следующий экран"
-        >
-          <ChevronRight size={25} />
-        </button>
-      </div>
-
-      {/* Desktop navigation zones */}
-
-      {step > 0 && (
-        <button
-          className="ww-side-zone ww-side-left"
-          onClick={previous}
-          aria-label="Назад"
-        >
-          <ArrowLeft size={24} />
-        </button>
-      )}
-
-      {step < TOTAL_SLIDES - 1 && (
-        <button
-          className="ww-side-zone ww-side-right"
-          onClick={next}
-          aria-label="Далее"
-        >
-          <ArrowRight size={24} />
-        </button>
-      )}
+            <button
+              onClick={next}
+              disabled={step === TOTAL_SLIDES - 1}
+              aria-label="Следующий экран"
+            >
+              <ChevronRight size={25} />
+            </button>
+          </div>
+        }
+      />
     </dialog>
   );
 }

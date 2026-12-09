@@ -115,6 +115,24 @@ try {
   assert.equal(actual.hours, 7);
   assert.equal(actual.averageRating, 7);
   assert.equal(actual.bestMovie.id, movies[0]);
+  assert.equal(actual.facts.firstWatch.id, movies[0]);
+  assert.equal(actual.facts.firstWatch.date, `${year}-01-01T00:00:00.000Z`);
+  assert.equal(actual.facts.standaloneMarks, 2);
+  assert.equal(actual.facts.episodicMarks, 1);
+  assert.deepEqual(
+    actual.facts.topRated.map((item) => [item.id, item.rating]),
+    [
+      [movies[0], 8],
+      [movies[1], 6],
+    ],
+  );
+  assert.deepEqual(
+    actual.facts.topTime.map((item) => [item.id, item.minutes]),
+    [
+      [movies[0], 240],
+      [movies[1], 180],
+    ],
+  );
   assert.equal(actual.months[0], 2);
   assert.equal(actual.months[2], 1);
   assert.equal(
@@ -212,13 +230,8 @@ try {
   await page.unroute(`**/api/wrapped?year=${year - 1}`);
   const openChapter = async (index) => {
     await hub.locator(".year-chapter").nth(index).click();
-    await story.locator(".ww-slide").waitFor();
+    await story.locator(".wr2-card-image").waitFor();
   };
-  for (const name of ["film-orbit", "portal"]) {
-    const asset = await context.request.get(`${base}/yearbook/${name}.webp`);
-    assert.equal(asset.status(), 200);
-    assert.match(asset.headers()["content-type"], /image\/webp/);
-  }
   // Story errors can be retried without losing the year or closing the route.
   fail = true;
   await hub.locator(".year-chapter").nth(1).click();
@@ -335,7 +348,12 @@ try {
     assert.equal(png.readUInt32BE(16), width);
     assert.equal(png.readUInt32BE(20), height);
   }
-  for (const label of ["Мой киногод", "Мой жанр", "Фильм года", "Достижения"]) {
+  for (const label of [
+    "Мой киногод",
+    "Мой жанр",
+    "Личные топы",
+    "Достижения",
+  ]) {
     await renderChoice(new RegExp(label));
     await share.locator(".wshare-preview img").waitFor();
   }
@@ -432,6 +450,39 @@ try {
     ),
     "Создать карточку этой главы",
   );
+  // Direct actions use the exact currently displayed artwork, not the summary or a second render.
+  await story.locator(".wr2-card-image").waitFor();
+  const directDownload = page.waitForEvent("download");
+  await story.getByRole("button", { name: "Скачать", exact: true }).click();
+  const downloaded = await directDownload;
+  assert.match(downloaded.suggestedFilename(), /time-story\.png$/);
+  const directBytes = await readFile(await downloaded.path());
+  const visibleBytes = await page.evaluate(async () =>
+    Array.from(
+      new Uint8Array(
+        await (
+          await fetch(document.querySelector(".wr2-card-image").src)
+        ).arrayBuffer(),
+      ),
+    ),
+  );
+  assert.deepEqual(directBytes, Buffer.from(visibleBytes));
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async ({ files }) => {
+        window.directShared = Array.from(
+          new Uint8Array(await files[0].arrayBuffer()),
+        );
+      },
+    }),
+  );
+  await story.getByRole("button", { name: "Поделиться", exact: true }).click();
+  await page.waitForFunction(() => window.directShared?.length > 0);
+  assert.deepEqual(
+    await page.evaluate(() => window.directShared),
+    visibleBytes,
+  );
   await story
     .getByRole("combobox", { name: "Выбрать год", exact: true })
     .selectOption("2000");
@@ -479,7 +530,7 @@ try {
                 "ww-time",
                 "ww-watches",
                 "ww-genres",
-                "ww-ratings",
+                "ww-first",
                 "ww-best",
                 "ww-months",
                 "ww-challenges",
@@ -488,57 +539,52 @@ try {
             ),
         index,
       );
-      assert.equal(
-        await story.locator('.yba-set[aria-hidden="true"]').count(),
-        1,
-        "Decorative atmosphere is hidden from assistive technology",
-      );
-      assert.equal(
-        await story.locator(".yba-set :is(button,a,input,select)").count(),
-        0,
-        "Scenery cannot intercept navigation or focus",
-      );
-      if (index === 2)
-        assert.equal(
-          await story.locator(".yba-matrix-cells > i").count(),
-          48,
-          "Pictogram scale has 48 bounded cells",
-        );
-      if (width === 1440 && [2, 5].includes(index))
+      await story.locator(".wr2-card-image").waitFor();
+      const composition = await story.locator(".wr2-card").evaluate((card) => {
+        const r = card.getBoundingClientRect(),
+          img = card.querySelector("img");
+        const buttons = [
+          ...document.querySelectorAll(".wr2-direct-actions button"),
+        ].map((button) => button.getBoundingClientRect());
+        return {
+          ratio: r.width / r.height,
+          top: r.top,
+          bottom: r.bottom,
+          width: r.width,
+          height: r.height,
+          loaded: img.complete && img.naturalWidth === 1080,
+          actionsFit: buttons.every(
+            (b) => b.top >= r.bottom && b.bottom <= innerHeight,
+          ),
+        };
+      });
+      if (index === 8) {
         assert(
-          await story
-            .locator(".ww-slide")
-            .evaluate((slide) => slide.scrollHeight <= slide.clientHeight + 1),
-          `chapter ${index} main composition fits a normal desktop without clipping`,
-        );
-      const composition = [
-        ".ybs-poster-fan",
-        ".ybs-ticket",
-        ".ybs-contact-sheet",
-        ".ybs-orbit",
-        ".ybs-rating-seal",
-        ".ybs-marquee",
-        ".ybs-equalizer",
-        ".ybs-quest-pass",
-        ".ybs-ending-receipt",
-      ][index];
-      assert.equal(
-        await story.locator(composition).count(),
-        1,
-        `chapter ${index} has its own new composition`,
-      );
-      if (index === 8 && width === 390) {
-        assert(
-          await story.locator(".ww-final").evaluate((slide) => {
-            const action = slide
-              .querySelector(".ww-final-actions button")
-              .getBoundingClientRect();
-            const bounds = slide.getBoundingClientRect();
-            return action.top >= bounds.top && action.bottom <= bounds.bottom;
+          await story.evaluate((root) => {
+            const nav = root
+                .querySelector(".ww-navigation")
+                .getBoundingClientRect(),
+              dock = root
+                .querySelector(".wr2-direct-actions")
+                .getBoundingClientRect();
+            return innerWidth > 760 || nav.bottom <= dock.top;
           }),
-          "Final save action is visible without scrolling at 390×740",
+          "Final actions do not overlap mobile pagination",
         );
       }
+      assert(composition.loaded, "Portrait PNG has rendered");
+      assert(
+        Math.abs(composition.ratio - 9 / 16) < 0.01,
+        `${width}: true 9:16 portrait`,
+      );
+      assert(
+        composition.top >= 75 && composition.bottom <= 740,
+        `${width}: card fits viewport`,
+      );
+      assert(
+        composition.actionsFit,
+        `${width}: current-card actions visible below image`,
+      );
       if (capture && [390, 1440].includes(width))
         await page.screenshot({
           path: `${shots}/chapter-${width}-${index}.png`,
@@ -564,19 +610,10 @@ try {
         `${width}/chapter${index} offscreen controls`,
       );
     }
-    const finalActions = await story.locator(".ww-final").evaluate((slide) => {
-      slide.scrollTop = slide.scrollHeight;
-      const finish = slide
-        .querySelector(".ww-final-actions button:last-child")
-        .getBoundingClientRect();
-      const nav = document
-        .querySelector(".ww-navigation")
-        .getBoundingClientRect();
-      return { finish: finish.bottom, nav: nav.top };
-    });
     assert(
-      finalActions.finish <= finalActions.nav + 1,
-      `${width}/final actions must scroll clear of the fixed navigation`,
+      await story
+        .getByRole("button", { name: "Завершить", exact: true })
+        .isVisible(),
     );
     await page.keyboard.press("Escape");
     await story.waitFor({ state: "detached" });
@@ -593,6 +630,7 @@ try {
             hours: 0,
             days: 0,
             minutes: 0,
+            facts: undefined,
             posters: [],
             bestMovie: null,
             topGenres: [],
@@ -603,6 +641,24 @@ try {
           }
         : {
             ...actual,
+            facts: {
+              ...actual.facts,
+              firstWatch: {
+                ...actual.facts.firstWatch,
+                title: "ОченьДлинноеНазваниеБезПробелов".repeat(8),
+              },
+              topRated: actual.facts.topRated.map((item) => ({
+                ...item,
+                title: "Длинное название материала ".repeat(8),
+              })),
+              topTime: actual.facts.topTime.map((item) => ({
+                ...item,
+                title: "ОченьДлинноеНазваниеБезПробелов".repeat(8),
+              })),
+              completedChallenges: [
+                { title: "Длинный челлендж ".repeat(12), xp: 100 },
+              ],
+            },
             username: "ОченьДлинноеИмяБезПробелов".repeat(6),
             watches: 987654,
             uniqueMovies: 12345,
@@ -655,7 +711,7 @@ try {
                   "ww-time",
                   "ww-watches",
                   "ww-genres",
-                  "ww-ratings",
+                  "ww-first",
                   "ww-best",
                   "ww-months",
                   "ww-challenges",
@@ -664,6 +720,7 @@ try {
               ),
           index,
         );
+        await story.locator(".wr2-card-image").waitFor();
         const bounds = await story.locator(".ww-slide").evaluate((slide) => ({
           width: slide.clientWidth,
           scroll: slide.scrollWidth,
@@ -811,7 +868,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS cinema year: real UTC-scoped own data, repeated watches/episodic time/current ratings, year switching/empty/stale and error recovery; nine distinct story compositions ×5 widths, sparse/long fixtures ×4 sizes, final save action visible at 390×740, keyboard and nested modal focus/Escape; real PNG downloads in all three formats/all card previews; 5 themes ×8 entrance widths; guest privacy; no watches, XP or popcorn mutations.",
+    "PASS cinema year: real UTC-scoped own data, repeated watches/episodic time/current ratings, year switching/empty/stale and error recovery; nine portrait story compositions ×5 widths; direct download/share byte equality, sparse/long fixtures ×4 sizes, final save action visible at 390×740, keyboard and nested modal focus/Escape; real PNG downloads in all three formats/all card previews; 5 themes ×8 entrance widths; guest privacy; no watches, XP or popcorn mutations.",
   );
   await context.close();
   await peer.close();

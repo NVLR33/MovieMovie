@@ -28,17 +28,17 @@ test("chapter entry is bounded and finite without inventing extra slides", () =>
   assert.equal(cinemaYearStep(Infinity), 0);
   assert.equal(cinemaYearStep(3.9), 3);
 });
-test("share shortcut selects the matching existing card with a summary fallback", () => {
+test("every chapter exports its own matching artwork", () => {
   assert.deepEqual(
     Array.from({ length: 9 }, (_, index) => cinemaYearCard(index)),
     [
-      "summary",
+      "intro",
       "time",
-      "summary",
+      "watches",
       "genre",
-      "summary",
+      "first",
       "movie",
-      "summary",
+      "months",
       "achievements",
       "summary",
     ],

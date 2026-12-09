@@ -1,199 +1,735 @@
-import type { WrappedData } from '@/components/profile/wrapped-experience';
-import { wrappedPosterSource } from './wrapped-poster';
-import { YEARBOOK_SCENERY } from './yearbook-scene';
+import type { WrappedData } from "@/components/profile/wrapped-experience";
+import { wrappedPosterSource } from "./wrapped-poster";
+import type { WrappedTitle } from "./wrapped-facts";
 
 export const YEARBOOK_FORMATS = {
-  story: { label: 'История', width: 1080, height: 1920 },
-  post: { label: 'Публикация', width: 1080, height: 1350 },
-  square: { label: 'Квадрат', width: 1080, height: 1080 },
+  story: { label: "История", width: 1080, height: 1920 },
+  post: { label: "Публикация", width: 1080, height: 1350 },
+  square: { label: "Квадрат", width: 1080, height: 1080 },
 } as const;
 export type YearbookFormat = keyof typeof YEARBOOK_FORMATS;
-export type YearbookCard = 'summary' | 'time' | 'genre' | 'movie' | 'achievements';
+export type YearbookCard =
+  | "intro"
+  | "first"
+  | "time"
+  | "watches"
+  | "genre"
+  | "movie"
+  | "months"
+  | "achievements"
+  | "summary";
 export const YEARBOOK_THEMES = [
-  { id: 'premiere', label: 'Премьера', bg: '#191923', ink: '#faf8ee', muted: '#c0bdcf', accent: '#dcff7d', panel: '#30303e', sticker: '#c3afff', stickerInk: '#231b36' },
-  { id: 'afterglow', label: 'Послесвечение', bg: '#e5d9ff', ink: '#282138', muted: '#625175', accent: '#282138', panel: '#f2eaff', sticker: '#ff9d79', stickerInk: '#382418' },
-  { id: 'matinee', label: 'Матине', bg: '#f9a77e', ink: '#2c211f', muted: '#694c42', accent: '#2c211f', panel: '#ffd0ac', sticker: '#dcff7d', stickerInk: '#2a3219' },
+  {
+    id: "premiere",
+    label: "Премьера",
+    bg: "#080a0e",
+    ink: "#fff9ee",
+    accent: "#ff9a45",
+    sticker: "#75e4d1",
+  },
+  {
+    id: "afterglow",
+    label: "Послесвечение",
+    bg: "#10091b",
+    ink: "#fff5ff",
+    accent: "#d163ff",
+    sticker: "#ff9bc9",
+  },
+  {
+    id: "matinee",
+    label: "Матине",
+    bg: "#051714",
+    ink: "#ecfff9",
+    accent: "#9ef2a2",
+    sticker: "#51bceb",
+  },
 ] as const;
-export type YearbookTheme = (typeof YEARBOOK_THEMES)[number]['id'];
+export type YearbookTheme = (typeof YEARBOOK_THEMES)[number]["id"];
 export function yearbookSafeArea(format: YearbookFormat) {
   const { width, height } = YEARBOOK_FORMATS[format];
-  return { width, height, left: 72, right: width - 72, top: format === 'story' ? 190 : 64, bottom: height - (format === 'story' ? 220 : 64) };
+  return {
+    width,
+    height,
+    left: 72,
+    right: 1008,
+    top: format === "story" ? 190 : 64,
+    bottom: height - (format === "story" ? 220 : 64),
+  };
 }
-
-const number = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
-const font = (size: number, weight = 800) => `${weight} ${size}px "Unbounded Variable", "Golos Text Variable", Arial, sans-serif`;
-function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string, r = 28) {
-  ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+export const YEARBOOK_CARDS: { id: YearbookCard; label: string }[] = [
+  { id: "intro", label: "Твой киногод" },
+  { id: "time", label: "Время в кино" },
+  { id: "watches", label: "Масштаб года" },
+  { id: "genre", label: "Мой жанр" },
+  { id: "first", label: "Первый сеанс" },
+  { id: "movie", label: "Личные топы" },
+  { id: "months", label: "Ритм года" },
+  { id: "achievements", label: "Достижения" },
+  { id: "summary", label: "Мой киногод" },
+];
+const n = (value: number) =>
+  value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+const display = (size: number, weight = 700) =>
+  `${weight} ${size}px "Unbounded Variable",sans-serif`;
+const body = (size: number, weight = 500) =>
+  `${weight} ${size}px "Golos Text Variable",sans-serif`;
+type Ctx = CanvasRenderingContext2D;
+function rect(
+  c: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  r = 0,
+) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
 }
-function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, color: string, maxWidth = 936, weight = 800) {
-  ctx.font = font(size, weight);
-  while (size > 14 && ctx.measureText(value).width > maxWidth) { size -= 1; ctx.font = font(size, weight); }
-  while (value.length && ctx.measureText(value).width > maxWidth) value = value.slice(0, -2) + '…';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color; ctx.fillText(value, x, y);
+function text(
+  c: Ctx,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  width = 900,
+  align: CanvasTextAlign = "center",
+  face = display,
+) {
+  c.font = face(size);
+  while (size > 16 && c.measureText(value).width > width) c.font = face(--size);
+  while (value.length > 1 && c.measureText(value).width > width)
+    value = value.slice(0, -2) + "…";
+  c.textAlign = align;
+  c.textBaseline = "alphabetic";
+  c.fillStyle = color;
+  c.fillText(value, x, y);
 }
-function lines(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, width: number, size: number, color: string, count = 2) {
-  ctx.font = font(size, 600); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = color;
-  const result: string[] = []; let line = '';
-  // Wrap at word boundaries; exceptionally long unbroken names still fit.
+function lines(
+  c: Ctx,
+  value: string,
+  x: number,
+  y: number,
+  width: number,
+  size: number,
+  color: string,
+  max = 3,
+  align: CanvasTextAlign = "center",
+  face = body,
+) {
+  c.font = face(size);
+  const rows: string[] = [];
+  let line = "";
   for (const word of value.trim().split(/\s+/)) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (ctx.measureText(candidate).width <= width) { line = candidate; continue; }
-    if (line) result.push(line.trim());
-    line = '';
-    for (const c of Array.from(word)) {
-      if (line && ctx.measureText(line + c).width > width) { result.push(line); line = ''; }
-      line += c;
+    const next = line ? `${line} ${word}` : word;
+    if (c.measureText(next).width <= width) {
+      line = next;
+      continue;
     }
-  }
-  if (line) result.push(line.trim());
-  result.slice(0, count).forEach((row, index) => {
-    if (index === count - 1 && result.length > count) {
-      while (row.length && ctx.measureText(row + '…').width > width) row = row.slice(0, -1);
-      row += '…';
-    }
-    ctx.fillText(row, x, y + index * size * 1.35);
-  });
-}
-function burst(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, fill: string) {
-  ctx.save(); ctx.translate(x, y); ctx.fillStyle = fill; ctx.beginPath();
-  for (let i = 0; i < 32; i++) { const angle = i * Math.PI / 16, r = i % 2 ? radius * .66 : radius; ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r); }
-  ctx.closePath(); ctx.fill(); ctx.restore();
-}
-async function image(src: string): Promise<HTMLImageElement | null> {
-  if (!src) return null;
-  return new Promise(resolve => {
-    const img = new Image(); let done = false;
-    const finish = (result: HTMLImageElement | null) => { if (done) return; done = true; clearTimeout(timer); img.onload = null; img.onerror = null; resolve(result); };
-    const timer = setTimeout(() => { finish(null); img.src = ''; }, 10000);
-    img.onload = () => finish(img.naturalWidth && img.naturalHeight ? img : null); img.onerror = () => finish(null);
-    img.referrerPolicy = 'no-referrer'; img.src = src;
-  });
-}
-function poster(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, title: string, x: number, y: number, w: number, h: number, fill: string, ink: string) {
-  ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.clip();
-  if (img) {
-    const ratio = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * ratio, ih = img.naturalHeight * ratio;
-    ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
-  } else {
-    ctx.fillStyle = fill; ctx.fillRect(x, y, w, h);
-    lines(ctx, title, x + 16, y + h * .43, w - 32, Math.min(24, w / 7), ink, 3);
-  }
-  ctx.restore();
-}
-
-/** One composition generates both the preview and the downloadable/shareable PNG.
- * Story foreground stays clear of typical social-app top/bottom chrome. */
-export async function renderYearbookArtwork(data: WrappedData, format: YearbookFormat, card: YearbookCard, theme: YearbookTheme, showName: boolean, missing: string[]): Promise<Blob> {
-  await document.fonts.ready;
-  await document.fonts.load('800 48px "Unbounded Variable"', 'Твой киногод moviemovie 2026').catch(() => []);
-  const palette = YEARBOOK_THEMES.find(item => item.id === theme) ?? YEARBOOK_THEMES[0];
-  const { width: W, height: H, left: M, right, top, bottom } = yearbookSafeArea(format);
-  const square = format === 'square', story = format === 'story';
-  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas недоступен');
-  ctx.fillStyle = palette.bg; ctx.fillRect(0, 0, W, H);
-  // Abstract local sets add depth without pretending to be frames from watched films.
-  if (theme === 'premiere') {
-    const scenery = await image(card === 'time' ? YEARBOOK_SCENERY.portal : YEARBOOK_SCENERY.reel);
-    if (scenery) {
-      const layer = document.createElement('canvas');
-      layer.width = W; layer.height = Math.ceil(W * 1.3 * 9 / 16);
-      const light = layer.getContext('2d');
-      if (light) {
-        light.drawImage(scenery, -W * .15, 0, W * 1.3, layer.height);
-        light.globalCompositeOperation = 'destination-in';
-        const fade = light.createLinearGradient(0,0,0,layer.height);
-        fade.addColorStop(0,'#0000'); fade.addColorStop(.18,'#000'); fade.addColorStop(.8,'#000'); fade.addColorStop(1,'#0000');
-        light.fillStyle = fade; light.fillRect(0,0,W,layer.height);
-        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .55;
-        ctx.drawImage(layer,0,H * .24); ctx.restore();
+    if (line) rows.push(line);
+    line = "";
+    for (const char of Array.from(word)) {
+      if (line && c.measureText(line + char).width > width) {
+        rows.push(line);
+        line = "";
       }
+      line += char;
     }
   }
-
-  ctx.save(); ctx.globalAlpha = theme === 'premiere' ? .1 : .055;
-  ctx.strokeStyle = theme === 'premiere' ? '#c17bff' : palette.ink; ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += 72) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
-  for (let y = 0; y < H; y += 72) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
-  ctx.fillStyle = palette.ink;
-  for (let y = 46; y < H - 46; y += 27) ctx.fillRect(W - 27, y, 4, 12);
-  ctx.restore();
-  // Decorative shapes may bleed; all meaningful foreground remains in the safe area.
-  ctx.save(); ctx.globalAlpha = .07; ctx.strokeStyle = palette.ink; ctx.lineWidth = 2;
-  for (let r = 180; r < 900; r += 80) { ctx.beginPath(); ctx.arc(W + 70, H * .28, r, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.restore();
-  text(ctx, 'moviemovie', M, top + 29, 27, palette.ink, 400);
-  box(ctx, right - 174, top, 174, 44, palette.sticker, 22);
-  text(ctx, `КИНОГОД ${data.year}`, right - 158, top + 28, 16, palette.stickerInk, 144);
-  const C = top + 100;
-  if (card === 'summary') {
-    text(ctx, 'ТВОЙ ГОД.', M, C + 62, square ? 70 : 88, palette.ink);
-    text(ctx, 'ТВОЁ КИНО.', M, C + 150, square ? 70 : 88, palette.accent);
-    if (showName) text(ctx, `@${data.username}`, M, C + 200, 25, palette.muted);
-    const y = C + (story ? 280 : 244), gap = 18, w = (right - M - gap) / 2, h = square ? 134 : 160;
-    for (const [index, value, label] of [[0, data.watches, 'ПРОСМОТРОВ'], [1, data.hours, 'ЧАСОВ КИНО']] as const) {
-      const x = M + index * (w + gap); box(ctx, x, y, w, h, index ? palette.sticker : palette.panel);
-      text(ctx, number(value), x + 26, y + h * .58, 64, index ? palette.stickerInk : palette.ink, w - 52);
-      text(ctx, label, x + 26, y + h - 22, 17, index ? palette.stickerInk : palette.muted, w - 52);
+  if (line) rows.push(line);
+  rows.slice(0, max).forEach((row, index) => {
+    if (index === max - 1 && rows.length > max) {
+      while (row && c.measureText(row + "…").width > width)
+        row = row.slice(0, -1);
+      row += "…";
     }
-    const gy = y + h + (story ? 100 : 56);
-    text(ctx, 'ЖАНР, К КОТОРОМУ ТЯНУЛО', M, gy, 17, palette.muted);
-    lines(ctx, data.topGenres[0]?.name || 'Без любимого жанра', M, gy + 54, right - M, 38, palette.accent);
-    if (story) {
-      const ty = C + 735;
-      box(ctx, M, ty, right - M, 146, palette.panel);
-      text(ctx, number(data.uniqueMovies), M + 28, ty + 65, 44, palette.ink, 400);
-      text(ctx, 'УНИКАЛЬНЫХ ИСТОРИЙ', M + 28, ty + 111, 16, palette.muted, 400);
-      text(ctx, data.averageRating === null ? '—' : `★ ${number(data.averageRating)}`, M + 510, ty + 65, 44, palette.sticker, 380);
-      text(ctx, 'СРЕДНЯЯ ОЦЕНКА', M + 510, ty + 111, 16, palette.muted, 380);
+    text(c, row, x, y + index * size * 1.27, size, color, width, align, face);
+  });
+}
+function numeral(
+  c: Ctx,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  width = 850,
+  metallic = false,
+) {
+  c.save();
+  c.font = `500 ${size}px "Rubik Variable",sans-serif`;
+  const scale = Math.min(0.66, width / Math.max(1, c.measureText(value).width));
+  c.translate(x, y);
+  c.scale(scale, 1);
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  if (metallic) {
+    for (let depth = 30; depth > 0; depth--) {
+      c.fillStyle = depth % 5 === 0 ? "#522e1e" : "#95542e";
+      c.fillText(value, depth, depth * 0.8);
     }
-    const ph = story ? 320 : square ? 176 : 220, py = bottom - ph - 66, pw = (right - M - 48) / 5;
-    const movies = data.posters.slice(0, 5);
-    const images = await Promise.all(movies.map(async movie => { const img = await image(wrappedPosterSource(movie)); if (!img) missing.push(movie.title); return img; }));
-    movies.forEach((movie, index) => poster(ctx, images[index], movie.title, M + index * (pw + 12), py, pw, ph, palette.panel, palette.ink));
-  } else if (card === 'time') {
-    text(ctx, 'ВРЕМЯ В ДРУГИХ МИРАХ', M, C + 50, 28, palette.muted);
-    text(ctx, number(data.hours), M - 5, C + (square ? 260 : 350), story ? 280 : 220, palette.accent);
-    text(ctx, 'ЧАСОВ КИНО', M, C + (square ? 335 : 440), 57, palette.ink);
-    const y = bottom - (square ? 230 : 365);
-    box(ctx, M, y, right - M, square ? 150 : 230, palette.sticker);
-    text(ctx, `${number(data.minutes)} минут историй`, M + 32, y + 65, 35, palette.stickerInk, right - M - 64);
-    lines(ctx, `По хронометражу каталога. Примерно ${number(data.days)} суток экранных миров.`, M + 32, y + 112, right - M - 64, 21, palette.stickerInk, 2);
-  } else if (card === 'genre') {
-    text(ctx, 'У ТВОЕГО КИНО', M, C + 46, 45, palette.ink);
-    text(ctx, 'ЕСТЬ ХАРАКТЕР.', M, C + 112, 59, palette.accent);
-    const genres = data.topGenres.slice(0, 5), max = Math.max(...genres.map(item => item.count), 1);
-    const y = C + 200, rowHeight = Math.min(story ? 174 : 100, (bottom - y - 75) / Math.max(genres.length, 1));
-    if (!genres.length) lines(ctx, 'Пока недостаточно данных о жанрах.', M, y + 55, right - M, 36, palette.ink);
-    genres.forEach((genre, i) => {
-      const row = y + i * rowHeight;
-      text(ctx, `0${i + 1}`, M, row + 35, 19, palette.muted, 60);
-      text(ctx, genre.name, M + 70, row + 35, i === 0 ? 37 : 27, palette.ink, right - M - 180);
-      text(ctx, number(genre.count), right - 85, row + 35, 25, palette.ink, 85);
-      box(ctx, M + 70, row + 55, right - M - 70, 10, palette.panel, 5);
-      box(ctx, M + 70, row + 55, (right - M - 70) * genre.count / max, 10, palette.accent, 5);
-    });
-  } else if (card === 'movie') {
-    text(ctx, 'МОЙ ВЫБОР ГОДА', M, C + 40, 43, palette.ink);
-    const movie = data.bestMovie, pw = square ? 252 : story ? 470 : 340, ph = pw * 1.5, py = C + 92;
-    const img = await image(wrappedPosterSource(movie)); if (movie && !img) missing.push(movie.title);
-    poster(ctx, img, movie?.title || 'Пока без оценённого фаворита', (W - pw) / 2, py, pw, ph, palette.panel, palette.ink);
-    burst(ctx, (W + pw) / 2 - 8, py + ph * .2, square ? 62 : 86, palette.sticker);
-    text(ctx, movie ? `★ ${number(movie.rating)}` : '—', (W + pw) / 2 - 50, py + ph * .2 + 10, 25, palette.stickerInk, 110);
-    const titleY = Math.max(py + ph + 62, bottom - (square ? 180 : 225));
-    lines(ctx, movie?.title || 'В этом году ещё нет оценённого фаворита', M, titleY, right - M, square ? 31 : 42, palette.ink, 2);
-    text(ctx, 'По твоей самой высокой текущей оценке', M, bottom - 67, 18, palette.muted);
+    const metal = c.createLinearGradient(0, -size, 0, 10);
+    metal.addColorStop(0, "#fff0cc");
+    metal.addColorStop(0.45, "#e4a05a");
+    metal.addColorStop(0.52, "#fff1cb");
+    metal.addColorStop(0.72, "#ab612d");
+    metal.addColorStop(1, "#f4c484");
+    c.fillStyle = metal;
+  } else c.fillStyle = color;
+  c.fillText(value, 0, 0);
+  c.restore();
+}
+function glow(c: Ctx, x: number, y: number, r: number, color: string) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color + "65");
+  g.addColorStop(0.45, color + "20");
+  g.addColorStop(1, color + "00");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 1080, 1920);
+}
+function lens(c: Ctx, accent: string, secondary: string, cy = 860) {
+  c.save();
+  const g = c.createLinearGradient(0, cy - 600, 0, cy + 600);
+  g.addColorStop(0, secondary);
+  g.addColorStop(0.48, "#123238");
+  g.addColorStop(1, accent);
+  c.strokeStyle = g;
+  c.lineWidth = 80;
+  c.filter = "blur(22px)";
+  c.beginPath();
+  c.ellipse(540, cy, 520, 600, -0.2, 0, Math.PI * 2);
+  c.stroke();
+  c.lineWidth = 16;
+  c.filter = "blur(3px)";
+  c.globalAlpha = 0.6;
+  c.stroke();
+  c.restore();
+}
+const imageCache = new WeakMap<
+  WrappedData,
+  Map<string, Promise<HTMLImageElement | null>>
+>();
+function image(
+  data: WrappedData,
+  src: string,
+): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  let cache = imageCache.get(data);
+  if (!cache) {
+    cache = new Map();
+    imageCache.set(data, cache);
+  }
+  const previous = cache.get(src);
+  if (previous) return previous;
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    let done = false;
+    const finish = (result: HTMLImageElement | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      if (!result) cache!.delete(src);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      finish(null);
+      img.src = "";
+    }, 10000);
+    img.referrerPolicy = "no-referrer";
+    img.onload = () => finish(img.naturalWidth ? img : null);
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+  cache.set(src, promise);
+  return promise;
+}
+async function cover(
+  c: Ctx,
+  data: WrappedData,
+  movie: WrappedTitle | null | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  missing: string[],
+  radius = 12,
+) {
+  const img = await image(data, wrappedPosterSource(movie));
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, radius);
+  c.clip();
+  if (img) {
+    const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    c.drawImage(
+      img,
+      x + (w - img.naturalWidth * scale) / 2,
+      y + (h - img.naturalHeight * scale) / 2,
+      img.naturalWidth * scale,
+      img.naturalHeight * scale,
+    );
   } else {
-    text(ctx, 'ТЫ НЕ ПРОСТО СМОТРЕЛ.', M, C + 50, 39, palette.ink);
-    text(ctx, number(data.challengesCompleted), M, C + (square ? 260 : 370), story ? 300 : 230, palette.accent);
-    text(ctx, 'ЧЕЛЛЕНДЖЕЙ ПРОЙДЕНО', M, C + (square ? 335 : 460), 40, palette.ink);
-    const y = bottom - (square ? 230 : 355);
-    box(ctx, M, y, right - M, square ? 150 : 220, palette.sticker);
-    text(ctx, `+${number(data.challengeXP)} XP`, M + 35, y + 85, 65, palette.stickerInk, right - M - 70);
-    text(ctx, 'Опыт за завершённые челленджи.', M + 35, y + 122, 17, palette.stickerInk, right - M - 70);
+    rect(c, x, y, w, h, "#20212d");
+    lines(
+      c,
+      movie?.title || "Твоя следующая история",
+      x + w / 2,
+      y + h * 0.43,
+      w - 28,
+      Math.min(25, w / 7),
+      "#fff5e8",
+      3,
+    );
+    if (movie && !missing.includes(movie.title)) missing.push(movie.title);
   }
-  ctx.fillStyle = palette.muted; ctx.globalAlpha = .35; ctx.fillRect(M, bottom - 30, right - M, 1); ctx.globalAlpha = 1;
-  text(ctx, card !== 'summary' && showName ? `@${data.username}` : 'ТВОЙ ГОД В КАДРЕ', M, bottom, 16, palette.muted, 620);
-  text(ctx, `${data.year} / MM`, right - 155, bottom, 17, palette.ink, 155);
-  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Не удалось создать PNG')), 'image/png'));
+  c.restore();
+}
+function separator(c: Ctx, y: number) {
+  rect(c, 90, y, 900, 1, "#ffffff25");
+}
+
+/** The viewer and share studio use this same portrait artwork. Other formats contain it, never crop facts. */
+export async function renderYearbookArtwork(
+  data: WrappedData,
+  format: YearbookFormat,
+  card: YearbookCard,
+  theme: YearbookTheme,
+  showName: boolean,
+  missing: string[],
+): Promise<Blob> {
+  await document.fonts.ready;
+  await Promise.all(
+    ["Unbounded Variable", "Golos Text Variable", "Rubik Variable"].map(
+      (face) =>
+        document.fonts
+          .load(`700 48px "${face}"`, "Твой киногод moviemovie 0123456789")
+          .catch(() => []),
+    ),
+  );
+  const palette =
+    YEARBOOK_THEMES.find((item) => item.id === theme) || YEARBOOK_THEMES[0];
+  const { width, height } = YEARBOOK_FORMATS[format];
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext("2d");
+  if (!c) throw new Error("Canvas недоступен");
+  rect(c, 0, 0, width, height, palette.bg);
+  const scale = height / 1920,
+    offset = (width - 1080 * scale) / 2;
+  c.save();
+  c.translate(offset, 0);
+  c.scale(scale, scale);
+  const primary =
+    theme === "premiere"
+      ? {
+          intro: "#e59b54",
+          time: "#ff9b52",
+          watches: "#f68c3f",
+          genre: "#4bd2af",
+          first: "#b964fb",
+          movie: "#f6a14f",
+          months: "#6098ed",
+          achievements: "#b3db55",
+          summary: "#f69a4c",
+        }[card]
+      : palette.accent;
+  const secondary =
+    theme === "premiere"
+      ? card === "first"
+        ? "#dd48be"
+        : card === "genre"
+          ? "#72b1f4"
+          : "#2cced2"
+      : palette.sticker;
+  glow(c, 950, 350, 1000, primary);
+  glow(c, 70, 1450, 750, secondary);
+  const ink = palette.ink,
+    muted = "#e1ded9",
+    facts = data.facts;
+  if (["time", "watches", "genre", "achievements"].includes(card))
+    lens(c, primary, secondary, card === "genre" ? 880 : 900);
+  if (["first", "movie", "summary"].includes(card)) {
+    c.save();
+    const beam = c.createLinearGradient(0, 180, 0, 1700);
+    beam.addColorStop(0, primary + "66");
+    beam.addColorStop(1, primary + "00");
+    c.filter = "blur(22px)";
+    c.fillStyle = beam;
+    c.beginPath();
+    c.moveTo(380, 80);
+    c.lineTo(700, 80);
+    c.lineTo(1080, 1700);
+    c.lineTo(0, 1700);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+  const head = (value: string) =>
+    lines(c, value, 540, 290, 890, 58, ink, 3, "center", display);
+  const note = (value: string, y = 1530) =>
+    lines(c, value, 540, y, 875, 30, muted, 3);
+  if (card === "intro") {
+    text(c, "ТВОЙ ГОД В КИНО", 540, 270, 35, ink, 880, "center", body);
+    numeral(c, String(data.year), 540, 710, 430, ink, 850, true);
+    const posters = data.posters.slice(0, 6);
+    const columns = Math.min(posters.length, 3);
+    await Promise.all(
+      posters.map((movie, i) => {
+        const row = Math.floor(i / 3),
+          count = Math.min(3, posters.length - row * 3);
+        const total = count * 250 + (count - 1) * 30;
+        return cover(
+          c,
+          data,
+          movie,
+          (1080 - total) / 2 + (i % 3) * 280,
+          columns === posters.length ? 850 : 800 + row * 310,
+          250,
+          columns === posters.length ? 420 : 345,
+          missing,
+        );
+      }),
+    );
+    rect(c, 100, 1390, 880, 185, "#090a0edb", 24);
+    lines(
+      c,
+      "Истории, которые выбрал ты.",
+      540,
+      1460,
+      800,
+      48,
+      ink,
+      2,
+      "center",
+      display,
+    );
+    text(
+      c,
+      "СМОТРИ. ВСПОМИНАЙ. ЗАБИРАЙ СЕБЕ.",
+      540,
+      1608,
+      23,
+      ink,
+      900,
+      "center",
+      body,
+    );
+  } else if (card === "time") {
+    head("Столько часов ты подарил кино");
+    numeral(c, n(data.hours), 540, 1010, 560, ink);
+    text(c, "ЧАСОВ ДРУГИХ МИРОВ", 540, 1115, 35, ink, 900, "center", body);
+    note(
+      `${n(data.minutes)} минут историй. Примерно ${n(data.days)} суток по хронометражу каталога.`,
+      1350,
+    );
+    text(
+      c,
+      "Расчёт по длительности материалов, не таймер просмотра.",
+      540,
+      1555,
+      22,
+      muted,
+      900,
+      "center",
+      body,
+    );
+  } else if (card === "watches") {
+    head("Ты не просто смотрел. Ты проживал истории.");
+    if (facts) {
+      numeral(c, n(facts.standaloneMarks), 540, 850, 400, ink);
+      text(
+        c,
+        "ОТМЕТОК ОТДЕЛЬНЫХ ИСТОРИЙ",
+        540,
+        930,
+        29,
+        ink,
+        900,
+        "center",
+        body,
+      );
+      numeral(c, n(facts.episodicMarks), 540, 1300, 330, ink);
+      text(
+        c,
+        "ОТМЕТОК СЕРИАЛЬНЫХ МАТЕРИАЛОВ",
+        540,
+        1380,
+        28,
+        ink,
+        900,
+        "center",
+        body,
+      );
+      note(
+        "Сериалы считаем по отметкам материала — не выдаём их за просмотренные эпизоды.",
+        1500,
+      );
+    } else {
+      numeral(c, n(data.watches), 540, 1040, 560, ink);
+      text(c, "ОТМЕТОК «ПРОСМОТРЕНО»", 540, 1140, 34, ink, 900, "center", body);
+      note(
+        `${n(data.uniqueMovies)} уникальных материалов. Повторные отметки тоже часть истории.`,
+        1390,
+      );
+    }
+  } else if (card === "first") {
+    const first = facts?.firstWatch;
+    head("С этого начался твой киногод");
+    if (first) {
+      await cover(c, data, first, 240, 450, 600, 850, missing, 16);
+      lines(c, first.title, 540, 1395, 900, 43, ink, 2, "center", display);
+      const date = new Date(first.date).toLocaleDateString("ru-RU", {
+        day: "numeric",
+        month: "long",
+        timeZone: "UTC",
+      });
+      note(`${date} — первая отметка «Просмотрено» в ${data.year} году.`, 1545);
+    } else {
+      numeral(c, String(data.year), 540, 950, 390, ink);
+      note(
+        "Дата первого просмотра пока недоступна. Новые итоги собираются только из твоих отметок.",
+        1260,
+      );
+    }
+  } else if (card === "genre") {
+    head("У твоего вкуса есть своя вселенная");
+    const genre = data.topGenres[0];
+    lines(
+      c,
+      genre?.name || "Вне жанров",
+      540,
+      700,
+      900,
+      95,
+      ink,
+      3,
+      "center",
+      display,
+    );
+    text(c, "ТВОЙ ЛЮБИМЫЙ ЖАНР", 540, 1090, 27, ink, 880, "center", body);
+    const genres = data.topGenres.slice(0, 4);
+    genres.forEach((item, i) => {
+      const y = 1215 + i * 88;
+      text(c, `${i + 1}. ${item.name}`, 110, y, 31, ink, 710, "left", body);
+      text(c, n(item.count), 970, y, 31, ink, 130, "right", body);
+    });
+    if (!genres.length)
+      note(
+        "В просмотренных материалах пока недостаточно данных о жанрах.",
+        1310,
+      );
+  } else if (card === "movie") {
+    const rated = facts?.topRated || (data.bestMovie ? [data.bestMovie] : []);
+    const timed = facts?.topTime || [];
+    head("Твой личный топ. Без чужого мнения.");
+    await Promise.all([
+      cover(c, data, rated[0], 90, 480, 425, 560, missing),
+      cover(c, data, timed[0] || data.bestMovie, 565, 480, 425, 560, missing),
+    ]);
+    text(c, "ПО ТВОИМ ОЦЕНКАМ", 90, 1115, 27, ink, 425, "left", body);
+    text(c, "ПО ВРЕМЕНИ В КАТАЛОГЕ", 565, 1115, 24, ink, 425, "left", body);
+    rated.slice(0, 5).forEach((item, i) => {
+      text(c, item.title, 90, 1185 + i * 62, 28, ink, 320, "left", body);
+      text(
+        c,
+        `★ ${n(item.rating)}`,
+        515,
+        1185 + i * 62,
+        25,
+        "#b7ef8b",
+        105,
+        "right",
+        body,
+      );
+    });
+    timed.slice(0, 5).forEach((item, i) => {
+      text(c, item.title, 565, 1185 + i * 62, 28, ink, 310, "left", body);
+      text(
+        c,
+        `${n(Math.round(item.minutes / 60))} ч`,
+        990,
+        1185 + i * 62,
+        25,
+        ink,
+        105,
+        "right",
+        body,
+      );
+    });
+    if (!rated.length)
+      lines(
+        c,
+        "Пока без оценённого фаворита",
+        90,
+        1200,
+        405,
+        30,
+        ink,
+        3,
+        "left",
+      );
+    if (!timed.length)
+      lines(
+        c,
+        "Время по материалам пока недоступно",
+        565,
+        1200,
+        405,
+        30,
+        ink,
+        3,
+        "left",
+      );
+    text(
+      c,
+      "Текущие оценки · время с учётом повторов и длительности сериала в каталоге",
+      540,
+      1550,
+      21,
+      muted,
+      900,
+      "center",
+      body,
+    );
+  } else if (card === "months") {
+    head("У этого года был свой ритм");
+    lines(
+      c,
+      data.bestMonth?.name || "Твой месяц ещё впереди",
+      540,
+      650,
+      900,
+      98,
+      ink,
+      3,
+      "center",
+      display,
+    );
+    text(
+      c,
+      `${n(data.bestMonth?.count || 0)} отметок в самом активном месяце`,
+      540,
+      860,
+      33,
+      ink,
+      900,
+      "center",
+      body,
+    );
+    const max = Math.max(...data.months, 1);
+    const labels = ["Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д"];
+    data.months.slice(0, 12).forEach((value, i) => {
+      const x = 105 + i * 74,
+        h = (value / max) * 380;
+      rect(
+        c,
+        x,
+        1380 - h,
+        50,
+        Math.max(h, 2),
+        value === max ? primary : "#ffffff88",
+        8,
+      );
+      text(c, n(value), x + 25, 1350 - h, 19, ink, 65, "center", body);
+      text(c, labels[i], x + 25, 1440, 22, ink, 60, "center", body);
+    });
+    note(
+      "Ритм по датам отметок. Реальные даты просмотра могут отличаться.",
+      1540,
+    );
+  } else if (card === "achievements") {
+    head(
+      data.challengesCompleted
+        ? "Ты выходил за рамки привычного"
+        : "Следующий квест ещё впереди",
+    );
+    numeral(c, n(data.challengesCompleted), 540, 950, 500, ink);
+    text(c, "ЗАВЕРШЁННЫХ ЧЕЛЛЕНДЖЕЙ", 540, 1050, 31, ink, 900, "center", body);
+    text(
+      c,
+      `+${n(data.challengeXP)} XP`,
+      540,
+      1210,
+      68,
+      ink,
+      900,
+      "center",
+      display,
+    );
+    const quests = facts?.completedChallenges.slice(0, 3) || [];
+    quests.forEach((quest, i) => {
+      text(c, quest.title, 540, 1340 + i * 75, 30, ink, 875, "center", body);
+    });
+    if (!quests.length)
+      note(
+        data.challengesCompleted
+          ? "Опыт за завершённые задания. Это твои настоящие награды."
+          : "Никаких выдуманных наград. Новую историю можно начать с одного задания.",
+        1390,
+      );
+  } else {
+    head(`Это был твой ${data.year}-й`);
+    const posters = data.posters.slice(0, 5);
+    await Promise.all(
+      posters.map((movie, i) =>
+        cover(
+          c,
+          data,
+          movie,
+          (1080 - (posters.length * 168 + (posters.length - 1) * 15)) / 2 +
+            i * 183,
+          455,
+          168,
+          310,
+          missing,
+          8,
+        ),
+      ),
+    );
+    const rows: [[string, string], [string, string], [string, string]] = [
+      ["Просмотров", n(data.watches)],
+      ["Часов кино", n(data.hours)],
+      [
+        "Средняя оценка",
+        data.averageRating === null ? "—" : n(data.averageRating),
+      ],
+    ];
+    rows.forEach(([label, value], i) => {
+      const y = 930 + i * 140;
+      text(c, label, 100, y, 38, ink, 620, "left", body);
+      text(c, value, 980, y, 64, ink, 340, "right", display);
+      separator(c, y + 40);
+    });
+    text(c, "ЖАНР ГОДА", 540, 1385, 25, muted, 900, "center", body);
+    lines(
+      c,
+      data.topGenres[0]?.name || "Вне жанров",
+      540,
+      1475,
+      900,
+      57,
+      ink,
+      2,
+      "center",
+      display,
+    );
+  }
+  if (showName)
+    text(c, `@${data.username}`, 90, 1645, 23, ink, 850, "left", body);
+  text(c, "moviemovie", 90, 1700, 27, ink, 550, "left", display);
+  text(c, `МОЙ КИНОГОД / ${data.year}`, 990, 1700, 20, ink, 420, "right", body);
+  c.restore();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("Не удалось создать PNG")),
+      "image/png",
+    ),
+  );
 }

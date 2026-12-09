@@ -106,7 +106,7 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
         <div>
           <span className="eyebrow">moviemovie / YEARBOOK</span>
           <h1 ref={heading} tabIndex={-1}>
-            Твой год <em>в кадре.</em>
+            Это твой <em>Wrapped.</em>
           </h1>
           <p>
             Большие истории. Твои маленькие ритуалы. Собрали всё в один киногод.
@@ -176,18 +176,18 @@ export default function CinemaYear({ go }: { go: (path: string) => void }) {
               <article className="year-premiere">
                 <div className="year-premiere-top">
                   <span>
-                    <Clapperboard size={16} /> moviemovie / РЕТРОСПЕКТИВА
+                    <Clapperboard size={16} /> moviemovie / WRAPPED
                   </span>
                   <b>{year}</b>
                 </div>
                 <div className="year-premiere-copy">
                   <span className="eyebrow">В ГЛАВНОЙ РОЛИ — ТЫ</span>
                   <h2>
-                    Главный герой — <em>ты.</em>
+                    Твой год. <em>Твои истории.</em>
                   </h2>
                   <p className="year-username">@{data.username}</p>
                   <p>
-                    Девять глав, десятки миров и только твоя история. Листай, вспоминай и забирай лучшие моменты в сторис.
+                    Первый сеанс, личные топы, любимые жанры и наши челленджи. Девять карточек, которые можно сразу забрать в свою историю.
                   </p>
                   <div className="year-actions">
                     <button className="primary-btn" onClick={() => setStory(0)}>

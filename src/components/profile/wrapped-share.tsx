@@ -19,7 +19,14 @@ import {
   X,
 } from "lucide-react";
 
-import { renderYearbookArtwork, YEARBOOK_THEMES, YEARBOOK_FORMATS, type YearbookTheme } from "@/lib/yearbook-artwork";
+import {
+  renderYearbookArtwork,
+  YEARBOOK_THEMES,
+  YEARBOOK_FORMATS,
+  YEARBOOK_CARDS,
+  type YearbookCard,
+  type YearbookTheme,
+} from "@/lib/yearbook-artwork";
 import { cinemaYearCard } from "@/lib/cinema-year";
 import { trapDialogFocus } from "@/lib/dialog-focus";
 import type { WrappedData } from "./wrapped-experience";
@@ -36,17 +43,25 @@ type Props = {
 
 type Format = "story" | "post" | "square";
 
-type CardType = "summary" | "time" | "genre" | "movie" | "achievements";
+type CardType = YearbookCard;
 
 const FORMATS = YEARBOOK_FORMATS;
 
-const CARDS: { id: CardType; title: string; icon: typeof ImageIcon }[] = [
-  { id: "summary", title: "Мой киногод", icon: Clapperboard },
-  { id: "time", title: "Время в кино", icon: Clock3 },
-  { id: "genre", title: "Мой жанр", icon: Sparkles },
-  { id: "movie", title: "Фильм года", icon: Star },
-  { id: "achievements", title: "Достижения", icon: Trophy },
-];
+const CARDS = YEARBOOK_CARDS.map((item) => ({
+  id: item.id,
+  title: item.label,
+  icon: {
+    summary: Clapperboard,
+    time: Clock3,
+    genre: Sparkles,
+    movie: Star,
+    achievements: Trophy,
+    intro: Clapperboard,
+    first: ImageIcon,
+    watches: Clapperboard,
+    months: Clock3,
+  }[item.id],
+}));
 
 export default function WrappedShare({
   data,
@@ -96,7 +111,14 @@ export default function WrappedShare({
 
       try {
         const missing: string[] = [];
-        const blob = await renderYearbookArtwork(data, format, card, theme, showName, missing);
+        const blob = await renderYearbookArtwork(
+          data,
+          format,
+          card,
+          theme,
+          showName,
+          missing,
+        );
 
         if (cancelled) return;
 
@@ -565,11 +587,39 @@ export default function WrappedShare({
 
             <div className="yearbook-customize">
               <div className="wshare-label">03 / Твоё оформление</div>
-              <div className="wshare-options" role="group" aria-label="Оформление карточки">
-                {YEARBOOK_THEMES.map(item => <button key={item.id} className={`wshare-option yearbook-swatch ${theme === item.id ? 'active' : ''}`} aria-pressed={theme === item.id} onClick={() => setTheme(item.id)}><i style={{ background: item.bg, borderColor: item.sticker }} />{item.label}</button>)}
+              <div
+                className="wshare-options"
+                role="group"
+                aria-label="Оформление карточки"
+              >
+                {YEARBOOK_THEMES.map((item) => (
+                  <button
+                    key={item.id}
+                    className={`wshare-option yearbook-swatch ${theme === item.id ? "active" : ""}`}
+                    aria-pressed={theme === item.id}
+                    onClick={() => setTheme(item.id)}
+                  >
+                    <i
+                      style={{ background: item.bg, borderColor: item.sticker }}
+                    />
+                    {item.label}
+                  </button>
+                ))}
               </div>
-              <label className="yearbook-privacy"><input type="checkbox" checked={showName} onChange={event => setShowName(event.target.checked)} />Показывать моё имя на карточке</label>
-              <p className="wshare-note">{format === 'story' ? '9:16 · Важное — в центре, вдали от панелей сторис.' : 'Тот же дизайн, адаптированный под ленту.'} Предпросмотр и скачиваемый PNG совпадают.</p>
+              <label className="yearbook-privacy">
+                <input
+                  type="checkbox"
+                  checked={showName}
+                  onChange={(event) => setShowName(event.target.checked)}
+                />
+                Показывать моё имя на карточке
+              </label>
+              <p className="wshare-note">
+                {format === "story"
+                  ? "9:16 · Важное — в центре, вдали от панелей сторис."
+                  : "Тот же дизайн, адаптированный под ленту."}{" "}
+                Предпросмотр и скачиваемый PNG совпадают.
+              </p>
             </div>
             <div className="wshare-actions">
               <div className="wshare-label">04 / В твою историю</div>
