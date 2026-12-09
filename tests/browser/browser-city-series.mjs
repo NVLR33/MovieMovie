@@ -245,7 +245,7 @@ try {
   await serial.screenshot({
     path: '/tmp/mm-city-series-screenshots/series-card.png',
   });
-  // The new frame has no cursor tracking, zoom, sheen or card displacement.
+  // Artwork stays still; the outer card may use the gentle local spotlight.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.mouse.move(0, 0);
@@ -253,18 +253,26 @@ try {
   const idleShadow = await serial.evaluate(
     (el) => getComputedStyle(el).boxShadow,
   );
+  // Optional stress mode for CI scheduling races, without slowing unrelated UI.
+  const hoverCpuRate = Number(process.env.AUDIT_HOVER_CPU_RATE || 1);
+  assert(Number.isFinite(hoverCpuRate) && hoverCpuRate >= 1 && hoverCpuRate <= 6);
+  const hoverCdp = await context.newCDPSession(page);
+  await hoverCdp.send('Emulation.setCPUThrottlingRate', { rate: hoverCpuRate });
   for (const season of ['off', 'winter', 'summer']) {
     await page.evaluate((season) => {
       document.documentElement.dataset.season = season;
       document.documentElement.dataset.seasonGlow = 'off';
     }, season);
-    await serial.hover({ position: { x: 30, y: 40 } });
-    // Inspect the final halo, not an interpolated radius at an arbitrary time.
-    await page.waitForFunction(() => {
-      const card = document.querySelector('.film-grid .film-card:hover');
-      return card && getComputedStyle(card).boxShadow.includes('24px');
-    });
-    const hover = await serial.evaluate((el) => {
+    // Cancel native smooth scrolling before positioning the pointer. Otherwise
+    // the card can slide out from under it after Playwright's hover completes.
+    await serial.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+    await serial.hover();
+    // Poll this exact series card, not the first :hover card in the grid. Read
+    // the assertions from the SAME settled sample: a separate evaluate after
+    // waiting can observe a later hover-out/transition on a busy CI worker.
+    const sample = await page.waitForFunction((el) => {
+      const shadow = getComputedStyle(el).boxShadow;
+      if (!el.matches(':hover') || !shadow.includes('24px')) return false;
       const surface = el.querySelector('.poster-wrap');
       const nodes = [
         el,
@@ -289,13 +297,15 @@ try {
         clean:
           !surface.getAttribute('style') &&
           !el.querySelector('.poster-gloss'),
-        shadow: getComputedStyle(el).boxShadow,
+        shadow,
         border: getComputedStyle(el).borderTopColor,
         rating: getComputedStyle(el)
           .getPropertyValue('--rating-color')
           .trim(),
       };
-    });
+    }, await serial.elementHandle());
+    const hover = await sample.jsonValue();
+    await sample.dispose();
     assert(
       hover.subtleCard && hover.stationary && hover.unfiltered && hover.clean,
       `No old effects/${season}: ${JSON.stringify(hover)}`,
@@ -309,6 +319,8 @@ try {
     assert(hover.shadow.includes('24px'), 'Broad halo is present');
     await page.mouse.move(0, 0);
   }
+  await hoverCdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await hoverCdp.detach();
   await serial.focus();
   await page.waitForTimeout(450);
   assert.notEqual(

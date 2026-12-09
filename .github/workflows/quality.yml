@@ -99,6 +99,8 @@ jobs:
           run_suite test:trailers:compat
           run_suite test:trailers:browser
           run_suite test:trailers:diagnostics:browser
+          # Cover/halo regressions should fail early, not after the entire matrix.
+          run_suite test:city-series:browser
           run_suite test:browser
           run_suite test:suggestions:browser
           run_suite test:admin:browser
@@ -146,7 +148,6 @@ jobs:
           run_suite test:catalog-controls:browser
           run_suite test:design:browser
           AUDIT_SESSION_DELAY_MS=1000 run_suite test:profiles:browser
-          run_suite test:city-series:browser
           run_suite test:location:browser
           run_suite test:cine-day:browser
           run_suite test:community:browser
