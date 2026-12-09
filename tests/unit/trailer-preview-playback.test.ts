@@ -255,3 +255,22 @@ test('VK cannot initialize after its hover was cancelled', async () => {
   cleanup(); resolve({ VideoPlayer: () => { created = true; throw new Error('Must not initialize'); } });
   await Promise.resolve(); assert.equal(created, false);
 });
+
+test('direct media already playing before subscription becomes visible on actual time progress', () => {
+  const video = Object.assign(new EventTarget(), {
+    muted: false, defaultMuted: false, currentTime: 2, paused: false, ended: false,
+    play: async () => {}, pause: () => {},
+  });
+  const visibility: boolean[] = [];
+  const cleanup = connectTrailerPreview(video as unknown as HTMLVideoElement, {kind:'video',url:'https://media.example.test/cached.mp4'}, value => visibility.push(value), () => {}, new EventTarget() as unknown as Window);
+  try {
+    video.dispatchEvent(new Event('timeupdate'));
+    video.dispatchEvent(new Event('timeupdate'));
+    assert.deepEqual(visibility, [false], 'A fixed timestamp is not evidence');
+    video.currentTime = 2.5; video.dispatchEvent(new Event('timeupdate'));
+    assert.equal(visibility.at(-1), true, 'Progress works even if playing fired before subscription');
+    video.paused = true; video.dispatchEvent(new Event('waiting'));
+    video.currentTime = 3; video.dispatchEvent(new Event('timeupdate'));
+    assert.equal(visibility.at(-1), false, 'A paused seek must not expose the video');
+  } finally { cleanup(); }
+});

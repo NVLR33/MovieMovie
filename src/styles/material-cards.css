@@ -667,7 +667,7 @@
 }
 :root .film-grid[data-spotlight-active] > .film-card.film-card.film-card:not([data-spotlight]) {
   /* Legacy scaleIn uses forwards fill; priority keeps its final opacity from masking focus. */
-  opacity: .90 !important;
+  opacity: .82 !important;
 }
 :root .film-grid > .film-card.film-card.film-card[data-spotlight] {
   z-index: 6;

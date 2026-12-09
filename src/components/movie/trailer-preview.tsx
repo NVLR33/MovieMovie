@@ -42,16 +42,44 @@ export function TrailerSurface({
   const serial = seriesPosterLabel(film);
   const source = trailerSource(trailerUrl),
     [activeUrl, setActiveUrl] = useState<string | null>(null),
+    surface = useRef<HTMLSpanElement>(null),
+    cardTarget = useRef<HTMLElement | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     session = useRef<object>({});
   const active = !!source && activeUrl === source.url;
   const stopPreview = useCallback(() => setActiveUrl(null), []);
-  const clear = () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  };
+  const leave = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setActiveUrl(null);
+  }, []);
+  const sourceUrl = source?.url, hoverable = source?.hover;
+  const enter = useCallback((pointerType: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (pointerType !== 'mouse' || !hoverable || !sourceUrl || !mayPreview()) return;
+    timer.current = setTimeout(() => {
+      if (!mayPreview()) return;
+      window.dispatchEvent(new CustomEvent('mg-trailer-preview', { detail: session.current }));
+      setActiveUrl(sourceUrl);
+    }, 650);
+  }, [hoverable, sourceUrl]);
+  useEffect(() => {
+    // In catalog list/journal layouts most of the card is text. The entire
+    // film card is the hover target; standalone covers keep their own target.
+    const card = surface.current?.closest<HTMLElement>('.film-card') ?? null;
+    cardTarget.current = card;
+    if (!card) return;
+    const over = (event: PointerEvent) => enter(event.pointerType);
+    card.addEventListener('pointerenter', over);
+    card.addEventListener('pointerleave', leave);
+    return () => {
+      card.removeEventListener('pointerenter', over);
+      card.removeEventListener('pointerleave', leave);
+      cardTarget.current = null;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [enter, leave]);
   useEffect(() => {
     if (!source?.hover) return;
     const stop = () => {
@@ -92,27 +120,16 @@ export function TrailerSurface({
   return (
     <span
       {...props}
+      ref={surface}
       className={className}
       data-series={serial ? 'true' : undefined}
       onPointerEnter={(event) => {
         onPointerEnter?.(event);
-        clear();
-        if (event.pointerType !== 'mouse' || !source?.hover || !mayPreview())
-          return;
-        timer.current = setTimeout(() => {
-          if (!mayPreview()) return;
-          window.dispatchEvent(
-            new CustomEvent('mg-trailer-preview', {
-              detail: session.current,
-            }),
-          );
-          setActiveUrl(source.url);
-        }, 650);
+        if (!cardTarget.current) enter(event.pointerType);
       }}
       onPointerLeave={(event) => {
         onPointerLeave?.(event);
-        clear();
-        setActiveUrl(null);
+        if (!cardTarget.current) leave();
       }}
     >
       {children}
