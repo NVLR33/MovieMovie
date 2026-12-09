@@ -44,7 +44,7 @@ try {
   await page.locator(active).waitFor();
   await page.waitForTimeout(750);
   const neighbourOpacity = await opacity(cards.nth(1));
-  assert(neighbourOpacity >= .89 && neighbourOpacity < 1, 'Neighbours stay readable with only gentle dimming');
+  assert(neighbourOpacity >= .81 && neighbourOpacity <= .83, 'Neighbours dim noticeably to 82% opacity without the old harsh blackout');
   const motion = await cards.first().evaluate(el => ({ duration: getComputedStyle(el).transitionDuration, scale: new DOMMatrixReadOnly(getComputedStyle(el).transform).a }));
   assert(motion.scale <= 1.009, 'Hover enlargement stays subtle');
   assert(motion.duration.includes('0.65s'), 'Enter and return use a slow easing, not a snap');

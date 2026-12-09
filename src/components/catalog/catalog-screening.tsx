@@ -32,7 +32,6 @@ export default function CatalogScreening({
     >
       <MaterialCover
         film={film}
-        preview={false}
         className="catalog-screening-cover"
       />
       <div className="catalog-screening-copy">

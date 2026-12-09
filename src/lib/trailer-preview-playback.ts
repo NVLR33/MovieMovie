@@ -47,11 +47,23 @@ export function connectTrailerPreview(
 
   if (source.kind === 'video') {
     const video = media as HTMLVideoElement;
+    // A cached/autoplaying video can begin before React's effect subscribes to
+    // `playing`. Advancing native media time is independent playback evidence.
+    const progress = () => {
+      if (disposed || video.paused || video.ended || !Number.isFinite(video.currentTime)) return;
+      if (lastTime !== undefined && video.currentTime > lastTime) play();
+      lastTime = video.currentTime;
+    };
     const listeners = {
       playing: play,
+      timeupdate: progress,
       waiting: wait,
-      stalled: wait,
-      pause: fail,
+      // stalled describes a network fetch, not necessarily playback: a video
+      // with buffered data can continue advancing without a new playing event.
+      stalled: () => { if (!hasPlayed || video.paused || video.readyState < 3) wait(); },
+      // Some browsers report an initial pause while selecting/loading a source.
+      // Keep the bounded startup attempt alive, just as the original native player did.
+      pause: () => { if (hasPlayed) fail(); },
       ended: fail,
       error: fail,
     };

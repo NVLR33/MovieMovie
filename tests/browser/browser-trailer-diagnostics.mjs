@@ -51,7 +51,8 @@ try {
   await page.getByRole('button', { name: '2. MP4 · 7 психопатов' }).click();
   assert.equal(await page.locator('.demo-manual iframe').count(), 0);
   await page.getByRole('button', { name: 'Открыть обычный плеер' }).click();
-  assert.equal(await page.locator('.demo-manual video').count(), 1);
+  assert.equal(await page.locator('.demo-manual .trailer-direct-frame').count(), 1);
+  assert.match(await page.locator('.demo-manual iframe').getAttribute('srcdoc'), /no-referrer/);
   await page.locator('.demo-cover').first().hover();
   await page.waitForFunction(() => document.querySelector('pre')?.textContent.includes('cover video:'));
   assert(mediaRequests.length > 0);
