@@ -152,7 +152,18 @@ try {
       .locator("#main-content")
       .evaluate((e) => e === document.activeElement),
   );
-  assert.equal(await page.locator('.cinema-back-top').isVisible(),false);
+  // Scroll position updates before the passive scroll listener's animation frame
+  // and React commit. Wait for the user-visible result, not a same-tick snapshot.
+  await backTop.waitFor({ state: 'hidden' });
+  // Exercise reappearance and scrolling back again: an always-hidden control
+  // must not satisfy the post-scroll assertion above.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await footer.scrollIntoViewIfNeeded();
+    await backTop.waitFor({ state: 'visible' });
+    await backTop.click();
+    await page.waitForFunction(() => scrollY < 5);
+    await backTop.waitFor({ state: 'hidden' });
+  }
   await footer.getByRole('button', {name:'Историю на вечер?',exact:true}).click();
   await page.locator('dialog.cinema-roulette[open]').waitFor();
   assert.equal(await page.locator('.cinema-back-top').isVisible(),false);
