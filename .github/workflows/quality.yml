@@ -121,6 +121,8 @@ jobs:
           run_suite test:personal:browser
           run_suite test:community-cinema:browser
           run_suite test:conversations:browser
+          run_suite test:shared-choice:http
+          run_suite test:shared-choice:browser
           run_suite test:together:browser
           run_suite test:play:browser
           run_suite test:journeys:browser

@@ -1,5 +1,7 @@
+import type { CinemaSession } from '../lib/shared-cinema-session';
 import { pgTable, jsonb, bigint, serial, text, integer, timestamp, real, boolean, uniqueIndex, index, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import { DEFAULT_CHOICE_RULES, type ChoiceRules } from '../lib/shared-choice-rules';
 import type { MaterialInput } from '../lib/material-input';
 
 // [DB:USERS] Account, roles, profile customization and progression.
@@ -82,7 +84,27 @@ export const messages = pgTable('mg_messages', { id: serial('id').primaryKey(), 
 // [DB:COLLAB] Collaborative lists and watch rooms
 export const collabLists = pgTable('mg_collab_lists', { id: serial('id').primaryKey(), title: text('title').notNull(), ownerId: integer('owner_id').notNull().references(() => users.id), createdAt: timestamp('created_at').defaultNow().notNull() });
 export const collabItems = pgTable('mg_collab_items', { id: serial('id').primaryKey(), listId: integer('list_id').notNull().references(() => collabLists.id), movieId: integer('movie_id').notNull().references(() => movies.id), addedById: integer('added_by_id').notNull().references(() => users.id), votes: integer('votes').default(0) });
-export const watchRooms = pgTable('mg_watch_rooms', { id: text('id').primaryKey(), hostId: integer('host_id').notNull().references(() => users.id), movieId: integer('movie_id').notNull().references(() => movies.id), state: text('state').default('paused'), time: integer('time').default(0), updatedAt: timestamp('updated_at').defaultNow().notNull() });
+export const watchRooms = pgTable('mg_watch_rooms', {
+  id: text('id').primaryKey(), hostId: integer('host_id').notNull().references(() => users.id),
+  movieId: integer('movie_id').references(() => movies.id), state: text('state').default('paused'),
+  time: integer('time').default(0), updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  choicePhase: text('choice_phase'), choiceVersion: integer('choice_version').notNull().default(1),
+  choiceRound: integer('choice_round').notNull().default(0),
+  choiceMovieIds: integer('choice_movie_ids').array().notNull().default(sql`'{}'`),
+  choiceExpiresAt: timestamp('choice_expires_at'),
+  cinemaSession: jsonb('cinema_session').$type<CinemaSession>(),
+  choiceRules: jsonb('choice_rules').$type<ChoiceRules>().notNull().default(DEFAULT_CHOICE_RULES),
+}, t => [index('mg_watch_room_choice_host').on(t.hostId, t.choiceExpiresAt)]).enableRLS();
+export const roomChoiceMembers = pgTable('mg_room_choice_members', {
+  id: serial('id').primaryKey(), roomId: text('room_id').notNull().references(() => watchRooms.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+}, t => [uniqueIndex('mg_room_choice_member').on(t.roomId, t.userId), index('mg_room_choice_member_user').on(t.userId, t.roomId)]).enableRLS();
+export const roomChoiceBallots = pgTable('mg_room_choice_ballots', {
+  id: serial('id').primaryKey(), roomId: text('room_id').notNull().references(() => watchRooms.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  movieId: integer('movie_id').notNull(), accept: boolean('accept').notNull(),
+  rewatch: boolean('rewatch').notNull().default(false),
+}, t => [uniqueIndex('mg_room_choice_ballot').on(t.roomId, t.userId, t.movieId)]).enableRLS();
 export const movieClub = pgTable('mg_movie_club', { id: serial('id').primaryKey(), movieId: integer('movie_id').notNull().references(() => movies.id), weekStart: text('week_start').notNull(), active: boolean('active').default(true) });
 // [DB:CHALLENGES] Monthly challenges with XP rewards
 export const challenges = pgTable('mg_challenges', { id: serial('id').primaryKey(), title: text('title').notNull(), description: text('description').notNull(), month: integer('month').notNull(), filterGenre: text('filter_genre'), filterCategory: text('filter_category'), target: integer('target').notNull().default(3), xpReward: integer('xp_reward').notNull().default(300), icon: text('icon').default('🎬') });

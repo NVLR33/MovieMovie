@@ -3,7 +3,7 @@ import { RequestError, isDatabaseFailure } from '@/lib/request-validation';
 import { AUTH_MESSAGES } from '@/lib/auth-errors';
 import { sessionSecret } from '@/lib/auth-validation';
 import { cookies } from 'next/headers';
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT, jwtVerify, errors as joseErrors } from 'jose';
 import { createHash } from 'crypto';
 import { db } from '@/db';
 import { users } from '@/db/schema';
@@ -55,7 +55,8 @@ export async function getUser() {
     const [user] = await db.select().from(users).where(eq(users.id, Number(payload.id))).limit(1);
     return user && sessionIsCurrent(user, payload.sv) ? user : null;
   } catch (e) {
-    if (isDatabaseFailure(e)) throw e;
+    // JOSE validation errors also have a `code`; they are invalid sessions, not DB outages.
+    if (!(e instanceof joseErrors.JOSEError) && isDatabaseFailure(e)) throw e;
     console.error('[AUTH] getUser error:', e);
     return null;
   }
