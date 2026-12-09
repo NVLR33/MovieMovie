@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Play, X, ExternalLink } from 'lucide-react';
+import DirectTrailerFrame from './direct-trailer-frame';
+import { needsIsolatedTrailerDocument } from '@/lib/direct-trailer-document';
 import { trailerSource, trailerPreviewUrl, type TrailerSource } from '@/lib/trailers';
 import { invalidateTrailerAutoplayCache, trailerAutoplayEnabled, TRAILER_AUTOPLAY_EVENT, TRAILER_AUTOPLAY_KEY } from '@/lib/trailer-autoplay-preference';
 import { connectTrailerPreview } from '@/lib/trailer-preview-playback';
@@ -162,7 +164,9 @@ function HoverTrailerPreview({ source, stop }: { source: TrailerSource; stop: ()
   }, [kind, url, stop]);
   return (
     <span className="trailer-preview" data-playing={playing} aria-hidden="true">
-      {source.kind === 'video' ? (
+      {needsIsolatedTrailerDocument(source.url) ? (
+        <DirectTrailerFrame key={source.url} url={source.url} preview visible={setPlaying} stop={stop} />
+      ) : source.kind === 'video' ? (
         <video ref={video} src={source.url} autoPlay muted playsInline preload="none" />
       ) : (
         <iframe
@@ -238,7 +242,9 @@ export function TrailerDialog({
           <X size={20} />
         </button>
       </header>
-      {source.kind === 'video' ? (
+      {needsIsolatedTrailerDocument(source.url) ? (
+        <DirectTrailerFrame key={source.url} url={source.url} />
+      ) : source.kind === 'video' ? (
         <video src={source.url} controls playsInline preload="metadata" />
       ) : (
         <iframe

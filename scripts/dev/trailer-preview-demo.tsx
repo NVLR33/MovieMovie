@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import DirectTrailerFrame from '../../src/components/movie/direct-trailer-frame';
+import { needsIsolatedTrailerDocument } from '../../src/lib/direct-trailer-document';
 import MaterialCover from '../../src/components/movie/material-cover';
 import { useTrailerAutoplayPreference } from '../../src/lib/trailer-autoplay-preference';
 import { trailerSource } from '../../src/lib/trailers';
@@ -42,7 +44,7 @@ function Demo() {
     began.current = performance.now();
     const wired = new Map<HTMLVideoElement, () => void>();
     const refreshConditions = () => setConditions(readTrailerBrowserConditions());
-    const observer = new MutationObserver(() => {
+    const refresh = () => {
       const previews = [...area.current!.querySelectorAll('.trailer-preview')];
       const preview = previews.find(node => node.getAttribute('data-playing') === 'true') ?? previews[0];
       const phase = preview?.getAttribute('data-playing') === 'true' ? 'playing' : preview ? 'pending' : 'idle';
@@ -52,9 +54,16 @@ function Demo() {
       setStatus(preview?.getAttribute('data-playing') === 'true'
         ? 'Обложка: плеер сообщил о воспроизведении'
         : preview ? 'Обложка: ждём воспроизведения…' : 'Превью остановлено. Для повтора убери мышь и наведи снова.');
-      for (const video of document.querySelectorAll<HTMLVideoElement>('.demo-cards video,.demo-manual video')) {
+      const videos: { video: HTMLVideoElement; scope: 'cover' | 'manual' }[] = [];
+      for (const [root, scope] of [[area.current!, 'cover'], [manualArea.current!, 'manual']] as const) {
+        for (const video of root.querySelectorAll('video')) videos.push({ video, scope });
+        for (const frame of root.querySelectorAll<HTMLIFrameElement>('.trailer-direct-frame')) {
+          const video = frame.contentDocument?.querySelector('video');
+          if (video) videos.push({ video, scope });
+        }
+      }
+      for (const { video, scope } of videos) {
         if (wired.has(video)) continue;
-        const scope = area.current!.contains(video) ? 'cover' : 'manual';
         const listen = (event: Event) => {
           if (event.type === 'timeupdate') {
             const previous = videoSamples.current.get(video) ?? -Infinity;
@@ -70,9 +79,13 @@ function Demo() {
         const names = ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'pause', 'ended', 'error', 'timeupdate'];
         names.forEach(name => video.addEventListener(name, listen));
         wired.set(video, () => names.forEach(name => video.removeEventListener(name, listen)));
+        if (video.error) log(scope, { type: 'video:error', code: String(video.error.code) });
       }
-      for (const [video, cleanup] of wired) if (!video.isConnected) { cleanup(); wired.delete(video); }
-    });
+      for (const [video, cleanup] of wired) if (!video.isConnected || (video.ownerDocument !== document && !video.ownerDocument.defaultView?.frameElement?.isConnected)) { cleanup(); wired.delete(video); }
+    };
+    const observer = new MutationObserver(refresh);
+    // srcdoc children are a different document and are not seen by the outer observer.
+    document.addEventListener('load', refresh, true);
     const receive = (event: MessageEvent) => {
       const frames = [
         ...area.current!.querySelectorAll<HTMLIFrameElement>('iframe'),
@@ -102,6 +115,7 @@ function Demo() {
     // Scheduled rather than changing React state synchronously in the effect.
     const initial = setTimeout(refreshConditions, 0);
     return () => {
+      document.removeEventListener('load', refresh, true);
       clearTimeout(initial); observer.disconnect(); wired.forEach(cleanup => cleanup());
       element.removeEventListener('pointerenter', pointer);
       window.removeEventListener('message', receive);
@@ -160,8 +174,9 @@ function Demo() {
       setManual(value => !value); log('manual', { type: manual ? 'closed' : 'opened' });
     }}>{manual ? 'Закрыть обычный плеер' : 'Открыть обычный плеер'}</button></div>
     <div ref={manualArea} className="demo-manual">
-      {manual && source && (source.kind === 'video'
-        ? <video key={url} src={source.url} controls muted playsInline preload="metadata" />
+      {manual && source && (needsIsolatedTrailerDocument(source.url)
+        ? <DirectTrailerFrame key={url} url={source.url} />
+        : source.kind === 'video' ? <video key={url} src={source.url} controls muted playsInline preload="metadata" />
         : <iframe key={url} title="Обычный плеер для диагностики" src={manualUrl}
             allow="autoplay; encrypted-media; fullscreen" allowFullScreen
             sandbox="allow-scripts allow-same-origin allow-presentation"

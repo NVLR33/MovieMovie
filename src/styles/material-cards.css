@@ -267,6 +267,13 @@
   top: 50%;
   transform: translate(-50%, -50%);
 }
+/* Direct media needs its own viewport, not an external provider's minimum size. */
+.trailer-preview iframe.trailer-direct-frame {
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
+  transform: none;
+}
 .trailer-preview small {
   position: absolute;
   bottom: 40px;
