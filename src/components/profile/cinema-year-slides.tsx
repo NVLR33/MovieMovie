@@ -17,6 +17,7 @@ import {
 import type { WrappedData } from "./wrapped-experience";
 import MaterialCover from "../movie/material-cover";
 import { wrappedPosterSource } from "@/lib/wrapped-poster";
+import { YEARBOOK_SCENERY, yearbookMatrix } from "@/lib/yearbook-scene";
 
 const number = (value: number) =>
   value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
@@ -94,6 +95,86 @@ function Seal({
 function Barcode() {
   return <div className="ybs-barcode" aria-hidden="true" />;
 }
+type Scene =
+  | "cover"
+  | "time"
+  | "collection"
+  | "genres"
+  | "critic"
+  | "premiere"
+  | "rhythm"
+  | "quests"
+  | "end";
+function CinematicSet({
+  scene,
+  movie,
+}: {
+  scene: Scene;
+  movie?: Movie | null;
+}) {
+  const poster = wrappedPosterSource(movie);
+  const scenery =
+    scene === "time" || scene === "genres"
+      ? YEARBOOK_SCENERY.portal
+      : YEARBOOK_SCENERY.reel;
+  const Prop =
+    scene === "quests"
+      ? Trophy
+      : scene === "critic"
+        ? Star
+        : scene === "end"
+          ? Heart
+          : Clapperboard;
+  return (
+    <div
+      className={`yba-set yba-set-${scene}`}
+      aria-hidden="true"
+      style={
+        {
+          "--yba-scenery": `url(${JSON.stringify(scenery)})`,
+          "--yba-poster": poster ? `url(${JSON.stringify(poster)})` : "none",
+        } as CSSProperties
+      }
+    >
+      <div className="yba-scenery" />
+      <div className="yba-movie-light" />
+      <div className="yba-floor" />
+      <div className="yba-orb">
+        <i />
+        <i />
+        <Film />
+      </div>
+      <Prop className="yba-prop" strokeWidth={0.5} />
+      <div className="yba-perforation" />
+      <span className="yba-registration yba-registration-top">+</span>
+      <span className="yba-registration yba-registration-bottom">+</span>
+      <span className="yba-edge-label">MM / PERSONAL PICTURE ARCHIVE</span>
+    </div>
+  );
+}
+function WatchMatrix({ value }: { value: number }) {
+  const { unit, cells } = yearbookMatrix(value);
+  return (
+    <div className="yba-watch-matrix">
+      <div className="yba-matrix-cells" aria-hidden="true">
+        {cells.map((fill, index) => (
+          <i
+            key={index}
+            style={{ "--fill": `${fill * 100}%` } as CSSProperties}
+          >
+            <Film />
+            <span>
+              <Film />
+            </span>
+          </i>
+        ))}
+      </div>
+      <span className="yba-matrix-legend">
+        Масштаб: {number(unit)} на ячейку · остаток показан частично
+      </span>
+    </div>
+  );
+}
 function folio(value: number) {
   return String(value).padStart(2, "0");
 }
@@ -120,12 +201,13 @@ export function cinemaYearSlides(
       key="intro"
       aria-labelledby="ybs-intro-title"
     >
+      <CinematicSet scene="cover" movie={data.bestMovie || posters[0]} />
       <Edition index={1} year={data.year}>
-        РЕЖИССЁРСКАЯ ВЕРСИЯ
+        ВХОД В ТВОЮ КИНОВСЕЛЕННУЮ
       </Edition>
       <div className="ybs-cover-layout">
         <div className="ybs-cover-copy">
-          <p className="ybs-overline">Обычные вечера. Необычные миры.</p>
+          <p className="ybs-overline">ТВОЯ ПЕРСОНАЛЬНАЯ КИНОВСЕЛЕННАЯ</p>
           <h1 id="ybs-intro-title">
             ТВОЙ ГОД.
             <br />
@@ -175,6 +257,7 @@ export function cinemaYearSlides(
       key="time"
       aria-labelledby="ybs-time-title"
     >
+      <CinematicSet scene="time" movie={data.bestMovie || posters[0]} />
       <Edition index={2} year={data.year}>
         БИЛЕТ В ДРУГИЕ МИРЫ
       </Edition>
@@ -232,6 +315,7 @@ export function cinemaYearSlides(
       key="watches"
       aria-labelledby="ybs-watches-title"
     >
+      <CinematicSet scene="collection" movie={data.bestMovie || posters[0]} />
       <Edition index={3} year={data.year}>
         КОЛЛЕКЦИЯ ВПЕЧАТЛЕНИЙ
       </Edition>
@@ -253,6 +337,7 @@ export function cinemaYearSlides(
           <p className="ybs-lede">
             Каждая — ещё одна история в твоей коллекции.
           </p>
+          <WatchMatrix value={data.watches} />
           <div className="ybs-collection-totals">
             <span>
               <b>{number(data.uniqueMovies)}</b> уникальных материалов
@@ -289,6 +374,7 @@ export function cinemaYearSlides(
       key="genres"
       aria-labelledby="ybs-genres-title"
     >
+      <CinematicSet scene="genres" movie={data.bestMovie || posters[0]} />
       <Edition index={4} year={data.year}>
         ПОРТРЕТ ТВОЕГО ВКУСА
       </Edition>
@@ -343,6 +429,7 @@ export function cinemaYearSlides(
       key="ratings"
       aria-labelledby="ybs-ratings-title"
     >
+      <CinematicSet scene="critic" movie={data.bestMovie || posters[0]} />
       <Edition index={5} year={data.year}>
         МЕСТО В ЖЮРИ ЗАНЯТО
       </Edition>
@@ -411,6 +498,7 @@ export function cinemaYearSlides(
       key="best"
       aria-labelledby="ybs-best-title"
     >
+      <CinematicSet scene="premiere" movie={data.bestMovie || posters[0]} />
       <Edition index={6} year={data.year}>
         ЛИЧНАЯ ПРЕМЬЕРА ГОДА
       </Edition>
@@ -463,6 +551,7 @@ export function cinemaYearSlides(
       key="months"
       aria-labelledby="ybs-months-title"
     >
+      <CinematicSet scene="rhythm" movie={data.bestMovie || posters[0]} />
       <Edition index={7} year={data.year}>
         ДВЕНАДЦАТЬ ТРЕКОВ ГОДА
       </Edition>
@@ -520,6 +609,7 @@ export function cinemaYearSlides(
       key="challenges"
       aria-labelledby="ybs-quests-title"
     >
+      <CinematicSet scene="quests" movie={data.bestMovie || posters[0]} />
       <Edition index={8} year={data.year}>
         ЗА ПРЕДЕЛАМИ ТИТРОВ
       </Edition>
@@ -579,6 +669,7 @@ export function cinemaYearSlides(
       key="final"
       aria-labelledby="ybs-final-title"
     >
+      <CinematicSet scene="end" movie={data.bestMovie || posters[0]} />
       <Edition index={9} year={data.year}>
         ПРОДОЛЖЕНИЕ СЛЕДУЕТ
       </Edition>

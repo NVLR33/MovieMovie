@@ -16,8 +16,10 @@ try {
   const latin = await readFile('node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2');
   const colors = ['#ef3848', '#149971', '#2285ce', '#cf741e', '#bc339e'];
   const posters = await Promise.all(colors.map(background => sharp({ create: { width: 200, height: 300, channels: 3, background } }).png().toBuffer()));
+  const scenery = Object.fromEntries(await Promise.all(['film-orbit','portal'].map(async name => [name,await readFile(`public/yearbook/${name}.webp`)])));
   await page.route('http://yearbook.test/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if (path.startsWith('/yearbook/')) return route.fulfill({contentType:'image/webp',body:scenery[path.split('/').pop().replace('.webp','')]});
     if (path.startsWith('/poster')) return route.fulfill({ contentType: 'image/png', body: posters[Number(path.slice(7))] });
     return route.fulfill({ contentType: 'text/html', body: `<style>@font-face{font-family:"Unbounded Variable";font-weight:200 900;src:url(data:font/woff2;base64,${font.toString('base64')}) format('woff2');unicode-range:U+0400-052F}@font-face{font-family:"Unbounded Variable";font-weight:200 900;src:url(data:font/woff2;base64,${latin.toString('base64')}) format('woff2');unicode-range:U+0000-00FF}</style>` });
   });
@@ -74,5 +76,17 @@ try {
     return missing;
   });
   assert.deepEqual(sparse, ['Без постера']);
+  // Abstract sets are optional: blocking both must still leave a downloadable PNG.
+  await page.route('**/yearbook/**', route => route.abort());
+  await page.reload();
+  await page.addScriptTag({content:bundle.outputFiles[0].text});
+  const withoutScenery = await page.evaluate(async () => {
+    const data={year:2026,username:'User',watches:1,uniqueMovies:1,minutes:90,hours:1.5,days:.1,topGenres:[],months:Array(12).fill(0),bestMonth:null,averageRating:null,ratingsCount:0,bestMovie:null,challengesCompleted:0,challengeXP:0,posters:[],hasData:true};
+    const missing=[];
+    const blob=await window.art.renderYearbookArtwork(data,'story','summary','premiere',false,missing);
+    return {size:blob.size,missing};
+  });
+  assert(withoutScenery.size > 0);
+  assert.deepEqual(withoutScenery.missing,[],'Missing decoration is not reported as a failed film poster');
   console.log(`PASS ${count} PNG compositions: dimensions, five poster colours, name privacy, long text and story safe areas; sparse data. Outputs: ${out}`);
 } finally { await browser.close(); }

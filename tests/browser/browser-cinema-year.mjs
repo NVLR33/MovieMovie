@@ -214,6 +214,11 @@ try {
     await hub.locator(".year-chapter").nth(index).click();
     await story.locator(".ww-slide").waitFor();
   };
+  for (const name of ["film-orbit", "portal"]) {
+    const asset = await context.request.get(`${base}/yearbook/${name}.webp`);
+    assert.equal(asset.status(), 200);
+    assert.match(asset.headers()["content-type"], /image\/webp/);
+  }
   // Story errors can be retried without losing the year or closing the route.
   fail = true;
   await hub.locator(".year-chapter").nth(1).click();
@@ -483,6 +488,29 @@ try {
             ),
         index,
       );
+      assert.equal(
+        await story.locator('.yba-set[aria-hidden="true"]').count(),
+        1,
+        "Decorative atmosphere is hidden from assistive technology",
+      );
+      assert.equal(
+        await story.locator(".yba-set :is(button,a,input,select)").count(),
+        0,
+        "Scenery cannot intercept navigation or focus",
+      );
+      if (index === 2)
+        assert.equal(
+          await story.locator(".yba-matrix-cells > i").count(),
+          48,
+          "Pictogram scale has 48 bounded cells",
+        );
+      if (width === 1440 && [2, 5].includes(index))
+        assert(
+          await story
+            .locator(".ww-slide")
+            .evaluate((slide) => slide.scrollHeight <= slide.clientHeight + 1),
+          `chapter ${index} main composition fits a normal desktop without clipping`,
+        );
       const composition = [
         ".ybs-poster-fan",
         ".ybs-ticket",
@@ -636,13 +664,11 @@ try {
               ),
           index,
         );
-        const bounds = await story
-          .locator(".ww-slide")
-          .evaluate((slide) => ({
-            width: slide.clientWidth,
-            scroll: slide.scrollWidth,
-            text: slide.textContent,
-          }));
+        const bounds = await story.locator(".ww-slide").evaluate((slide) => ({
+          width: slide.clientWidth,
+          scroll: slide.scrollWidth,
+          text: slide.textContent,
+        }));
         assert(
           bounds.scroll <= bounds.width + 1,
           `${scenario}/${width}/chapter${index} horizontal overflow`,
