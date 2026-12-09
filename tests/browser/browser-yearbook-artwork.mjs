@@ -87,12 +87,21 @@ try {
           : this.textAlign === "right"
             ? -m.width
             : 0;
+      const corners = [
+        [x + offset, y - m.actualBoundingBoxAscent],
+        [x + offset + m.width, y - m.actualBoundingBoxAscent],
+        [x + offset, y + m.actualBoundingBoxDescent],
+        [x + offset + m.width, y + m.actualBoundingBoxDescent],
+      ].map(([x, y]) => ({
+        x: t.a * x + t.c * y + t.e,
+        y: t.b * x + t.d * y + t.f,
+      }));
       window.drawn.push({
         value,
-        left: t.a * (x + offset) + t.e,
-        right: t.a * (x + offset + m.width) + t.e,
-        top: t.d * (y - m.actualBoundingBoxAscent) + t.f,
-        bottom: t.d * (y + m.actualBoundingBoxDescent) + t.f,
+        left: Math.min(...corners.map((p) => p.x)),
+        right: Math.max(...corners.map((p) => p.x)),
+        top: Math.min(...corners.map((p) => p.y)),
+        bottom: Math.max(...corners.map((p) => p.y)),
       });
       return original.call(this, value, x, y, ...rest);
     };
@@ -112,7 +121,7 @@ try {
       { name: "Детектив", count: 12 },
     ],
     months: [1, 3, 4, 5, 12, 0, 4, 2, 1, 8, 3, 6],
-    bestMonth: { name: "Сентябрь", count: 12 },
+    bestMonth: { name: "Май", count: 12 },
     averageRating: 8.4,
     ratingsCount: 120,
     bestMovie: {
@@ -141,6 +150,8 @@ try {
     },
     standaloneMarks: 42,
     episodicMarks: 19,
+    standalonePosters: data.posters.slice(0, 3),
+    episodicPosters: data.posters.slice(3),
     topRated: data.posters.map((movie) => ({ ...movie, rating: 9.5 })),
     topTime: data.posters.map((movie) => ({ ...movie, minutes: 1200 })),
     completedChallenges: [
@@ -157,6 +168,7 @@ try {
         "genre",
         "first",
         "movie",
+        "runtime",
         "months",
         "achievements",
         "summary",
@@ -242,6 +254,49 @@ try {
         await writeFile(`${out}/${format}-${theme}-${card}.png`, png);
         count++;
       }
+  // Every illustrated genre world is real canvas artwork, including the generic fallback.
+  for (const [name, world] of [
+    ["Фэнтези", "portal"],
+    ["Фантастика", "cosmos"],
+    ["Детектив", "noir"],
+    ["Драма", "curtain"],
+    ["Комедия", "sunrise"],
+    ["Музыка", "cinema"],
+  ]) {
+    const result = await page.evaluate(
+      async ({ data, name }) => {
+        window.drawn = [];
+        const missing = [];
+        const blob = await window.art.renderYearbookArtwork(
+          { ...data, username: "Зритель", topGenres: [{ name, count: 37 }] },
+          "story",
+          "genre",
+          "premiere",
+          false,
+          missing,
+        );
+        const bytes = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.readAsDataURL(blob);
+        });
+        return { bytes, drawn: window.drawn, missing };
+      },
+      { data, name },
+    );
+    assert.deepEqual(result.missing, []);
+    for (const row of result.drawn) {
+      assert(
+        row.left >= 71 && row.right <= 1009,
+        `${world}: horizontal bounds`,
+      );
+      assert(row.top >= 189 && row.bottom <= 1708, `${world}: vertical bounds`);
+    }
+    await writeFile(
+      `${out}/genre-world-${world}.png`,
+      Buffer.from(result.bytes, "base64"),
+    );
+  }
   const sparse = await page.evaluate(async () => {
     const data = {
       year: 2026,
@@ -278,7 +333,7 @@ try {
   });
   assert.deepEqual(sparse, ["Без постера"]);
   console.log(
-    `PASS ${count} PNG compositions: dimensions, poster pixels, username privacy, transformed text bounds, local fonts, sparse/missing facts. Outputs: ${out}`,
+    `PASS ${count} PNG compositions: dimensions, poster pixels, username privacy, transformed text bounds, local fonts, plus six genre worlds and sparse/missing facts. Outputs: ${out}`,
   );
 } finally {
   await browser.close();

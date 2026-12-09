@@ -6,11 +6,11 @@ import {
   cinemaYearStep,
   cinemaYears,
 } from "../../src/lib/cinema-year";
-test("yearbook exposes exactly the nine existing story chapters in slide order", () => {
-  assert.equal(CINEMA_YEAR_CHAPTERS.length, 9);
-  assert.equal(new Set(CINEMA_YEAR_CHAPTERS.map((c) => c.icon)).size, 9);
+test("yearbook exposes exactly the ten celebration story chapters in slide order", () => {
+  assert.equal(CINEMA_YEAR_CHAPTERS.length, 10);
+  assert.equal(new Set(CINEMA_YEAR_CHAPTERS.map((c) => c.icon)).size, 10);
   assert.equal(CINEMA_YEAR_CHAPTERS[0].title, "Пролог");
-  assert.equal(CINEMA_YEAR_CHAPTERS[8].title, "Титры");
+  assert.equal(CINEMA_YEAR_CHAPTERS[9].title, "Титры");
 });
 test("year selector follows the existing API range from the current UTC year through 2000", () => {
   const years = cinemaYears(2026);
@@ -23,14 +23,14 @@ test("year selector follows the existing API range from the current UTC year thr
 });
 test("chapter entry is bounded and finite without inventing extra slides", () => {
   assert.equal(cinemaYearStep(-10), 0);
-  assert.equal(cinemaYearStep(99), 8);
+  assert.equal(cinemaYearStep(99), 9);
   assert.equal(cinemaYearStep(NaN), 0);
   assert.equal(cinemaYearStep(Infinity), 0);
   assert.equal(cinemaYearStep(3.9), 3);
 });
 test("every chapter exports its own matching artwork", () => {
   assert.deepEqual(
-    Array.from({ length: 9 }, (_, index) => cinemaYearCard(index)),
+    Array.from({ length: 10 }, (_, index) => cinemaYearCard(index)),
     [
       "intro",
       "time",
@@ -38,6 +38,7 @@ test("every chapter exports its own matching artwork", () => {
       "genre",
       "first",
       "movie",
+      "runtime",
       "months",
       "achievements",
       "summary",

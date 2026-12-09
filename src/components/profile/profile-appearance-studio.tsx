@@ -1,4 +1,4 @@
-'use client';
+"use client";
 /* eslint-disable @next/next/no-img-element */
 import {
   useId,
@@ -6,8 +6,8 @@ import {
   useRef,
   useState,
   type CSSProperties,
-} from 'react';
-import { createPortal } from 'react-dom';
+} from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   CheckCheck,
@@ -15,13 +15,15 @@ import {
   Film,
   ImagePlus,
   LockKeyhole,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
   Sparkles,
   Upload,
   X,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   APPEARANCE_PRESETS,
   PROFILE_APPEARANCE,
@@ -31,7 +33,7 @@ import {
   profileAppearance,
   type AppearanceKey,
   type ProfileAppearance,
-} from '@/lib/profile-appearance';
+} from "@/lib/profile-appearance";
 
 type StudioUser = Parameters<typeof profileAppearance>[0] & {
   xp: number | null;
@@ -48,15 +50,16 @@ export default function ProfileAppearanceStudio({
 }) {
   const [saved, setSaved] = useState(() => profileAppearance(user));
   const [draft, setDraft] = useState(saved);
-  const [tab, setTab] = useState<'identity' | AppearanceKey | 'presets'>(
-    'presets',
+  const [tab, setTab] = useState<"identity" | AppearanceKey | "presets">(
+    "presets",
   );
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState("all");
   const [compare, setCompare] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
   const [confirmClose, setConfirmClose] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const lock = useRef(false);
@@ -74,7 +77,7 @@ export default function ProfileAppearanceStudio({
     const trigger = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     node.showModal();
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
     return () => {
       node.close();
       document.body.style.overflow = overflow;
@@ -84,19 +87,19 @@ export default function ProfileAppearanceStudio({
   const update = (key: keyof ProfileAppearance, value: string | number) => {
     setDraft((current) => ({ ...current, [key]: value }));
     setCompare(false);
-    setMessage('');
+    setMessage("");
     setConfirmClose(false);
   };
   const apply = async () => {
     if (lock.current || uploading || !changed.length || locked.length) return;
     if (draft.username.trim().length < 3 || draft.username.trim().length > 24) {
-      setTab('identity');
-      setMessage('Имя должно содержать от 3 до 24 символов.');
+      setTab("identity");
+      setMessage("Имя должно содержать от 3 до 24 символов.");
       return;
     }
     lock.current = true;
     setPending(true);
-    setMessage('Сохраняем твой образ…');
+    setMessage("Сохраняем твой образ…");
     const next = { ...draft, username: draft.username.trim() };
     let ok = false;
     try {
@@ -107,45 +110,45 @@ export default function ProfileAppearanceStudio({
     if (ok) {
       setDraft(next);
       setSaved(next);
-      setMessage('Образ сохранён. Именно так тебя видят в профиле.');
+      setMessage("Образ сохранён. Именно так тебя видят в профиле.");
     } else
-      setMessage('Не удалось сохранить. Черновик на месте — попробуй ещё раз.');
+      setMessage("Не удалось сохранить. Черновик на месте — попробуй ещё раз.");
     lock.current = false;
     setPending(false);
   };
   const upload = async (file?: File) => {
     if (!file || lock.current) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setMessage('Выбери JPEG, PNG или WebP.');
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setMessage("Выбери JPEG, PNG или WebP.");
       return;
     }
     lock.current = true;
     setUploading(true);
-    setMessage('Загружаем фон для предпросмотра…');
+    setMessage("Загружаем фон для предпросмотра…");
     try {
       const body = new FormData();
-      body.append('file', file);
-      body.append('kind', 'header');
-      const response = await fetch('/api/upload', { method: 'POST', body });
+      body.append("file", file);
+      body.append("kind", "header");
+      const response = await fetch("/api/upload", { method: "POST", body });
       const result = await response.json();
       if (!response.ok)
-        throw new Error(result.error || 'Не удалось загрузить фон');
-      update('headerImage', result.url);
+        throw new Error(result.error || "Не удалось загрузить фон");
+      update("headerImage", result.url);
       setMessage(
-        'Фон загружен в черновик. Нажми «Сохранить оформление», чтобы применить.',
+        "Фон загружен в черновик. Нажми «Сохранить оформление», чтобы применить.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : 'Ошибка загрузки. Попробуй ещё раз.',
+          : "Ошибка загрузки. Попробуй ещё раз.",
       );
     }
     lock.current = false;
     setUploading(false);
   };
   const category =
-    tab !== 'identity' && tab !== 'presets' ? PROFILE_APPEARANCE[tab] : null;
+    tab !== "identity" && tab !== "presets" ? PROFILE_APPEARANCE[tab] : null;
   const previewStyle =
     look.headerStyle === 5 && look.headerImage
       ? {
@@ -157,9 +160,18 @@ export default function ProfileAppearanceStudio({
       ref={dialog}
       className="profile-appearance-studio customize-panel"
       aria-labelledby={`${uid}-title`}
+      data-preview-expanded={expanded || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && expanded) {
+          event.preventDefault();
+          event.stopPropagation();
+          setExpanded(false);
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault();
-        requestClose();
+        if (expanded) setExpanded(false);
+        else requestClose();
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -180,7 +192,10 @@ export default function ProfileAppearanceStudio({
             <span className="brand-name">moviemovie</span> · РЕЖИССУРА ПРОФИЛЯ
           </span>
           <h2 id={`${uid}-title`}>Твой профиль. Твой почерк.</h2>
-          <p>Сначала примерь. Сохраняй, только когда всё нравится.</p>
+          <p>
+            Результат всегда перед глазами. Выбирай детали ниже, сохраняй —
+            когда всё нравится.
+          </p>
         </div>
         <button
           type="button"
@@ -195,27 +210,81 @@ export default function ProfileAppearanceStudio({
       <div className="appearance-studio-body">
         <section
           className="appearance-live-preview"
+          id={`${uid}-preview`}
           aria-label="Предпросмотр оформления"
           data-paused={paused || undefined}
         >
           <div className="appearance-preview-top">
             <span>
               <span className="appearance-live-dot" />
-              {compare ? 'Сохранённый образ' : 'Живой предпросмотр'}
+              {compare ? "Сохранённый образ" : "Живой предпросмотр"}
             </span>
-            <button
-              type="button"
-              className="appearance-icon-button"
-              aria-label={
-                paused
-                  ? 'Включить анимацию превью'
-                  : 'Приостановить анимацию превью'
-              }
-              aria-pressed={paused}
-              onClick={() => setPaused(!paused)}
-            >
-              {paused ? <Play size={15} /> : <Pause size={15} />}
-            </button>
+            <div className="appearance-preview-actions">
+              <button
+                type="button"
+                aria-pressed={compare}
+                aria-label={
+                  compare ? "Вернуться к черновику" : "Сравнить с сохранённым"
+                }
+                title={
+                  compare ? "Вернуться к черновику" : "Сравнить с сохранённым"
+                }
+                onClick={() => setCompare(!compare)}
+              >
+                <Eye size={15} />
+                <span className="appearance-tool-label">
+                  {compare ? "Вернуться к черновику" : "Сравнить с сохранённым"}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Сбросить черновик"
+                title="Сбросить черновик"
+                disabled={pending || uploading || !changed.length}
+                onClick={() => {
+                  setDraft(saved);
+                  setCompare(false);
+                  setMessage(
+                    "Черновик сброшен. Сохранённый профиль не менялся.",
+                  );
+                  setConfirmClose(false);
+                }}
+              >
+                <RotateCcw size={14} />
+                <span className="appearance-tool-label">Сбросить черновик</span>
+              </button>
+              <button
+                type="button"
+                className="appearance-icon-button"
+                aria-label={
+                  paused
+                    ? "Включить анимацию превью"
+                    : "Приостановить анимацию превью"
+                }
+                aria-pressed={paused}
+                onClick={() => setPaused(!paused)}
+              >
+                {paused ? <Play size={15} /> : <Pause size={15} />}
+              </button>
+              <button
+                type="button"
+                className="appearance-icon-button"
+                aria-label={
+                  expanded ? "Свернуть предпросмотр" : "Развернуть предпросмотр"
+                }
+                title={
+                  expanded ? "Свернуть предпросмотр" : "Развернуть предпросмотр"
+                }
+                aria-expanded={expanded}
+                aria-controls={`${uid}-preview`}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                <span className="appearance-tool-label">
+                  {expanded ? "К настройкам" : "Крупнее"}
+                </span>
+              </button>
+            </div>
           </div>
           <div
             className={`profile-cover appearance-preview-cover effect-${look.profileEffect}`}
@@ -223,14 +292,14 @@ export default function ProfileAppearanceStudio({
             data-frame={look.headerFrame}
             style={previewStyle}
             onPointerMove={(event) => {
-              if (event.pointerType !== 'mouse') return;
+              if (event.pointerType !== "mouse") return;
               const b = event.currentTarget.getBoundingClientRect();
               event.currentTarget.style.setProperty(
-                '--spot-x',
+                "--spot-x",
                 `${((event.clientX - b.left) / b.width) * 100}%`,
               );
               event.currentTarget.style.setProperty(
-                '--spot-y',
+                "--spot-y",
                 `${((event.clientY - b.top) / b.height) * 100}%`,
               );
             }}
@@ -244,7 +313,7 @@ export default function ProfileAppearanceStudio({
               {user.avatar ? (
                 <img src={user.avatar} alt="" />
               ) : (
-                (look.username || 'Кино').slice(0, 2).toUpperCase()
+                (look.username || "Кино").slice(0, 2).toUpperCase()
               )}
             </span>
             <div className="appearance-preview-identity">
@@ -254,39 +323,17 @@ export default function ProfileAppearanceStudio({
               <h3
                 className={`profile-name name-fx-${look.nameEffect} name-clr-${look.nameColor}`}
               >
-                {look.username || 'Твоё имя'}
+                {look.username || "Твоё имя"}
               </h3>
-              <p>{look.bio || 'Твои истории начинаются здесь.'}</p>
+              <p>{look.bio || "Твои истории начинаются здесь."}</p>
             </div>
-          </div>
-          <div className="appearance-preview-actions">
-            <button
-              type="button"
-              aria-pressed={compare}
-              onClick={() => setCompare(!compare)}
-            >
-              <Eye size={15} />
-              {compare ? 'Вернуться к черновику' : 'Сравнить с сохранённым'}
-            </button>
-            <button
-              type="button"
-              disabled={pending || uploading || !changed.length}
-              onClick={() => {
-                setDraft(saved);
-                setCompare(false);
-                setMessage('Черновик сброшен. Сохранённый профиль не менялся.');
-                setConfirmClose(false);
-              }}
-            >
-              <RotateCcw size={14} /> Сбросить черновик
-            </button>
           </div>
           <div className="appearance-preview-caption">
             <Film size={16} />
             <p>
               {compare
-                ? 'Это твой текущий профиль.'
-                : 'Здесь те же эффекты, что в настоящем профиле. Изменения пока видны только тебе.'}
+                ? "Это твой текущий профиль."
+                : "Здесь те же эффекты, что в настоящем профиле. Изменения пока видны только тебе."}
             </p>
           </div>
           <div className="appearance-preview-chips">
@@ -302,13 +349,14 @@ export default function ProfileAppearanceStudio({
         </section>
         <fieldset
           className="appearance-studio-controls"
+          hidden={expanded}
           disabled={pending || uploading}
         >
           <legend className="appearance-sr-only">Параметры оформления</legend>
           <nav className="appearance-tabs" aria-label="Что настроить">
             {[
-              ['presets', 'Готовые образы'],
-              ['identity', 'Имя и описание'],
+              ["presets", "Готовые образы"],
+              ["identity", "Имя и описание"],
               ...(Object.keys(PROFILE_APPEARANCE) as AppearanceKey[]).map(
                 (key) => [key, PROFILE_APPEARANCE[key].label],
               ),
@@ -319,7 +367,7 @@ export default function ProfileAppearanceStudio({
                 aria-pressed={tab === key}
                 onClick={() => {
                   setTab(key as typeof tab);
-                  setFilter('all');
+                  setFilter("all");
                 }}
               >
                 {label}
@@ -327,7 +375,7 @@ export default function ProfileAppearanceStudio({
             ))}
           </nav>
           <div className="appearance-option-panel" key={tab}>
-            {tab === 'identity' && (
+            {tab === "identity" && (
               <div className="appearance-identity-fields">
                 <h3>Слова в твоём кадре</h3>
                 <label htmlFor={`${uid}-name`}>Имя</label>
@@ -335,7 +383,7 @@ export default function ProfileAppearanceStudio({
                   id={`${uid}-name`}
                   value={draft.username}
                   maxLength={24}
-                  onChange={(event) => update('username', event.target.value)}
+                  onChange={(event) => update("username", event.target.value)}
                   autoComplete="nickname"
                 />
                 <label htmlFor={`${uid}-bio`}>Описание профиля</label>
@@ -343,7 +391,7 @@ export default function ProfileAppearanceStudio({
                   id={`${uid}-bio`}
                   maxLength={100}
                   value={draft.bio}
-                  onChange={(event) => update('bio', event.target.value)}
+                  onChange={(event) => update("bio", event.target.value)}
                   placeholder="Расскажи о своём кино"
                 />
                 <small>
@@ -351,7 +399,7 @@ export default function ProfileAppearanceStudio({
                 </small>
               </div>
             )}
-            {tab === 'presets' && (
+            {tab === "presets" && (
               <>
                 <h3>Начни с настроения</h3>
                 <p>
@@ -364,11 +412,14 @@ export default function ProfileAppearanceStudio({
                       type="button"
                       key={preset.id}
                       data-preset={preset.id}
+                      aria-pressed={Object.entries(preset.look).every(
+                        ([key, value]) => draft[key as AppearanceKey] === value,
+                      )}
                       onClick={() => {
                         setDraft((current) => ({ ...current, ...preset.look }));
                         setCompare(false);
                         setMessage(
-                          'Образ в предпросмотре. Любую деталь можно изменить отдельно.',
+                          "Образ в предпросмотре. Любую деталь можно изменить отдельно.",
                         );
                       }}
                     >
@@ -387,8 +438,8 @@ export default function ProfileAppearanceStudio({
                                 appearanceOption(key as AppearanceKey, value)
                                   ?.xp ?? 0,
                             ),
-                          ) || 'Бесплатно'}
-                          {preset.id !== 'quiet' && ' XP для полного образа'}
+                          ) || "Бесплатно"}
+                          {preset.id !== "quiet" && " XP для полного образа"}
                         </em>
                       </span>
                     </button>
@@ -401,7 +452,7 @@ export default function ProfileAppearanceStudio({
                 <div className="appearance-category-heading">
                   <div>
                     <h3>{category.label}</h3>
-                    <p>Выбери вариант — он сразу появится в кадре рядом.</p>
+                    <p>Выбери вариант — он сразу появится в превью сверху.</p>
                   </div>
                   <select
                     aria-label="Доступность оформления"
@@ -417,8 +468,8 @@ export default function ProfileAppearanceStudio({
                   {category.options
                     .filter(
                       (item) =>
-                        filter === 'all' ||
-                        (filter === 'open'
+                        filter === "all" ||
+                        (filter === "open"
                           ? item.xp <= (user.xp ?? 0) ||
                             item.id === String(saved[tab as AppearanceKey])
                           : item.xp > (user.xp ?? 0) &&
@@ -440,25 +491,33 @@ export default function ProfileAppearanceStudio({
                           onClick={() =>
                             update(
                               tab as AppearanceKey,
-                              tab === 'headerStyle' ? Number(item.id) : item.id,
+                              tab === "headerStyle" ? Number(item.id) : item.id,
                             )
                           }
                         >
                           <span
-                            className={`appearance-swatch ${tab === 'headerStyle' ? `swatch-cover-${item.id}` : ''}`}
+                            className={`appearance-swatch ${tab === "headerStyle" ? `swatch-cover-${item.id}` : ""}`}
                             style={
                               {
-                                '--swatch-color': `var(--look-${item.id},var(--accent))`,
+                                "--swatch-color": `var(--look-${item.id},var(--accent))`,
                               } as CSSProperties
                             }
                           >
-                            {tab === 'avatarFrame' || tab === 'headerFrame' ? (
+                            {tab === "headerFrame" ? (
+                              <span
+                                className="profile-cover appearance-frame-sample"
+                                data-frame={item.id}
+                                aria-hidden="true"
+                              >
+                                Кадр
+                              </span>
+                            ) : tab === "avatarFrame" ? (
                               <span className={`avatar avatar-${item.id}`}>
                                 MM
                               </span>
-                            ) : tab === 'nameEffect' || tab === 'nameColor' ? (
+                            ) : tab === "nameEffect" || tab === "nameColor" ? (
                               <span
-                                className={`${tab === 'nameEffect' ? 'name-fx-' : 'name-clr-'}${item.id}`}
+                                className={`${tab === "nameEffect" ? "name-fx-" : "name-clr-"}${item.id}`}
                               >
                                 Кино
                               </span>
@@ -480,14 +539,14 @@ export default function ProfileAppearanceStudio({
                                 ? `Откроется: ${item.xp} XP`
                                 : item.xp
                                   ? `${item.xp} XP · доступно`
-                                  : 'Доступно всем'}
+                                  : "Доступно всем"}
                             </em>
                           </span>
                         </button>
                       );
                     })}
                 </div>
-                {tab === 'headerStyle' && Number(draft.headerStyle) === 5 && (
+                {tab === "headerStyle" && Number(draft.headerStyle) === 5 && (
                   <div className="appearance-background-upload">
                     <label>
                       <ImagePlus size={17} /> Свой фон
@@ -504,7 +563,7 @@ export default function ProfileAppearanceStudio({
                       <button
                         type="button"
                         disabled={uploading || pending}
-                        onClick={() => update('headerImage', '')}
+                        onClick={() => update("headerImage", "")}
                       >
                         <X size={14} /> Убрать изображение из черновика
                       </button>
@@ -533,15 +592,15 @@ export default function ProfileAppearanceStudio({
           <div>
             <b>
               {locked.length
-                ? 'Примерка закрытого оформления'
+                ? "Примерка закрытого оформления"
                 : changed.length
                   ? `Изменений в черновике: ${changed.length}`
-                  : 'Сохранённый образ'}
+                  : "Сохранённый образ"}
             </b>
             <p>
               {locked.length
                 ? `Нужно ${Math.max(...locked.map((key) => appearanceOption(key, draft[key])!.xp))} XP · у тебя ${user.xp ?? 0}. Опыт открывает стили, но не списывается.`
-                : 'Ничего не применяется автоматически. XP не списываются.'}
+                : "Ничего не применяется автоматически. XP не списываются."}
             </p>
           </div>
         </div>
@@ -581,7 +640,7 @@ export default function ProfileAppearanceStudio({
               onClick={() => void apply()}
             >
               <Upload size={15} />
-              {pending ? 'Сохраняем…' : 'Сохранить оформление'}
+              {pending ? "Сохраняем…" : "Сохранить оформление"}
             </button>
           </div>
         )}
