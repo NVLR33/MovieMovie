@@ -58,8 +58,12 @@ export function connectTrailerPreview(
       playing: play,
       timeupdate: progress,
       waiting: wait,
-      stalled: wait,
-      pause: fail,
+      // stalled describes a network fetch, not necessarily playback: a video
+      // with buffered data can continue advancing without a new playing event.
+      stalled: () => { if (!hasPlayed || video.paused || video.readyState < 3) wait(); },
+      // Some browsers report an initial pause while selecting/loading a source.
+      // Keep the bounded startup attempt alive, just as the original native player did.
+      pause: () => { if (hasPlayed) fail(); },
       ended: fail,
       error: fail,
     };

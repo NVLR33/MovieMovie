@@ -274,3 +274,34 @@ test('direct media already playing before subscription becomes visible on actual
     assert.equal(visibility.at(-1), false, 'A paused seek must not expose the video');
   } finally { cleanup(); }
 });
+
+test('native MP4 initial pause does not cancel startup before its first playing event', () => {
+  const video = Object.assign(new EventTarget(), { muted:false,defaultMuted:false,paused:true,readyState:0,play:async()=>{},pause:()=>{} });
+  const visibility: boolean[] = []; let stopped = 0;
+  const cleanup = connectTrailerPreview(video as unknown as HTMLVideoElement, {kind:'video',url:'https://media.example.test/start.mp4'}, value=>visibility.push(value), ()=>stopped++, new EventTarget() as unknown as Window);
+  try {
+    video.dispatchEvent(new Event('pause'));
+    assert.equal(stopped,0); assert.equal(visibility.at(-1),false);
+    video.paused=false; video.readyState=4; video.dispatchEvent(new Event('playing'));
+    assert.equal(visibility.at(-1),true);
+    video.paused=true; video.dispatchEvent(new Event('pause'));
+    assert.equal(stopped,1,'A pause AFTER actual playback still restores the poster');
+  } finally { cleanup(); }
+});
+
+test('native MP4 buffered network stall is not a playback stall', () => {
+  const video = Object.assign(new EventTarget(), { muted:false,defaultMuted:false,paused:false,readyState:4,play:async()=>{},pause:()=>{} });
+  const visibility: boolean[] = []; let stopped = 0;
+  const cleanup = connectTrailerPreview(video as unknown as HTMLVideoElement, {kind:'video',url:'https://media.example.test/buffered.mp4'}, value=>visibility.push(value), ()=>stopped++, new EventTarget() as unknown as Window);
+  try {
+    video.dispatchEvent(new Event('playing')); video.dispatchEvent(new Event('stalled'));
+    assert.equal(visibility.at(-1),true,'Network stalled with buffered frames must not hide the playing video');
+    assert.equal(stopped,0);
+    video.readyState=2; video.dispatchEvent(new Event('stalled'));
+    assert.equal(visibility.at(-1),false,'A depleted buffer must still fall back to the poster');
+    video.readyState=4; video.dispatchEvent(new Event('playing'));
+    assert.equal(visibility.at(-1),true);
+    video.dispatchEvent(new Event('waiting'));
+    assert.equal(visibility.at(-1),false,'Actual waiting remains a playback stall even with old readyState');
+  } finally { cleanup(); }
+});
