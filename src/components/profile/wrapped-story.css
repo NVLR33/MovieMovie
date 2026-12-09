@@ -1,0 +1,458 @@
+/* Wrapped / premiere room. One portrait artwork is both the story and the export. */
+.ww-root.wr2-root {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  isolation: isolate;
+  color: #fff7ec;
+  background: #08090c;
+  font-family: var(--font);
+  overflow: hidden;
+}
+.wr2-root * {
+  box-sizing: border-box;
+}
+.wr2-root button {
+  font: inherit;
+  cursor: pointer;
+}
+.wr2-root button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wr2-root :is(button, select):focus-visible {
+  outline: 2px solid #edce98;
+  outline-offset: 4px;
+}
+.wr2-root .ww-topbar {
+  position: absolute;
+  z-index: 10;
+  inset: 0 0 auto;
+  padding: 16px 28px;
+  background: linear-gradient(#08090cf2, #08090c00);
+}
+.wr2-root .ww-progress {
+  display: flex;
+  gap: 5px;
+  width: min(100%, 760px);
+  margin: auto;
+}
+.wr2-root .ww-progress-item {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  height: 24px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+}
+.wr2-root .ww-progress-item::before {
+  content: "";
+  position: absolute;
+  inset: 10px 0;
+  border-radius: 10px;
+  background: #ffffff30;
+}
+.wr2-root .ww-progress-item span {
+  display: block;
+  position: relative;
+  width: 0;
+  height: 4px;
+  background: #f9ddb1;
+  border-radius: 10px;
+}
+.wr2-root .ww-progress-item:is(.active, .completed) span {
+  width: 100%;
+}
+.wr2-root .ww-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 6px auto 0;
+}
+.wr2-root .ww-brand {
+  margin-right: auto;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.wr2-root .ww-brand small {
+  color: #bbb3a8;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  margin-left: 8px;
+}
+.wr2-root .ww-chapter-title {
+  font-size: 11px;
+  color: #d8d0c7;
+}
+.wr2-root :is(.ww-year-select, .ww-share-shortcut) {
+  color: #fff8ed;
+  background: #ffffff0c;
+  border: 1px solid #ffffff25;
+  border-radius: 100px;
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 11px;
+}
+.wr2-root .ww-year-select option {
+  color: #fff;
+  background: #1d1a18;
+}
+.wr2-root .ww-share-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.wr2-root :is(.ww-top-close, .ww-close) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: #fff;
+  background: #ffffff0c;
+  border: 1px solid #ffffff25;
+  border-radius: 50%;
+}
+.wr2-root .ww-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+.wr2-experience {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 105px 24px 18px;
+}
+.wr2-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 25% 30%, #16555444, transparent 50%),
+    radial-gradient(ellipse at 70% 65%, #b35c1740, transparent 55%);
+  filter: blur(30px);
+}
+.wr2-tone-first .wr2-aurora {
+  background: radial-gradient(ellipse at 65% 45%, #922cd355, transparent 60%);
+}
+.wr2-tone-genres .wr2-aurora {
+  background: radial-gradient(ellipse at 45% 50%, #1a7c604d, transparent 60%);
+}
+.wr2-tone-months .wr2-aurora {
+  background: radial-gradient(ellipse at 45% 50%, #34579255, transparent 60%);
+}
+.wr2-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 6vw, 95px);
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0;
+  max-height: 980px;
+}
+.wr2-card {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 9/16;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #121116;
+  box-shadow:
+    0 35px 100px #0008,
+    0 0 0 1px #ffffff18;
+}
+.wr2-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wr2-peek {
+  position: relative;
+  flex: 0 1 auto;
+  aspect-ratio: 9/16;
+  height: 84%;
+  min-width: 0;
+  max-width: 28vw;
+  border: 1px solid #ffffff12;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  opacity: 0.35;
+  background: #151015;
+  transform: perspective(1000px) rotateY(12deg) rotateZ(-3deg);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.wr2-peek:last-child {
+  transform: perspective(1000px) rotateY(-12deg) rotateZ(3deg);
+}
+.wr2-peek:hover {
+  opacity: 0.75;
+  transform: translateY(-4px);
+}
+.wr2-peek img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wr2-peek > span {
+  display: block;
+  padding: 20px;
+  font-size: 13px;
+  color: #bfb2a7;
+}
+.wr2-peek-empty {
+  visibility: hidden;
+}
+.wr2-action-dock {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(580px, calc(100% - 30px));
+}
+.wr2-direct-actions {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+.wr2-direct-actions button,
+.wr2-render-state button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 10px 18px;
+  border: 1px solid #ffffff30;
+  border-radius: 100px;
+  color: #fff8ed;
+  background: #171516;
+  font-size: 11px;
+}
+.wr2-direct-actions .wr2-primary {
+  color: #29201b;
+  background: #fff7e8;
+  border-color: #fff7e8;
+}
+.wr2-notice {
+  max-height: 62px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #211b16f5;
+  color: #efdec9;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+.wr2-notice button {
+  color: inherit;
+  text-decoration: underline;
+  margin-left: 8px;
+}
+.wr2-final-actions {
+  display: flex;
+  gap: 24px;
+  font-size: 10px;
+  color: #b3a99e;
+}
+.wr2-final-actions button {
+  min-height: 24px;
+}
+.wr2-root .ww-navigation {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(95%, 1100px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.wr2-root .ww-navigation button {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+  color: #fff5e5;
+  background: #141215b0;
+}
+.wr2-root .ww-navigation > span {
+  display: none;
+}
+.wr2-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.wr2-render-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  height: 100%;
+  padding: 24px;
+  font-size: 12px;
+  text-align: center;
+  color: #dacdbc;
+}
+.wr2-spinner {
+  animation: wr2-spin 1s linear infinite;
+}
+.wr2-root .ww-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 100%;
+  padding: 70px 25px;
+  overflow: auto;
+  text-align: center;
+}
+.wr2-root .ww-center :is(h1, h2) {
+  max-width: 700px;
+  font: 700 clamp(25px, 5vw, 48px) / 1.2 var(--font-heading);
+}
+.wr2-root .ww-center p {
+  max-width: 55ch;
+  color: #b8afa4;
+}
+.wr2-root .ww-year-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.wr2-root :is(.ww-button, .ww-year-row select) {
+  min-height: 44px;
+  border: 1px solid #ffffff30;
+  border-radius: 100px;
+  background: #201c19;
+  color: #fff5e5;
+  padding: 10px 20px;
+}
+.wr2-root .ww-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+@keyframes wr2-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 760px) {
+  .wr2-root .ww-topbar {
+    padding: 8px 15px;
+  }
+  .wr2-root .ww-top-actions {
+    gap: 10px;
+    margin-top: 2px;
+  }
+  .wr2-root .ww-brand {
+    font-size: 12px;
+  }
+  .wr2-root .ww-brand small,
+  .wr2-root .ww-chapter-title,
+  .wr2-root .ww-share-shortcut {
+    display: none;
+  }
+  .wr2-root .ww-year-select {
+    margin-left: auto;
+    font-size: 16px;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .wr2-experience {
+    padding: 87px 12px 12px;
+  }
+  .wr2-peek {
+    display: none;
+  }
+  .wr2-stage {
+    gap: 0;
+  }
+  .wr2-card {
+    border-radius: 14px;
+    max-height: calc((100vw - 24px) * 16 / 9);
+  }
+  .wr2-action-dock {
+    margin-top: 0;
+  }
+  .wr2-direct-actions {
+    gap: 7px;
+  }
+  .wr2-direct-actions button {
+    min-height: 43px;
+    padding: 10px 14px;
+    font-size: 11px;
+  }
+  .wr2-direct-actions button:last-child span {
+    display: none;
+  }
+  .wr2-root .ww-navigation {
+    position: relative;
+    flex: 0 0 30px;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    margin: 8px 0;
+    width: 100%;
+  }
+  .wr2-root .ww-navigation button {
+    width: 30px;
+    height: 30px;
+    opacity: 0.6;
+    background: transparent;
+    border: 0;
+  }
+  .wr2-root .ww-navigation > span {
+    display: block;
+    font-size: 9px;
+    color: #c4b8ac;
+    letter-spacing: 0.16em;
+  }
+  .wr2-root .ww-nav-divider {
+    margin: 0 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr2-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

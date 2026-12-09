@@ -1,67 +1,63 @@
-# Киногод: «Твой год в кадре»
+# Wrapped / личный киногод
 
-Annual recap uses the authenticated `/api/wrapped?year=` data, never generated statistics. The entrance and nine manually navigated chapters remain accessible through native dialogs, keyboard, touch and the year selector. This redesign changes presentation, not watch/rating/XP calculation or persistence.
+The current Wrapped is a new portrait story system, replacing the previous landscape/editorial slides and decorative image layers. It uses the site's typography, the user's watched catalogue titles, current ratings and completed challenges. It does not borrow another service's branding or fabricate statistics.
 
-## Immersive slides — new compositions, not colour overrides
+## Presentation
 
-`cinema-year-slides.tsx` owns the nine compositions; `cinema-year-story.css` owns their scoped visual styles. The old inline slide renderer/styles and layered story overrides were removed. `wrapped-experience.tsx` remains the controller for authenticated data, request cancellation, years, navigation and native-dialog behaviour.
+`wrapped-experience.tsx` owns authenticated fetching, cancellation, year selection, native dialog behaviour, focus, keyboard and swipe navigation. `wrapped-story-stage.tsx` renders a central **9:16** card with adjacent, clickable previews on desktop. Mobile shows one complete portrait card. Chapters never auto-advance.
 
-1. Editorial peach cover with a fan of the user's actual posters.
-2. Perforated travel ticket showing catalog-duration hours, minutes and approximate days.
-3. Photographic contact sheet with watches, distinct materials and repeated marks.
-4. Genre orbit and typographic ranked ribbons (not fabricated percentages).
-5. Personal newspaper review with a ten-point rating seal; no score when unrated.
-6. Picture-house marquee for the highest-rated watched material; an explicitly empty frame when no favourite is rated.
-7. Twelve-track equalizer preserving all monthly watch counts and an accessible textual chart description.
-8. Collectible challenge pass with actual completions/XP; zero completions do not become an invented award.
-9. Keepsake receipt with watch/time/rating/genre totals, actual posters and save/replay/finish actions.
+`wrapped-story.css` is the only viewer stylesheet. The regular-shell entrance and share studio retain `cinema-year.css`. Old slide components, layered story/atmosphere styles, decorative WebP sets and their obsolete matrix helper were removed rather than stacked beneath the new design.
 
-The desktop stage is centred with no competing chapter rail. Every chapter remains directly reachable through the named progress segments. Mobile layouts are recomposed, not scaled desktop art; at 390×740 the final save button is visible without scrolling. Small viewports, large text and unusually long data can scroll inside the poster without covering the fixed navigation. Reduced-motion preference disables transitions/entrances. No autoplay or auto-publication was added. Existing share-studio PNG cards are retained rather than screenshots of the responsive viewer.
+Nine chapters have nine matching export subjects:
 
-## Share studio
+1. **Intro** — sculpted-year typography and the user's actual watched-title posters. Short collections are centred; there is no random catalogue filler.
+2. **Time** — oversized catalogue-duration hours inside a luminous lens; minutes/days and the estimate qualification are explicit.
+3. **Watches** — separate standalone and episodic-material mark counts. Serial marks are **not** labelled as individual watched episodes.
+4. **Genre** — favourite genre and ranked counts, never invented percentiles.
+5. **First** — the earliest watch mark within the selected UTC year, its title/poster and date. This is not a claim about the person's actual first lifetime viewing.
+6. **Personal tops** — up to five titles by current own rating and up to five by cumulative estimated catalogue runtime, with a poster for each leader. Empty tops have explicit fallbacks.
+7. **Rhythm** — all twelve monthly counts and the busiest month.
+8. **Challenges** — actually claimed completions and XP for the selected challenge year, with up to three challenge names. Zero stays zero.
+9. **Summary** — a keepsake with posters, watch count, estimated hours, current average rating and genre.
 
-- Default: story PNG, 1080×1920. Alternatives: post 1080×1350 and square 1080×1080.
-- Five compositions: summary, time, genres, favourite movie and completed challenges.
-- Independent palettes: Премьера (dark/lime), Послесвечение (lilac), Матине (peach).
-- Optional username. Turning it off removes it from the generated image, not merely the preview UI.
-- `src/lib/yearbook-artwork.ts` owns the format definitions, safe area and canvas composition. The preview, download and native file share all use the **same Blob**, not separately rendered approximations.
-- Story foreground stays within x=72…1008 and y=190…1700. This is a conservative allowance for common app chrome, not a guarantee against every social app's overlays or cropping.
-- Local `Unbounded Variable` font is explicitly loaded before drawing; no third-party font requests. Text fits or wraps, with ellipsis for bounded overflow. Words wrap intact unless a single word exceeds the available width.
-- Posters use the existing authenticated same-origin raster endpoint. A failed poster retains its title and an explicit retry; no CORS-dependent direct remote canvas reads.
-- Web Share requires browser support for PNG files. Unsupported browsers offer the existing PNG download button; cancelling the native menu is quiet. Sharing does not guarantee automatic publication to a particular social app.
-- Object URLs and stale preview results are cleaned up when selection changes or the dialog closes. Downloads report that downloading started, not that a file was definitely saved by the OS.
+The header offers direct chapter progress, year selection and close. Below the image are current-card share/download and customisation. The final chapter adds replay/finish. The image, pagination, actions and any failure notices occupy separate layout rows on mobile, so a poster warning cannot push buttons across the image. Desktop arrows flank the gallery. Reduced-motion disables the loading spin/transitions. No automatic publication, watch mutation or rewards are triggered.
+
+## One artwork, viewer and export
+
+`src/lib/yearbook-artwork.ts` draws the art; the story displays its local PNG Blob. The viewer's direct download and native share use that **exact Blob**. The customisation studio uses the same renderer and opens on the matching chapter, rather than falling back to a summary for half of the story.
+
+- Story: **1080×1920**. Post: 1080×1350. Square: 1080×1080. The two shorter formats fit the full portrait composition on a matching background; they do not crop facts. Story remains the recommended format.
+- Three independent palettes: Премьера (warm light/cyan), Послесвечение (violet), Матине (mint).
+- Optional username in the studio. Disabling it removes the name from PNG pixels. Direct story actions share the displayed named card; the explicit customisation button exposes privacy controls.
+- Portrait foreground stays within conservative story bounds x=72…1008, y=190…1700. These allowances cannot guarantee compatibility with every social app's overlays.
+- Bundled **Unbounded Variable**, **Golos Text Variable** and **Rubik Variable** are loaded before drawing. No remote font, decorative asset, chart or 3D dependency is added. Light, lenses and sculpted type are procedural canvas graphics.
+- Word-based wrapping, long-word fallback, bounded fitting and ellipsis handle unusual names/titles. The story has an equivalent screen-reader text layer for facts/charts/top lists.
+- Posters use `wrappedPosterSource` and the authenticated same-origin raster endpoint, not CORS-dependent direct reads from remote CDNs. Failed covers retain title fallbacks and a named notice with retry. Only successful image loads are cached, scoped to the fetched private data object.
+- Pending/stale image results cannot replace a newer selected chapter/year. Blob URLs are revoked on change/close. The viewer bounds neighbouring artwork preloads to the current and adjacent chapters, with rendered artwork cached only against that data object.
+- Native file share requires browser support. Unsupported browsers explain the PNG-download alternative; OS menu cancellation is quiet. A successful Web Share invocation does not prove publication to a particular social service.
+
+## Facts and privacy
+
+`src/lib/wrapped-facts.ts` is a pure aggregation helper. The API passes already-authenticated, already-UTC-year-filtered watch rows, current own ratings intersected with watched IDs, and claimed challenge rewards for the selected year. No migration or extra database query is needed. First-watch, rating and runtime ties are deterministic by catalogue ID. Catalogue runtime preserves existing series episode-count multiplication and repeat semantics; it is not actual playback telemetry.
+
+`GET /api/wrapped` remains authenticated and returns `Cache-Control: private, no-store`. Existing response fields remain available; the additional `facts` field supplies the new chapters. Optional `facts` in the UI allows explicit, honest fallbacks for older/synthetic responses. The existing poster endpoint retains its auth, bounded fetch/decode and SSRF guards; its policy is unchanged.
 
 ## Validation
-
-Run the production build for the existing authenticated browser suites (their one-shot failure fixture is not intended for React Strict Mode effect replays). Database suites require the isolated, marker-guarded local audit fixture, never production.
 
 ```sh
 npm run typecheck
 npm test
+npm run lint
 npm run build
 npm run test:year-artwork:browser
 npm run test:year:browser
 npm run test:year-posters:browser
 ```
 
-Browser dependencies may be supplied through `UI_TEST_DEPS`; authenticated suites also take `AUDIT_BASE_URL` (localhost only) and `AUDIT_DATABASE_URL` (guarded `/tmp/mm-audit-pg` socket).
+Use the production server for authenticated suites: their one-shot 503 fixture is not intended for Strict Mode's development effect replays. Browser dependencies can be provided through `UI_TEST_DEPS`. Authenticated suites accept `AUDIT_BASE_URL` (localhost only) and `AUDIT_DATABASE_URL` (marker-guarded `/tmp/mm-audit-pg` socket), never production.
 
-The database-free artwork test bundles the real renderer and local font files into Chromium. It checks 45 compositions (5 cards × 3 formats × 3 palettes), PNG dimensions, all five poster colours in exported pixels, long text bounds, username privacy and sparse/missing data. Output images are review artifacts under `/tmp/mm-yearbook-artwork`, not tracked assets.
-
-The authenticated suites verify actual download bytes, native-share file equality with the preview (API stub, not an actual OS/app integration), cancellation, customisation, nested focus/Escape behaviour, year/error races, nine chapters at five widths, five site themes at eight widths, poster failures/retry, and no watch/XP/popcorn mutations. `YEAR_SCREENSHOTS=1` saves review screenshots under `/tmp/mm-year-screenshots`.
-
-### Slide regression coverage
-
-The authenticated browser suite asserts each of the nine new layout structures, final-action visibility at 390×740, and all chapters with synthetic sparse/long data at 320×568, 390×844, 760×740 and 1440×900. These presentation fixtures include missing favourite/ratings/genres/posters, zero challenges, large counts and long unbroken usernames/genres/titles; they do not mutate the database. The real-data and poster/export checks continue to run separately in the same local suite.
-
-## Atmosphere pass: personal film worlds + neon checkpoint graphics
-
-The supplied Kinopoisk/Discord references inform the layered gallery, depth, grids and neon linework, not copied branding or character artwork. `cinema-year-atmosphere.css` adds non-interactive, `aria-hidden` scenery behind each existing composition. The cover uses only the user's actual recap posters; the favourite movie supplies its own soft background light. Dark violet/magenta/mint soundstages alternate with textured light editorial/receipt screens. There is no automatic animation, video, new recommendation feed or new account statistic.
-
-Two original AI-generated **abstract sets**, `public/yearbook/film-orbit.webp` and `portal.webp`, provide the reel/portal sculptures (about 120 KiB combined, 1440×810). They are decorative illustrations, not claimed film stills. Only the compressed WebP files are shipped; generation intermediates are not tracked. The assets are served locally, with no new third-party image, font or 3D-library dependency. All movie art continues through `wrappedPosterSource` and the existing authenticated raster endpoint. Normal sparse-year layouts remain intentional; no random movies fill an empty gallery.
-
-The 48-cell watch pictogram is actual data, not decoration disguised as a statistic: `yearbookMatrix` selects an integer scale and partially fills the final cell. Its fills reconstruct the watch count exactly. A visible legend explains the scale; the existing numeric watch count remains the accessible value. Empty data yields empty cells.
-
-PNG exports gain the same local reel/portal scenery in the dark palette, with low-contrast grid/perforation detail in all palettes. Typography, safe areas, privacy, poster fallbacks, preview/share Blob equality and actual poster pixels remain unchanged. A blocked decorative image falls back to procedural scenery without failing the export or falsely reporting a missing movie poster.
-
-Validation adds pictogram reconstruction and local asset budget unit tests, WebP HTTP checks, an inaccessible/non-interactive scenery contract for all nine slides, normal desktop containment for dense statistics/marquee chapters, and an export test with both decorative images blocked. Existing sparse/long fixtures, mobile final-save visibility and poster/export suites remain in place.
+- Unit tests cover empty data, chronology/ties, repeats, series/standalone classification, catalogue duration, own watched-title rating intersection, bounded tops and input immutability.
+- Database-free Chromium artwork test checks **81 PNG compositions** (9 chapters × 3 sizes × 3 palettes), real poster pixels, dimensions, local fonts, transformed text bounds, username removal and sparse/missing data. Outputs: `/tmp/mm-yearbook-artwork`.
+- Authenticated story suite checks API facts/privacy, UTC year isolation, repeats/current ratings, load/year races, errors/retries, keyboard/touch/control guards, nested dialog focus/Escape, all nine chapters at five widths, sparse/long fixtures at four sizes, five site themes at eight entrance widths, matching share-studio subjects, PNG formats and direct current-card download/native-share byte equality. It asserts no changes to watches, XP or popcorn.
+- Poster suite checks real endpoint guest/invalid/missing/private-address errors, blocked direct remote reads, named missing posters/retry, six responsive sizes, and all five real cover colours near their top/bottom in all exported sizes.
+- Native-share tests stub the browser API and compare PNG bytes; actual OS/social-app publishing is not covered. `YEAR_SCREENSHOTS=1` saves local review images under `/tmp/mm-year-screenshots`, not Git. Fixture titles/covers are test data, not claimed production catalogue results.
