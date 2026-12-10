@@ -74,13 +74,27 @@ try {
     "Тета",
     "Йота",
     "Каппа",
+    "Лямбда",
+    "Омикрон",
+    "Сигма",
+    "Омега",
+    "Новая эра",
+    "Луна",
+    "Пламя",
+    "Маяк",
+    "Волна",
+    "Остров",
+    "Космос",
+    "Небо",
+    "Земля",
+    "Солнце",
   ];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 24; i++) {
     const id = (
       await db.query(
         "insert into mg_movies(title,original_title,description,category,genre,year,duration,poster,director,country)values($1,$2,$3,$4,$5,$6,$7,'/brand/moviemovie-logo.png',$8,$9)returning id",
         [
-          names[i] + " " + stamp,
+          names[i],
           "Original " + i + " " + stamp,
           "Уникальная история для тренировки " + i,
           [
@@ -91,17 +105,7 @@ try {
             "Мультсериал",
             "Аниме-фильм",
           ][i % 6],
-          i < 3
-            ? "Драма"
-            : [
-                "Комедия",
-                "Триллер",
-                "Фантастика",
-                "Боевик",
-                "Ужасы",
-                "Детектив",
-                "Мелодрама",
-              ][i - 3],
+          ["Драма", "Комедия", "Триллер", "Фантастика"][Math.floor(i / 6)],
           1940 + i,
           80 + i * 5,
           "Режиссёр " + i,
@@ -112,7 +116,7 @@ try {
     films.push(id);
     await db.query(
       "insert into mg_ratings(user_id,movie_id,value)values($1,$2,$3)",
-      [me.id, id, 1 + i / 2],
+      [me.id, id, 1 + i / 3],
     );
   }
   await db.query(
@@ -192,14 +196,39 @@ try {
     // Games are SSR-rendered before the authenticated/fixture data refresh settles.
     await p.locator('.app-shell[data-hud-busy="false"]').waitFor();
     await p.locator(selector).first().waitFor();
+    await p.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
   }
   async function finish(p) {
     for (let i = 0; i < 5; i++) {
-      assert.equal(await p.locator(".game-options button").count(), 4);
-      await p.locator(".game-options button").first().click();
-      await p.locator(".game-next button").click();
+      const options = p.locator(".game-options button");
+      if (await options.count()) {
+        assert([3, 4].includes(await options.count()));
+        await options.first().click();
+      } else
+        await p
+          .getByRole("button", { name: "Не знаю — узнать ответ", exact: true })
+          .click();
+      const next = p.locator(".game-next button");
+      if ((await next.innerText()).includes("Результат"))
+        await next.evaluate((el) => {
+          el.click();
+          el.click();
+        });
+      else await next.click();
+      if (await p.locator(".game-result").count()) break;
     }
     await p.locator(".game-result").waitFor();
+    await p.waitForFunction(
+      () =>
+        !document
+          .querySelector(".arcade-save-status")
+          ?.textContent.includes("Сохраняем"),
+    );
   }
   await load(anon, "/games", ".game-card");
   assert.equal(await anon.locator(".game-card").count(), 16);
@@ -213,7 +242,7 @@ try {
   assert.match(await anon.locator("main").innerText(), /Войти/);
   await load(anon, "/challenges", ".gate");
   // Insufficient catalog: explicit status, not a malformed round or fabricated answer.
-  await guest.route("**/api/data", async (r) => {
+  await guest.route(/\/api\/(data|pulse)(?:\?|$)/, async (r) => {
     const response = await r.fetch();
     const data = await response.json();
     data.films = data.films.slice(0, 2);
@@ -224,9 +253,14 @@ try {
   await anon
     .getByRole("alert")
     .filter({ hasText: "недостаточно данных" })
-    .waitFor();
+    .waitFor()
+    .catch(async (e) => {
+      await anon.screenshot({ path: shots + "/debug-shortage.png" });
+      console.log(await anon.locator("main").innerText());
+      throw e;
+    });
   assert.equal(await anon.locator(".game-options").count(), 0);
-  await guest.unroute("**/api/data");
+  await guest.unroute(/\/api\/(data|pulse)(?:\?|$)/);
   await load(page, "/games", ".game-card");
   const initial = await (await context.request.get(base + "/api/data")).json();
   const xp = initial.user.xp;
@@ -240,7 +274,264 @@ try {
   await page
     .getByRole("button", { name: "Показать все игры", exact: true })
     .click();
-  // Each of sixteen real modes: five rounds, one stored score and no XP from client answers.
+  // Exercise the actual mechanics using the visible catalogue clues, never a test-only answer backdoor.
+  const normal = (value) =>
+    value
+      .normalize("NFKC")
+      .toLocaleUpperCase("ru-RU")
+      .replace(/Ё/g, "Е")
+      .replace(/[^А-ЯA-Z0-9]/g, "");
+  const signature = (value) => [...normal(value)].sort().join("");
+  await load(anon, "/games", ".game-card");
+  const catalogue = (await (await guest.request.get(base + "/api/data")).json())
+    .films;
+  const byClue = async () => {
+    const clue = await anon.locator(".arcade-board-note").innerText();
+    const film = catalogue.find(
+      (f) =>
+        clue.includes(String(f.year)) &&
+        clue.includes(f.category) &&
+        clue.includes(f.genre),
+    );
+    assert(film, `a real visible clue identifies the fixture: ${clue}`);
+    return film;
+  };
+  for (const mode of [
+    "wordle",
+    "hangman",
+    "anagram",
+    "chrono",
+    "higher",
+    "connections",
+    "poster",
+  ]) {
+    await anon.locator(`[data-game-mode="${mode}"]`).click();
+    await anon.locator(".arcade-question").waitFor();
+    // The same native dialog supports narrow/short screens without horizontal clipping.
+    for (const [width, height] of [
+      [320, 480],
+      [390, 844],
+      [760, 900],
+      [1024, 800],
+      [1440, 1000],
+    ]) {
+      await anon.setViewportSize({ width, height });
+      const bounds = await anon.locator(".arcade-dialog").evaluate((root) => ({
+        fits: root.scrollWidth <= root.clientWidth + 1,
+        buttons: [...root.querySelectorAll(".arcade-question button")].every(
+          (el) => {
+            const b = el.getBoundingClientRect(),
+              r = root.getBoundingClientRect();
+            return b.left >= r.left - 1 && b.right <= r.right + 1;
+          },
+        ),
+      }));
+      assert(
+        bounds.fits && bounds.buttons,
+        `${mode}/${width}: board and controls fit`,
+      );
+      if ([390, 1440].includes(width))
+        await anon.locator(".arcade-dialog").screenshot({
+          path: `${shots}/arcade-${mode}-${width}.png`,
+          animations: "disabled",
+        });
+    }
+    await anon.setViewportSize({ width: 390, height: 844 });
+    if (mode === "wordle") {
+      const film = await byClue(),
+        input = anon.getByRole("textbox", {
+          name: "Название из каталога",
+          exact: true,
+        });
+      await input.fill("!");
+      await input.press("Enter");
+      assert.match(
+        await anon.locator(".arcade-inline-status").innerText(),
+        /должно быть/,
+      );
+      assert.equal(
+        await anon.locator(".arcade-word-row [data-mark]").count(),
+        0,
+        "invalid length never consumes a guess",
+      );
+      await input.fill(film.title.slice(0, 1));
+      await anon.keyboard.press("Escape");
+      await anon.locator(".arcade-exit").waitFor();
+      await anon.keyboard.press("Escape");
+      assert.equal(
+        await input.inputValue(),
+        film.title.slice(0, 1),
+        "cancel exit preserves the mounted board and typed draft",
+      );
+      await input.fill(film.title);
+      await input.press("Enter");
+      await anon.locator(".arcade-feedback.is-correct").waitFor();
+      assert.equal(
+        await anon
+          .locator(".arcade-word-row")
+          .first()
+          .locator('[data-mark="exact"]')
+          .count(),
+        normal(film.title).length,
+      );
+    } else if (mode === "hangman") {
+      const film = await byClue(),
+        letters = normal(film.title);
+      const keys = await anon
+          .locator(".arcade-keyboard button")
+          .allTextContents(),
+        wrong = keys.find((ch) => !letters.includes(ch));
+      if (wrong) {
+        await anon
+          .locator(".arcade-question h3")
+          .dispatchEvent("keydown", { key: wrong, bubbles: true });
+        const before = await anon.locator(".arcade-inline-status").innerText();
+        await anon
+          .locator(".arcade-question h3")
+          .dispatchEvent("keydown", { key: wrong, bubbles: true });
+        assert.equal(
+          await anon.locator(".arcade-inline-status").innerText(),
+          before,
+          "repeated letter is not another mistake",
+        );
+      }
+      await anon
+        .getByRole("button", { name: "Подсказка", exact: true })
+        .click();
+      for (const ch of new Set(letters)) {
+        const key = anon
+          .locator(".arcade-keyboard")
+          .getByRole("button", { name: ch, exact: true });
+        if (await key.isEnabled()) await key.click();
+      }
+      await anon.locator(".arcade-feedback.is-correct").waitFor();
+      assert.match(
+        await anon.locator(".arcade-feedback").innerText(),
+        /с подсказкой/,
+      );
+    } else if (mode === "anagram") {
+      const bag = (
+        await anon.locator(".arcade-tile-bank button").allTextContents()
+      ).join("");
+      const film = catalogue.find((f) => signature(f.title) === signature(bag));
+      assert(film);
+      const chars = normal(film.title);
+      for (const ch of chars) {
+        const tile = anon
+          .locator(".arcade-tile-bank button:enabled")
+          .filter({ hasText: new RegExp(`^${ch}$`) })
+          .first();
+        await tile.click();
+      }
+      await anon
+        .getByRole("button", { name: "Проверить", exact: true })
+        .click();
+      await anon.locator(".arcade-feedback.is-correct").waitFor();
+    } else if (mode === "chrono") {
+      const titles = await anon
+        .locator(".arcade-timeline li > b")
+        .allTextContents();
+      const sorted = titles
+        .map((title) => catalogue.find((f) => f.title === title))
+        .sort((a, b) => a.year - b.year);
+      for (let i = 0; i < sorted.length; i++) {
+        let order = await anon
+            .locator(".arcade-timeline li > b")
+            .allTextContents(),
+          position = order.indexOf(sorted[i].title);
+        while (position > i) {
+          await anon
+            .getByRole("button", {
+              name: `Поднять «${sorted[i].title}»`,
+              exact: true,
+            })
+            .click();
+          position--;
+        }
+      }
+      await anon
+        .getByRole("button", { name: "Проверить хронологию", exact: true })
+        .click();
+      await anon.locator(".arcade-feedback.is-correct").waitFor();
+    } else if (mode === "higher") {
+      assert.deepEqual(
+        await anon.locator(".arcade-hidden-rating").allTextContents(),
+        ["?", "?"],
+      );
+      const titles = await anon
+        .locator(".arcade-duel-label b")
+        .allTextContents();
+      const winner = titles
+        .map((title) => catalogue.find((f) => f.title === title))
+        .sort((a, b) => b.rating - a.rating)[0];
+      await anon
+        .getByRole("button", { name: `Выбрать «${winner.title}»`, exact: true })
+        .click();
+      await anon.locator(".arcade-feedback.is-correct").waitFor();
+      assert(
+        !(
+          await anon.locator(".arcade-hidden-rating").allTextContents()
+        ).includes("?"),
+      );
+    } else if (mode === "connections") {
+      const clue = await anon.locator(".arcade-board-note").innerText(),
+        labels = clue.split(" · ")[0].split(" / "),
+        size = Number(clue.match(/по (\d+)/)[1]);
+      for (const label of labels) {
+        const titles = await anon
+          .locator(".arcade-group-grid button")
+          .allTextContents();
+        const matching = titles.filter((title) =>
+          catalogue
+            .find((f) => f.title === title)
+            .genre.toLowerCase()
+            .split(",")
+            .map((v) => v.trim())
+            .includes(label),
+        );
+        assert.equal(matching.length, size);
+        for (const name of matching)
+          await anon
+            .locator(".arcade-group-grid")
+            .getByRole("button", { name, exact: true })
+            .click();
+        await anon
+          .getByRole("button", { name: new RegExp(`Проверить группу`) })
+          .click();
+      }
+      await anon.locator(".arcade-feedback.is-correct").waitFor();
+      assert.equal(await anon.locator(".arcade-found-group").count(), 2);
+    } else if (mode === "poster") {
+      assert.equal(
+        await anon
+          .locator(".arcade-mystery-poster")
+          .getAttribute("data-revealed"),
+        null,
+      );
+      await anon
+        .getByRole("button", { name: "Проявить постер", exact: true })
+        .click();
+      assert.equal(
+        await anon
+          .locator(".arcade-mystery-poster")
+          .getAttribute("data-revealed"),
+        "true",
+      );
+      await anon.locator(".arcade-choices button").first().click();
+      await anon.locator(".arcade-feedback").waitFor();
+    }
+    await anon.locator(".arcade-feedback button").focus();
+    await anon.keyboard.press("Escape");
+    await anon
+      .getByRole("button", { name: "Выйти без сохранения", exact: true })
+      .click();
+  }
+  assert.equal(
+    guestPosts,
+    0,
+    "interactive guest mechanics never write a practice score or claim XP",
+  );
+  // Every mode uses its own board. Completed practice writes once; no client XP.
   for (let mode = 0; mode < 16; mode++) {
     const launcher = page.locator(".game-card").nth(mode);
     await launcher.click();
@@ -286,6 +577,51 @@ try {
     (await (await context.request.get(base + "/api/data")).json()).user.xp,
     xp,
   );
+  // Device records survive reloads, remain account-scoped, and reviewing mistakes writes nothing.
+  const recordsBefore = await page.evaluate(
+    (id) => JSON.parse(localStorage.getItem(`mg_arcade_v2:${id}`)),
+    me.id,
+  );
+  assert.equal(Object.keys(recordsBefore).length, 16);
+  await page.reload();
+  await page.locator('.app-shell[data-hud-busy="false"]').waitFor();
+  assert.match(
+    await page.locator('[data-game-mode="story"]').innerText(),
+    /Личный максимум/,
+  );
+  await page.locator('[data-game-mode="story"]').click();
+  for (let i = 0; i < 5; i++) {
+    await page
+      .getByRole("button", { name: "Не знаю — узнать ответ", exact: true })
+      .click();
+    await page.locator(".game-next button").click();
+    if (await page.locator(".game-result").count()) break;
+  }
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Результат сохранён." })
+    .waitFor();
+  const writesBeforeReview = gamePosts;
+  const recordsAfterPlay = await page.evaluate(
+    (id) => JSON.parse(localStorage.getItem(`mg_arcade_v2:${id}`)),
+    me.id,
+  );
+  assert.equal(recordsAfterPlay.story.played, recordsBefore.story.played + 1);
+  await page.getByRole("button", { name: /Разобрать ошибки/ }).click();
+  await finish(page);
+  assert.match(
+    await page.locator(".arcade-save-status").innerText(),
+    /новая запись.*не создаётся/,
+  );
+  assert.equal(gamePosts, writesBeforeReview);
+  assert.deepEqual(
+    await page.evaluate(
+      (id) => JSON.parse(localStorage.getItem(`mg_arcade_v2:${id}`)),
+      me.id,
+    ),
+    recordsAfterPlay,
+  );
+  await page.keyboard.press("Escape");
   // Save failure stays actionable; retry writes exactly once.
   let fail = true;
   await context.route("**/api/action", (r) => {
@@ -315,7 +651,7 @@ try {
         [me.id],
       )
     ).rows[0].n,
-    17,
+    18,
   );
   await page.keyboard.press("Escape");
   await context.unroute("**/api/action");
@@ -513,7 +849,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS cinema play: all16 modes ×5 real questions ×4 answers; guest gates/shortage; real practice writes, retry and no XP; achievement filters/4tiers/reveal/catalog; all12 challenge months/status/catalog; 5themes ×8widths ×3pages without horizontal clipping.",
+    "PASS cinema play: all16 modes with seven board types, real letter input/duplicate safety/anagram tiles/timeline moves/duel ratings/two solved groups/poster reveal, 7 boards ×5 sizes, lossless exit confirmation, non-repeating bounded sessions; guest gates/shortage; real practice writes, guarded double-submit, persisted account-scoped device records, non-writing mistake review, retry and no XP; achievement filters/4tiers/reveal/catalog; all12 challenge months/status/catalog; 5themes ×8widths ×3pages without horizontal clipping.",
   );
 } finally {
   await browser.close();

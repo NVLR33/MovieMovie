@@ -38,6 +38,7 @@ import '../components/community/community-cinema.css';
 import '../components/community/cinema-conversations.css';
 import '../components/community/cinema-together.css';
 import '../components/games/cinema-play.css';
+import '../components/games/cinema-arcade.css';
 import '../styles/cinema-journeys.css';
 import '../components/pet/cinema-pet-workspace.css';
 import '../components/profile/cinema-year.css';

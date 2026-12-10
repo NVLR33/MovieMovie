@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { gameModes } from "@/lib/cinema-practice";
+import { arcadeRules, type ArcadeRecord } from "@/lib/cinema-arcade";
 export function PlayNavigation({
   active,
   go,
@@ -92,76 +93,132 @@ const groups: Record<string, string[]> = {
   details: ["year", "director", "genre", "duration", "country", "category"],
   connect: ["higher", "truths", "chrono", "connections"],
 };
+function GameArtwork({ mode }: { mode: string }) {
+  return (
+    <span className={`arcade-card-art arcade-art-${mode}`} aria-hidden="true">
+      {["wordle", "hangman", "anagram"].includes(mode) ? (
+        <span className="arcade-mini-letters">
+          {(mode === "anagram" ? "НОКИ" : mode === "hangman" ? "К·Н·" : "КИНО")
+            .split("")
+            .map((ch, i) => (
+              <i key={i}>{ch}</i>
+            ))}
+        </span>
+      ) : mode === "higher" ? (
+        <span className="arcade-mini-versus">
+          <i>?</i>
+          <b>VS</b>
+          <i>?</i>
+        </span>
+      ) : mode === "chrono" ? (
+        <span className="arcade-mini-timeline">
+          <i>01</i>
+          <span />
+          <i>02</i>
+          <span />
+          <i>03</i>
+        </span>
+      ) : mode === "connections" ? (
+        <span className="arcade-mini-groups">
+          {Array.from({ length: 8 }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+      ) : mode === "poster" ? (
+        <span className="arcade-mini-poster">
+          <Film size={38} />
+          <i />
+        </span>
+      ) : (
+        <PracticeIcon mode={mode} />
+      )}
+    </span>
+  );
+}
 export function GameLobby({
   start,
   busy = false,
+  records = {},
 }: {
   start: (id: string) => void;
   busy?: boolean;
+  records?: Record<string, ArcadeRecord>;
 }) {
   const [group, setGroup] = useState("all"),
     [query, setQuery] = useState("");
   const filtered = gameModes.filter(
     (g) =>
       (group === "all" || groups[group]?.includes(g.id)) &&
-      `${g.name} ${g.description}`
+      `${g.name} ${g.description} ${arcadeRules[g.id].mechanic}`
         .toLocaleLowerCase()
         .includes(query.trim().toLocaleLowerCase()),
   );
   return (
     <>
-      <div className="practice-lobby-stage">
+      <div className="practice-lobby-stage arcade-lobby-stage">
         <header>
-          <span className="eyebrow">ИГРЫ / КОРОТКОЕ ЗАМЫКАНИЕ КИНОПАМЯТИ</span>
+          <span className="eyebrow">
+            <span className="arcade-on-air" />
+            КИНОРАДАР · ИГРОВАЯ КОМНАТА
+          </span>
           <h1>
-            Узнать с кадра.
+            Ты знаешь кино.
             <br />
-            <em>Вспомнить с полуслова.</em>
+            <em>А если сыграем?</em>
           </h1>
           <p>
-            Шестнадцать способов посмотреть на знакомые истории иначе. Пять
-            вопросов в тренировке, четыре варианта в каждом.
+            Узнавай по обложке, собирай названия, спорь с хронологией. У каждой
+            игры — свои правила и свой способ поймать киночутьё.
           </p>
-          <div className="practice-numbers">
-            <div>
-              <b>{gameModes.length}</b>
-              <span>режимов</span>
-            </div>
-            <div>
-              <b>5</b>
-              <span>вопросов</span>
-            </div>
-            <div>
-              <b>4</b>
-              <span>варианта</span>
-            </div>
+          <div className="arcade-lobby-pills">
+            <span>16 режимов</span>
+            <span>До 5 заданий</span>
+            <span>Без таймера</span>
+            <span>Без XP и ставок</span>
           </div>
+          <button
+            type="button"
+            className="arcade-quickstart"
+            disabled={busy}
+            onClick={() => start("poster")}
+          >
+            Начать с обложек <ArrowUpRight size={18} />
+          </button>
         </header>
-        <aside className="practice-warmup">
-          <span className="eyebrow">ДЛЯ РАЗОГРЕВА</span>
-          <span className="practice-feature-icon">
-            <BookOpen size={42} strokeWidth={1.3} aria-hidden="true" />
-          </span>
-          <h2>История без названия.</h2>
+        <aside className="arcade-featured">
+          <div>
+            <span className="eyebrow">ТЕПЕРЬ ПО-НАСТОЯЩЕМУ</span>
+            <span className="arcade-feature-count">6 ПОПЫТОК</span>
+          </div>
+          <div className="arcade-demo-word" aria-hidden="true">
+            {["К", "И", "Н", "О"].map((ch, i) => (
+              <i key={ch}>{ch}</i>
+            ))}
+          </div>
+          <h2>
+            Буква за буквой.
+            <br />
+            Кино за кино.
+          </h2>
           <p>
-            Узнай фильм по описанию. Никакого таймера — только ты и кино,
-            которое осталось в памяти.
+            Кино-Вордли: вводи названия, следи за буквами. Шесть попыток — и
+            никаких готовых ответов на кнопках.
           </p>
           <button
             type="button"
             className="primary-btn"
             disabled={busy}
-            onClick={() => start("story")}
+            onClick={() => start("wordle")}
           >
-            Начать тренировку <ArrowUpRight size={17} />
+            Разгадать название <ArrowUpRight size={17} />
           </button>
-          <small>Результат — в историю. XP за тренировку не начисляется.</small>
+          <small>Тренировка без наград. Можно играть без аккаунта.</small>
         </aside>
       </div>
       <section className="practice-library" aria-label="Режимы тренировки">
         <header>
           <div>
-            <span className="eyebrow">ВЫБЕРИ СВОЙ СПОСОБ ВСПОМНИТЬ</span>
+            <span className="eyebrow">ВЫБЕРИ, КАК БУДЕМ ИГРАТЬ</span>
             <h2>На что настроим кинорадар?</h2>
           </div>
           <span role="status">
@@ -192,7 +249,7 @@ export function GameLobby({
               aria-label="Найти игру"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Название или подсказка…"
+              placeholder="По названию или настроению…"
             />
           </label>
         </div>
@@ -201,27 +258,36 @@ export function GameLobby({
             <button
               type="button"
               key={g.id}
+              data-game-mode={g.id}
               className={`game-card game-${g.color}`}
               disabled={busy}
               onClick={() => start(g.id)}
             >
               <div className="game-card-top">
-                <span className="game-emoji">
-                  <PracticeIcon mode={g.id} />
+                <span className="arcade-mechanic-label">
+                  {arcadeRules[g.id].mechanic}
                 </span>
                 <small>
                   {String(
                     gameModes.findIndex((m) => m.id === g.id) + 1,
-                  ).padStart(2, "0")}{" "}
-                  / 16
+                  ).padStart(2, "0")}
                 </small>
               </div>
+              <GameArtwork mode={g.id} />
               <div>
                 <h3>{g.name}</h3>
                 <p>{g.description}</p>
               </div>
               <span className="game-launch">
-                Играть <ArrowUpRight size={17} />
+                <span>
+                  {records[g.id]
+                    ? `Личный максимум ${records[g.id].best}/${records[g.id].total}`
+                    : "Попробовать"}
+                  <small>
+                    {records[g.id] ? "На этом устройстве" : "Короткий сеанс"}
+                  </small>
+                </span>
+                <ArrowUpRight size={19} />
               </span>
             </button>
           ))}
@@ -242,10 +308,11 @@ export function GameLobby({
           </div>
         )}
         <p className="practice-note">
-          Вопросы основаны на данных каталога. Если четырёх разных вариантов не
-          хватает, режим сообщит об этом. При небольшой базе вопросы могут
-          повторяться. Тренировки доступны гостям; для сохранения результата
-          нужен аккаунт.
+          Играем по данным каталога: без выдуманных режиссёров, дат и оценок.
+          Если данных мало, сеанс короче — задания внутри него не повторяются.
+          Гостям доступны все игры; аккаунт нужен для истории результатов.
+          Личные максимумы хранятся только на этом устройстве. XP не
+          начисляется.
         </p>
       </section>
     </>
@@ -255,10 +322,14 @@ export function PracticeDialog({
   close,
   children,
   label,
+  className = "",
+  busy = false,
 }: {
   close: () => void;
   children: ReactNode;
   label: string;
+  className?: string;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -279,16 +350,31 @@ export function PracticeDialog({
   return (
     <dialog
       ref={ref}
-      className="glass-modal game-modal cinema-practice-dialog"
+      className={`glass-modal game-modal cinema-practice-dialog ${className}`}
       aria-label={label}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (!busy) close();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (e.target === e.currentTarget && !busy) {
+          const b = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientX < b.left ||
+            e.clientX > b.right ||
+            e.clientY < b.top ||
+            e.clientY > b.bottom
+          )
+            close();
+        }
       }}
       onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!busy) close();
+          return;
+        }
         if (e.key !== "Tab") return;
         const items = [
           ...e.currentTarget.querySelectorAll<HTMLElement>(
@@ -318,6 +404,7 @@ export function PracticeDialog({
         type="button"
         className="modal-close"
         aria-label="Закрыть тренировку"
+        disabled={busy}
         onClick={close}
       >
         <X size={20} />
