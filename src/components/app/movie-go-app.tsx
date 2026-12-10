@@ -35,8 +35,8 @@ import CinemaChat, { CinemaChatDrawer } from '../community/cinema-chat';
 import CinemaComparison from '../community/cinema-comparison';
 import {CinemaLocalRoom,CinemaRoomLobby} from '../community/cinema-room';
 import { SharedCinemaChoice } from '../community/shared-cinema-choice';
-import {gameModes,buildPracticeRound,type PracticeQuestion} from '@/lib/cinema-practice';
-import {GameLobby,PlayNavigation,PracticeDialog} from '../games/cinema-play';
+import Games from '../games/cinema-arcade';
+import {PlayNavigation} from '../games/cinema-play';
 import {achievementState,selectAchievements,nearestAchievement,challengeCatalogPath} from '@/lib/cinema-progression';
 import PersonalLibrary, { PersonalShelves } from '../profile/personal-cinema';
 import MovieQuickView, { useMovieQuickView } from '../movie/movie-quick-view';
@@ -1360,214 +1360,6 @@ function Friends({ data, action, auth, go, openChat }: { data: Data; action: (p:
 }
 
 
-function Games({
-  films,
-  action,
-  user,
-  auth,
-  go,
-}: {
-  go: (href: string) => void;
-  films: FilmType[];
-  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
-  user: User | null;
-  auth: () => void;
-}) {
-  const [mode, setMode] = useState<(typeof gameModes)[number] | null>(null);
-  const [round, setRound] = useState(0);
-  const [score, setScore] = useState(0);
-  const [choice, setChoice] = useState<string | null>(null);
-  const [gameError, setGameError] = useState('');
-  const gameErrorRef = useRef<HTMLParagraphElement>(null);
-  const finishingGame = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle');
-  const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
-  const make = (id: string) => {
-    if (finishingGame.current) return;
-    setGameError('');
-    const roundQuestions = buildPracticeRound(films, id);
-    if (!roundQuestions.length) {
-      setGameError(
-        'Для этого режима недостаточно данных: нужны четыре разных ответа на каждый вопрос. Попробуй другой режим.',
-      );
-      requestAnimationFrame(() => gameErrorRef.current?.focus());
-      return;
-    }
-    setQuestions(roundQuestions);
-    setMode(gameModes.find((g) => g.id === id) || null);
-    setRound(0);
-    setScore(0);
-    setChoice(null);
-    setSaved('idle');
-  };
-  const saveResult = async () => {
-    if (!user || finishingGame.current || saved === 'saved') return;
-    finishingGame.current = true;
-    setSaving(true);
-    try {
-      const ok = await action(
-        { action: 'game', game: mode?.id, score },
-        'Результат тренировки сохранён',
-      );
-      setSaved(ok ? 'saved' : 'failed');
-    } catch {
-      setSaved('failed');
-    } finally {
-      finishingGame.current = false;
-      setSaving(false);
-    }
-  };
-
-  const next = async () => {
-    if (finishingGame.current) return;
-    if (round === 4) {
-      await saveResult();
-      setRound(5);
-    } else {
-      setRound((value) => value + 1);
-      setChoice(null);
-    }
-  };
-
-  return (
-    <section className="cinema-games">
-      <PlayNavigation active="games" go={go} />
-      {gameError && (
-        <p
-          className="practice-error"
-          ref={gameErrorRef}
-          tabIndex={-1}
-          role="alert"
-        >
-          {gameError}
-        </p>
-      )}
-      <GameLobby start={make} busy={saving} />
-      {mode && (
-        <PracticeDialog close={() => setMode(null)} label={mode.name}>
-          <span className="eyebrow">
-            {mode.icon} {mode.name.toUpperCase()}
-          </span>
-
-          {round < 5 && questions[round] ? (
-            <>
-              <div className="game-counter" aria-live="polite">
-                <span>ВОПРОС {round + 1} / 5</span>
-                <b>{score} ОЧКОВ</b>
-              </div>
-              <div className="game-progress">
-                <i style={{ width: `${(round + 1) * 20}%` }} />
-              </div>
-
-              {questions[round].poster && (
-                <PosterThumb
-                  movieId={questions[round].movieId}
-                  src={questions[round].poster}
-                  alt="Загадочный постер"
-                  imgClassName="game-poster"
-                  wrapStyle={{ display: 'block' }}
-                />
-              )}
-
-              <h2>{questions[round].question}</h2>
-
-              <div className="game-options">
-                {questions[round].options.map((option, i) => (
-                  <button
-                    key={i}
-                    disabled={choice !== null}
-                    className={
-                      choice !== null
-                        ? option === questions[round].correct
-                          ? 'correct'
-                          : choice === option
-                            ? 'incorrect'
-                            : ''
-                        : ''
-                    }
-                    onClick={() => {
-                      if (choice !== null) return;
-                      setChoice(option);
-                      if (option === questions[round].correct)
-                        setScore(score + 1);
-                    }}
-                  >
-                    <span>{String.fromCharCode(65 + i)}</span>
-                    {option}
-                    {choice !== null && option === questions[round].correct && (
-                      <Check size={18} />
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              {choice !== null && (
-                <div className="game-next">
-                  <span>
-                    {choice === questions[round].correct
-                      ? 'Верно! Ты знаешь своё кино ✨'
-                      : 'Не совсем. Но теперь ты знаешь ответ!'}
-                  </span>
-                  <button
-                    className="primary-btn small"
-                    disabled={saving}
-                    onClick={next}
-                  >
-                    {round === 4 ? 'Результат' : 'Следующий вопрос'}{' '}
-                    <ArrowRight size={15} />
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="game-result">
-              <span>🏆</span>
-              <h2>Игра окончена!</h2>
-              <p>
-                Ты ответил правильно на <b>{score} из 5</b> вопросов.
-              </p>
-              <div className="result-points">{score} / 5</div>
-              {!user && <p>Войди, чтобы сохранять результаты тренировок.</p>}
-              {user && (
-                <p role="status">
-                  {saved === 'saved'
-                    ? 'Результат сохранён. XP за тренировку не начисляется.'
-                    : saved === 'failed'
-                      ? 'Результат не сохранён. Можно повторить отправку.'
-                      : 'Сохраняем результат…'}
-                </p>
-              )}
-              {saved === 'failed' && (
-                <button
-                  type="button"
-                  className="outline-btn"
-                  disabled={saving}
-                  onClick={saveResult}
-                >
-                  {saving ? 'Сохраняем…' : 'Повторить сохранение'}
-                </button>
-              )}
-              <button className="primary-btn" onClick={() => make(mode.id)}>
-                <RotateCcw size={17} /> Сыграть ещё
-              </button>
-              <button
-                className="text-link"
-                onClick={() => {
-                  setMode(null);
-                  if (!user) auth();
-                }}
-              >
-                {user ? 'К другим играм' : 'Войти в аккаунт'}
-              </button>
-            </div>
-          )}
-        </PracticeDialog>
-      )}
-    </section>
-  );
-}
-
 function MovieForm({
   film,
   mode = 'edit',
@@ -2316,7 +2108,7 @@ function AboutAdmin({ data, go }: { data: Data; go: (s: string) => void; }) {
     { id: 'profile', icon: <Users size={20} />, color: 'blue', title: 'Личный кабинет', subtitle: 'Кастомизируемый профиль с прогрессией', items: ['5 уникальных шаблонов шапки профиля', '4 рамки аватара: Золото (500 XP), Неон (1500 XP), Аметист (2500 XP)', '4 рамки шапки профиля с теми же условиями', 'Загрузка аватара: JPG, PNG, WebP до 4 МБ', 'Перетаскиваемые живые виджеты (drag and drop)', '5 виджетов: Статистика, Категории, История, Достижения, Друзья', 'XP-система: 500 XP = 1 уровень', 'Начисление XP: просмотр +35, оценка +10, комментарий +15; игры — тренировочные, без XP', 'Прогресс-бар уровня в профиле', 'Отображение стрика активных дней'] },
     { id: 'social', icon: <Users size={20} />, color: 'green', title: 'Социальные функции', subtitle: 'Сообщество, дружба и общение', items: ['Система друзей: заявки, принятие, отклонение', 'Личный чат: переписка между друзьями в реальном времени', 'SSE-инвалидации для обновления переписки', 'Поделиться фильмом в чате (прикреплённая карточка)', 'Плавающий Chat Drawer из любого места сайта', 'Страница сравнения /compare/:id — «Кино-Баттл»', 'Просмотр публичных профилей: /user/:id', 'Процент кино-совместимости (алгоритм: просмотры + оценки + жанры)', 'Уведомления: ответ на комментарий, лайк, заявка в друзья, рекомендация', 'Рекомендация фильма другу из карточки или чата', 'Счётчик непрочитанных сообщений в навигации'] },
     { id: 'stats', icon: <BarChart3 size={20} />, color: 'pink', title: 'Статистика и аналитика', subtitle: 'Детальная картина активности', items: ['Общее количество просмотров, уникальных историй, часов', 'Разбивка по 6 категориям материалов с минутами', 'Топ-жанры пользователя с прогресс-барами', 'История просмотров с датами и деталями', 'Лидерборд: 6 метрик (часы, просмотры, стрик, XP, оценки, игры)', 'Пьедестал почёта с визуализацией трёх лидеров', 'Статистика активности друзей в профиле', 'Общие фильмы с конкретным другом', 'Сравнение оценок: споры и совпадения', 'Итоги месяца (Monthly Wrap-Up)', 'Итоги года moviemovie Wrapped (9 глав)'] },
-    { id: 'games', icon: <Gamepad2 size={20} />, color: 'violet', title: 'Мини-игры', subtitle: '16 режимов в тематике кино', items: ['Угадай по сюжету — описание → название', 'Год премьеры — выбор из 4 вариантов', 'Кто режиссёр — режиссёр фильма', 'Жанровый детектив — жанр по названию', 'Угадай по постеру — название по обложке', 'Хронометраж — длительность фильма', 'Карта кино — страна производства', 'Оригинальное название — перевод названия', 'Тип истории — категория материала', 'Рейтинговая битва — у кого оценка выше', '🟩 Кино-Вордли — угадай по подсказкам', '🔡 Поле Чудес — по буквам', '🔀 Анаграмма — собери буквы', '🤥 Две правды, одна ложь — найди фальшивый факт', '⏳ Хроно-Слайдер — хронология фильмов', '🧩 Кино-Связи — группы по признаку', '5 вопросов за сессию, история тренировок без XP'] },
+    { id: 'games', icon: <Gamepad2 size={20} />, color: 'violet', title: 'Мини-игры', subtitle: '16 режимов в тематике кино', items: ['Угадай по сюжету — описание → название', 'Год премьеры — выбор из 4 вариантов', 'Кто режиссёр — режиссёр фильма', 'Жанровый детектив — жанр по названию', 'Угадай по постеру — название по обложке', 'Хронометраж — длительность фильма', 'Карта кино — страна производства', 'Оригинальное название — перевод названия', 'Тип истории — категория материала', 'Рейтинговая битва — дуэль двух обложек и скрытых оценок', '🟩 Кино-Вордли — ввод названий, подсветка букв, шесть попыток', '🔡 Поле Чудес — открывай буквы, шесть допустимых промахов', '🔀 Анаграмма — собирай название из плиток или вводи с клавиатуры', '🤥 Две правды, одна ложь — найди фальшивый факт', '⏳ Хроно-Слайдер — расставь четыре премьеры по порядку', '🧩 Кино-Связи — собери две непересекающиеся группы по жанру', 'До пяти разных заданий за сессию, подсказки и разбор ошибок. История тренировок без XP'] },
     { id: 'gamification', icon: <Trophy size={20} />, color: 'amber', title: 'Геймификация', subtitle: 'Достижения, челленджи, прогрессия', items: ['33 достижения: Бронза, Серебро, Золото и Платина', 'Тиры открываются прогрессивно по порогу прогресса', 'Ежемесячные челленджи — по 3–5 на каждый месяц года', 'Разнообразие: жанровые, категорийные, социальные, ночные, скоростные', 'Прогресс-бар челленджа с процентом выполнения', 'Страница /challenges с навигацией по всем 12 месяцам', 'Сводная панель: выполнено / XP заработано / всего закрыто', 'Season Pass с миссиями', 'Коллаборативные подборки с голосованием'] },
     { id: 'discovery', icon: <Compass size={20} />, color: 'blue', title: 'Виджеты и контент', subtitle: 'Умные рекомендации и память', items: ['Кино-День: тематический фильтр по дате календаря', '«В этот день» — ретроспектива просмотров и юбилеев фильмов', 'Виджет «Капсула времени» — случайный день из истории', 'Итоги прошлого месяца в профиле', 'Рулетка материалов — анимированный выбор случайного фильма', 'Пульс недели: лучший, худший, новинка, высокий рейтинг', 'Лента «Что сейчас смотрят» по просмотрам', 'Лента «Свежие находки» по году', 'Похожие фильмы на странице материала по жанру', 'Виджет челленджей на главной', 'Сезонный Pass-виджет'] },
     { id: 'tech', icon: <BarChart3 size={20} />, color: 'green', title: 'Техническая архитектура', subtitle: 'Стек и устройство системы', items: ['Next.js 16 App Router — SSR + клиентские компоненты', 'PostgreSQL + Drizzle ORM — типобезопасные запросы', '31 таблица БД: users, movies, watches, ratings, comments, reactions, bookmarks, friendships, notifications, messages, challenges...', 'JWT-сессии: jose + httpOnly cookie', 'bcryptjs для паролей (стойкость 12)', 'Единый интерфейс moviemovie на React', 'REST API: /api/auth, /api/data, /api/action, /api/chat, /api/profile, /api/upload, /api/visit, /api/oauth', 'Загрузка изображений в Supabase Storage; в PostgreSQL только URL', 'Подсчёт совместимости: взвешенный алгоритм (40% просмотры + 30% рейтинги + 30% жанры)', 'SSE: приватные события чата/друзей и обновления Кинопульса, восстановление соединения'] },
