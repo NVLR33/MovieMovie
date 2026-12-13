@@ -36,6 +36,7 @@ import { ProfileHud, ProfileLevel } from '../shell/cinema-hud';
 import { PremiereProfileAwards } from '../shell/site-premiere';
 import { BirthdaySettings } from '../community/birthday-experience';
 import { AccountMethodsSettings } from '../auth/account-methods';
+import TelegramAssistantSettings from './telegram-assistant-settings';
 import { PersonalNextEvening, PersonalShelves } from './personal-cinema';
 import CinemaPassport from './cinema-passport';
 import MemoryOrbit from './memory-orbit';
@@ -567,7 +568,7 @@ export default function Profile({
         })}
       </nav>
       <PremiereProfileAwards go={go} />
-      {profileSection === 'security' && <AccountMethodsSettings />}
+      {profileSection === 'security' && <><AccountMethodsSettings /><TelegramAssistantSettings key={u.id} /></>}
       {profileSection === 'birthday' && <BirthdaySettings />}
       {profileSection === 'pet' && (
         <React.Suspense fallback={<p role="status">Загружаем питомца…</p>}>

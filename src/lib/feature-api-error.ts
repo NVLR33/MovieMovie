@@ -9,7 +9,7 @@ const headers = { 'Cache-Control': 'private, no-store' };
 /** Deployment failures must not be confused with empty data or expose SQL/PII. */
 export function featureApiFailure(
   error: unknown,
-  feature: 'birthdays' | 'site-premiere' | 'account-methods',
+  feature: 'birthdays' | 'site-premiere' | 'account-methods' | 'telegram',
   fallback = 'Не удалось обработать запрос. Попробуй позже.',
 ) {
   if (error instanceof RequestError)

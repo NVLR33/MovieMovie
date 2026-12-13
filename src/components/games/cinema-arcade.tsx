@@ -62,7 +62,7 @@ export default function CinemaArcade({
 }: {
   films: Film[];
   action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
-  user: User | null;
+  user: Pick<User, "id"> | null;
   auth: () => void;
   go: (href: string) => void;
 }) {

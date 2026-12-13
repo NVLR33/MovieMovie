@@ -1,0 +1,372 @@
+.tma-app {
+  max-width: 960px;
+  margin: auto;
+  min-height: 100svh;
+  padding: calc(
+      max(env(safe-area-inset-top, 0px), var(--tma-safe-top, 0px)) + 18px
+    )
+    clamp(14px, 4vw, 30px)
+    calc(
+      max(env(safe-area-inset-bottom, 0px), var(--tma-safe-bottom, 0px)) + 24px
+    );
+  color: var(--text);
+  font-family: "Golos Text", sans-serif;
+  overflow-wrap: anywhere;
+}
+.tma-app button,
+.tma-app input,
+.tma-app select {
+  font: inherit;
+}
+.tma-app button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 11px 16px;
+  border: 1px solid var(--border-hi);
+  border-radius: 14px;
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer;
+  max-width: 100%;
+  white-space: normal;
+}
+.tma-app button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tma-app :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.tma-header,
+.tma-title,
+.tma-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tma-header h1 {
+  font-size: clamp(28px, 6vw, 46px);
+  letter-spacing: -0.06em;
+  line-height: 1.1;
+  margin: 7px 0;
+}
+.tma-kicker {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  font-weight: 750;
+  color: var(--accent);
+}
+.tma-profile {
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--border-hi);
+  border-radius: 20px;
+  background: linear-gradient(125deg, var(--accent-glow), var(--surface));
+}
+.tma-profile > div {
+  min-width: 0;
+}
+.tma-profile strong {
+  display: block;
+  font-size: 20px;
+}
+.tma-profile span {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+.tma-profile b {
+  font-size: 25px;
+  flex-shrink: 0;
+}
+.tma-profile small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.tma-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 18px 0 24px;
+}
+.tma-tabs button {
+  flex-direction: column;
+  font-size: 11px;
+  padding: 12px 4px;
+  border-color: transparent;
+  min-width: 0;
+}
+.tma-tabs [aria-pressed="true"] {
+  background: var(--accent-glow);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tma-panel,
+.tma-welcome {
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.tma-panel h2 {
+  font-size: clamp(27px, 5vw, 38px);
+  line-height: 1.15;
+  margin: 10px 0 16px;
+  letter-spacing: -0.04em;
+}
+.tma-panel h3 {
+  font-size: 22px;
+  line-height: 1.45;
+  margin: 20px 0;
+}
+.tma-app p {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 10px 0 18px;
+}
+.tma-app .tma-muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tma-feedback {
+  padding: 14px 18px;
+  background: var(--accent-glow);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+}
+.tma-notices {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+}
+.tma-notices li {
+  display: flex;
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+}
+.tma-notices li > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--accent);
+}
+.tma-notices p {
+  margin-top: 0;
+}
+.tma-notices time {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.tma-notices .is-read > svg {
+  color: var(--muted);
+}
+.tma-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.tma-app .tma-primary {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: transparent;
+  font-weight: 750;
+}
+.tma-options {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0;
+}
+.tma-options button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 17px;
+  min-height: 58px;
+}
+.tma-options button > span {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--glass);
+}
+.tma-options .is-correct {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  opacity: 1;
+}
+.tma-options [aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.tma-date {
+  font-size: 11px;
+  display: inline-block;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 10px;
+}
+.tma-result {
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--accent);
+  background: var(--accent-glow);
+  margin: 20px 0;
+}
+.tma-result h3 {
+  margin: 0 0 12px;
+}
+.tma-result details {
+  margin-top: 20px;
+}
+.tma-result summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+.tma-versus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 24px 0;
+}
+.tma-versus > div {
+  padding: 18px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.tma-versus strong,
+.tma-versus span {
+  display: block;
+}
+.tma-versus span {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.tma-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  color: var(--accent);
+}
+.tma-recent {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+.tma-app fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.tma-check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 18px 0;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.tma-check input {
+  height: 23px;
+  width: 23px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.tma-field {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0;
+}
+.tma-field select {
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--border-hi);
+  width: 100%;
+  min-width: 0;
+}
+.tma-welcome {
+  margin-top: 30px;
+}
+.tma-welcome > svg {
+  color: var(--accent);
+}
+.tma-welcome h2 {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+.tma-footer {
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted);
+  padding-top: 30px;
+}
+.tma-empty {
+  padding: 32px 0;
+  color: var(--muted);
+}
+.tma-arcade .arcade-lobby-stage {
+  padding-top: 10px;
+}
+.tma-arcade .arcade-lobby-stage h1 {
+  font-size: clamp(32px, 5vw, 48px);
+}
+.tma-arcade .play-navigation {
+  display: none;
+}
+@media (max-width: 380px) {
+  .tma-tabs {
+    gap: 2px;
+  }
+  .tma-tabs button {
+    font-size: 9px;
+    padding: 10px 2px;
+  }
+  .tma-profile {
+    padding: 16px;
+  }
+  .tma-profile strong {
+    font-size: 17px;
+  }
+  .tma-profile b {
+    font-size: 22px;
+  }
+  .tma-versus > div {
+    padding: 12px;
+  }
+}
+
+.tma-app .tma-options button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.tma-app .tma-options button.is-correct:disabled {
+  color: var(--text);
+}
+@media (max-width: 640px) {
+  .tma-tabs button {
+    font-size: 10px;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+@media (max-width: 380px) {
+  .tma-tabs button {
+    font-size: 9px;
+  }
+}

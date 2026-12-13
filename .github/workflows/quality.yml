@@ -163,3 +163,56 @@ jobs:
             ${{ runner.temp }}/audit-*.log
             ${{ runner.temp }}/mm-browser-artifacts/
           retention-days: 3
+
+  telegram-assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    # Dedicated dummy configuration; never reads production Telegram/GitHub secrets.
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost/app_db?host=/tmp/mm-audit-pg
+      AUDIT_DATABASE_URL: postgresql://postgres:postgres@localhost/app_db?host=/tmp/mm-audit-pg
+      AUDIT_BASE_URL: http://127.0.0.1:3000
+      SESSION_SECRET: isolated-ci-telegram-session-secret-not-for-production
+      SITE_URL: https://moviemovie.test
+      NEXT_PUBLIC_TELEGRAM_BOT_NAME: isolated_dummy_bot
+      TELEGRAM_MINI_APP_ENABLED: 'true'
+      TELEGRAM_BOT_TOKEN: isolated-never-use-token
+      TELEGRAM_WEBHOOK_SECRET: isolated-webhook-secret-never-use-00000001
+      TELEGRAM_DISPATCH_SECRET: isolated-dispatch-secret-never-use-000001
+      DB_POOL_MAX: '1'
+      CATALOG_CACHE_TTL_MS: '0'
+      AWS_EXECUTION_ENV: AWS_Lambda_nodejs22.x
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:telegram
+      - run: npm run build
+      - name: Install isolated browser transport
+        run: npm install --prefix "$RUNNER_TEMP/mm-audit-tools" @electric-sql/pglite-socket@0.2.20 playwright-core@1.65.1 @sparticuz/chromium@153.0.0
+      - name: Telegram settings against the production build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export AUDIT_DB_DEPS="$RUNNER_TEMP/mm-audit-tools"
+          export UI_TEST_DEPS="$RUNNER_TEMP/mm-audit-tools"
+          node tests/support/serve-audit-db.mjs > "$RUNNER_TEMP/telegram-db.log" 2>&1 &
+          DB_PID=$!
+          npm start -- --hostname 0.0.0.0 --port 3000 > "$RUNNER_TEMP/telegram-web.log" 2>&1 &
+          WEB_PID=$!
+          trap 'kill "$WEB_PID" "$DB_PID" 2>/dev/null || true' EXIT
+          node tests/support/wait-for-audit.mjs
+          npm run test:telegram:browser
+          npm run test:telegram-mini:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: telegram-assistant-audit
+          path: |
+            ${{ runner.temp }}/telegram-*.log
+            ${{ runner.temp }}/mm-browser-artifacts/telegram-assistant/
+            ${{ runner.temp }}/mm-browser-artifacts/telegram-mini-app/
+          retention-days: 3

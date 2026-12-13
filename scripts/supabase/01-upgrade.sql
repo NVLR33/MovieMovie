@@ -993,6 +993,191 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzzzzzzzzzzz-telegram-assistant.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzz-telegram-assistant.sql' AND checksum <> '162e4c7c17302bcfb0205ce773e281abc7275bd028a18d69e1af02bd2b8c3b04') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzz-telegram-assistant.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzz-telegram-assistant.sql') THEN
+    EXECUTE $file_162e4c7c17302bcf$
+-- Telegram is an optional, explicitly opted-in delivery channel, never an auth grant.
+CREATE TABLE IF NOT EXISTS mg_telegram_connections (
+  user_id integer PRIMARY KEY REFERENCES mg_users(id) ON DELETE CASCADE,
+  telegram_id text NOT NULL UNIQUE CHECK (telegram_id ~ '^[1-9][0-9]{0,15}$'),
+  enabled boolean NOT NULL DEFAULT false,
+  site_notifications boolean NOT NULL DEFAULT true,
+  friend_ratings boolean NOT NULL DEFAULT true,
+  share_ratings boolean NOT NULL DEFAULT false,
+  started_at timestamp NOT NULL DEFAULT now(),
+  last_sent_at timestamp
+);
+CREATE TABLE IF NOT EXISTS mg_telegram_updates (
+  update_id bigint PRIMARY KEY,
+  telegram_id text NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mg_telegram_update_chat_date ON mg_telegram_updates(telegram_id,created_at);
+ALTER TABLE mg_notifications ADD COLUMN IF NOT EXISTS event_type text NOT NULL DEFAULT 'site';
+CREATE TABLE IF NOT EXISTS mg_telegram_outbox (
+  id serial PRIMARY KEY,
+  user_id integer REFERENCES mg_users(id) ON DELETE CASCADE,
+  chat_id text NOT NULL,
+  category text NOT NULL CHECK (category IN ('site','rating','command')),
+  notification_id integer REFERENCES mg_notifications(id) ON DELETE CASCADE,
+  payload jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sending','sent','dead')),
+  attempts integer NOT NULL DEFAULT 0,
+  available_at timestamp NOT NULL DEFAULT now(),
+  locked_until timestamp,
+  lease text,
+  created_at timestamp NOT NULL DEFAULT now(),
+  finished_at timestamp,
+  CONSTRAINT mg_telegram_notice_once UNIQUE(notification_id)
+);
+CREATE INDEX IF NOT EXISTS mg_telegram_outbox_due ON mg_telegram_outbox(status,available_at);
+
+-- All existing producers (including transaction-only paths) are covered atomically.
+-- Nothing is backfilled: starting or resuming never sends old site notifications.
+CREATE OR REPLACE FUNCTION mg_queue_telegram_notice() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_catalog AS $$
+BEGIN
+  INSERT INTO mg_telegram_outbox(user_id,chat_id,category,notification_id)
+    SELECT NEW.user_id,c.telegram_id,
+      CASE WHEN NEW.event_type='friend_rating' THEN 'rating' ELSE 'site' END, NEW.id
+    FROM mg_telegram_connections c JOIN mg_users u ON u.id=c.user_id
+    WHERE c.user_id=NEW.user_id AND c.enabled AND NOT u.is_suspended
+      AND ((NEW.event_type='friend_rating' AND c.friend_ratings) OR
+           (NEW.event_type<>'friend_rating' AND c.site_notifications));
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER mg_telegram_notice AFTER INSERT ON mg_notifications
+  FOR EACH ROW EXECUTE FUNCTION mg_queue_telegram_notice();
+
+-- First rating only: editing a score cannot spam friends. Sharing is separately opt-in.
+CREATE OR REPLACE FUNCTION mg_friend_rating_notice() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_catalog AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM mg_telegram_connections WHERE user_id=NEW.user_id AND share_ratings) THEN
+    RETURN NEW;
+  END IF;
+  INSERT INTO mg_notifications(user_id,actor_id,message,link,event_type)
+    SELECT DISTINCT peer.id,NEW.user_id,
+      actor.username || ' оценил(а) «' || left(m.title,180) || '» на ' || NEW.value || '/10. Обсудим?',
+      '/movie/' || NEW.movie_id,'friend_rating'
+    FROM mg_friendships f
+    JOIN mg_users peer ON peer.id=CASE WHEN f.from_id=NEW.user_id THEN f.to_id ELSE f.from_id END
+    JOIN mg_users actor ON actor.id=NEW.user_id
+    JOIN mg_movies m ON m.id=NEW.movie_id
+    WHERE (f.from_id=NEW.user_id OR f.to_id=NEW.user_id) AND f.status='accepted'
+      AND peer.id<>NEW.user_id AND NOT peer.is_suspended AND NOT actor.is_suspended;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER mg_friend_rating_notice AFTER INSERT ON mg_ratings
+  FOR EACH ROW EXECUTE FUNCTION mg_friend_rating_notice();
+
+ALTER TABLE mg_telegram_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_telegram_updates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_telegram_outbox ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_telegram_connections,mg_telegram_updates,mg_telegram_outbox FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_telegram_outbox_id_seq FROM PUBLIC;
+REVOKE ALL ON FUNCTION mg_queue_telegram_notice(),mg_friend_rating_notice() FROM PUBLIC;
+DO $$ DECLARE api_role text; BEGIN
+  FOREACH api_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=api_role) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_telegram_connections,mg_telegram_updates,mg_telegram_outbox FROM %I',api_role);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_telegram_outbox_id_seq FROM %I',api_role);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_162e4c7c17302bcf$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzz-telegram-assistant.sql', '162e4c7c17302bcfb0205ce773e281abc7275bd028a18d69e1af02bd2b8c3b04');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzzzzzzzz-telegram-mini-app.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzz-telegram-mini-app.sql' AND checksum <> 'c0e7e0574155f51cd57d44791de487d76570fa965efd10ee34a09b247f73d3c8') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzzz-telegram-mini-app.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzz-telegram-mini-app.sql') THEN
+    EXECUTE $file_c0e7e0574155f51c$
+-- Mini App authentication uses scoped, revocable server tokens, not cookie replacement.
+ALTER TABLE mg_telegram_connections ADD COLUMN IF NOT EXISTS daily_quiz boolean NOT NULL DEFAULT false;
+ALTER TABLE mg_telegram_connections ADD COLUMN IF NOT EXISTS quiz_timezone text NOT NULL DEFAULT 'Europe/Moscow';
+ALTER TABLE mg_telegram_connections ADD COLUMN IF NOT EXISTS quiz_hour integer NOT NULL DEFAULT 9 CHECK (quiz_hour BETWEEN 0 AND 23);
+CREATE TABLE IF NOT EXISTS mg_tg_daily_quizzes (
+  day text PRIMARY KEY CHECK(day ~ '^\d{4}-\d{2}-\d{2}$'),
+  question jsonb NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS mg_tg_daily_attempts (
+  id serial PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  day text NOT NULL REFERENCES mg_tg_daily_quizzes(day),
+  choice integer NOT NULL CHECK(choice BETWEEN 0 AND 3),
+  correct boolean NOT NULL,
+  xp integer NOT NULL CHECK(xp IN (0,15)),
+  created_at timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT mg_tg_daily_once UNIQUE(user_id,day)
+);
+CREATE TABLE IF NOT EXISTS mg_tg_duels (
+  id text PRIMARY KEY,
+  host_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  guest_id integer REFERENCES mg_users(id) ON DELETE CASCADE,
+  questions jsonb NOT NULL,
+  host_ready boolean NOT NULL DEFAULT false,
+  guest_ready boolean NOT NULL DEFAULT false,
+  phase text NOT NULL DEFAULT 'waiting' CHECK(phase IN ('waiting','playing','cancelled')),
+  starts_at timestamp,
+  created_at timestamp NOT NULL DEFAULT now(),
+  expires_at timestamp NOT NULL DEFAULT (now()+interval '1 hour'),
+  CHECK(guest_id IS NULL OR guest_id<>host_id)
+);
+CREATE INDEX IF NOT EXISTS mg_tg_duel_host_date ON mg_tg_duels(host_id,created_at);
+CREATE TABLE IF NOT EXISTS mg_tg_duel_answers (
+  id serial PRIMARY KEY,
+  duel_id text NOT NULL REFERENCES mg_tg_duels(id) ON DELETE CASCADE,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  round integer NOT NULL CHECK(round BETWEEN 0 AND 4),
+  choice integer NOT NULL CHECK(choice BETWEEN 0 AND 3),
+  correct boolean NOT NULL,
+  elapsed_ms integer NOT NULL CHECK(elapsed_ms BETWEEN 0 AND 20000),
+  CONSTRAINT mg_tg_duel_answer_once UNIQUE(duel_id,user_id,round)
+);
+ALTER TABLE mg_telegram_outbox DROP CONSTRAINT IF EXISTS mg_telegram_outbox_category_check;
+ALTER TABLE mg_telegram_outbox ADD CONSTRAINT mg_telegram_outbox_category_check CHECK(category IN ('site','rating','command','daily'));
+ALTER TABLE mg_telegram_outbox ADD COLUMN IF NOT EXISTS dedupe_key text;
+ALTER TABLE mg_telegram_outbox ADD COLUMN IF NOT EXISTS quiz_day text REFERENCES mg_tg_daily_quizzes(day);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_telegram_outbox_dedupe ON mg_telegram_outbox(dedupe_key);
+ALTER TABLE mg_tg_daily_quizzes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_tg_daily_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_tg_duels ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_tg_duel_answers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_tg_daily_quizzes,mg_tg_daily_attempts,mg_tg_duels,mg_tg_duel_answers FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_tg_daily_attempts_id_seq,mg_tg_duel_answers_id_seq FROM PUBLIC;
+DO $$ DECLARE api_role text; BEGIN
+  FOREACH api_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=api_role) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_tg_daily_quizzes,mg_tg_daily_attempts,mg_tg_duels,mg_tg_duel_answers FROM %I',api_role);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_tg_daily_attempts_id_seq,mg_tg_duel_answers_id_seq FROM %I',api_role);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_c0e7e0574155f51c$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzzz-telegram-mini-app.sql', 'c0e7e0574155f51cd57d44791de487d76570fa965efd10ee34a09b247f73d3c8');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -1044,6 +1229,13 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_series_completions', true),
   ('mg_series_episodes', true),
   ('mg_series_seasons', true),
+  ('mg_telegram_connections', true),
+  ('mg_telegram_outbox', true),
+  ('mg_telegram_updates', true),
+  ('mg_tg_daily_attempts', true),
+  ('mg_tg_daily_quizzes', true),
+  ('mg_tg_duel_answers', true),
+  ('mg_tg_duels', true),
   ('mg_user_title_awards', true),
   ('mg_users', false),
   ('mg_watch_rooms', true),
@@ -1246,6 +1438,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_movies', 'views', 'integer', false, true),
   ('mg_movies', 'created_at', 'timestamp without time zone', true, true),
   ('mg_notifications', 'id', 'integer', true, true),
+  ('mg_notifications', 'event_type', 'text', true, true),
   ('mg_notifications', 'user_id', 'integer', true, false),
   ('mg_notifications', 'actor_id', 'integer', false, false),
   ('mg_notifications', 'message', 'text', true, false),
@@ -1314,6 +1507,62 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_series_seasons', 'movie_id', 'integer', true, false),
   ('mg_series_seasons', 'number', 'integer', true, false),
   ('mg_series_seasons', 'title', 'text', true, true),
+  ('mg_telegram_connections', 'user_id', 'integer', true, false),
+  ('mg_telegram_connections', 'telegram_id', 'text', true, false),
+  ('mg_telegram_connections', 'enabled', 'boolean', true, true),
+  ('mg_telegram_connections', 'daily_quiz', 'boolean', true, true),
+  ('mg_telegram_connections', 'quiz_timezone', 'text', true, true),
+  ('mg_telegram_connections', 'quiz_hour', 'integer', true, true),
+  ('mg_telegram_connections', 'site_notifications', 'boolean', true, true),
+  ('mg_telegram_connections', 'friend_ratings', 'boolean', true, true),
+  ('mg_telegram_connections', 'share_ratings', 'boolean', true, true),
+  ('mg_telegram_connections', 'started_at', 'timestamp without time zone', true, true),
+  ('mg_telegram_connections', 'last_sent_at', 'timestamp without time zone', false, false),
+  ('mg_telegram_outbox', 'id', 'integer', true, true),
+  ('mg_telegram_outbox', 'user_id', 'integer', false, false),
+  ('mg_telegram_outbox', 'chat_id', 'text', true, false),
+  ('mg_telegram_outbox', 'category', 'text', true, false),
+  ('mg_telegram_outbox', 'notification_id', 'integer', false, false),
+  ('mg_telegram_outbox', 'payload', 'jsonb', false, false),
+  ('mg_telegram_outbox', 'dedupe_key', 'text', false, false),
+  ('mg_telegram_outbox', 'quiz_day', 'text', false, false),
+  ('mg_telegram_outbox', 'status', 'text', true, true),
+  ('mg_telegram_outbox', 'attempts', 'integer', true, true),
+  ('mg_telegram_outbox', 'available_at', 'timestamp without time zone', true, true),
+  ('mg_telegram_outbox', 'locked_until', 'timestamp without time zone', false, false),
+  ('mg_telegram_outbox', 'lease', 'text', false, false),
+  ('mg_telegram_outbox', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_telegram_outbox', 'finished_at', 'timestamp without time zone', false, false),
+  ('mg_telegram_updates', 'update_id', 'bigint', true, false),
+  ('mg_telegram_updates', 'telegram_id', 'text', true, false),
+  ('mg_telegram_updates', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_tg_daily_attempts', 'id', 'integer', true, true),
+  ('mg_tg_daily_attempts', 'user_id', 'integer', true, false),
+  ('mg_tg_daily_attempts', 'day', 'text', true, false),
+  ('mg_tg_daily_attempts', 'choice', 'integer', true, false),
+  ('mg_tg_daily_attempts', 'correct', 'boolean', true, false),
+  ('mg_tg_daily_attempts', 'xp', 'integer', true, false),
+  ('mg_tg_daily_attempts', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_tg_daily_quizzes', 'day', 'text', true, false),
+  ('mg_tg_daily_quizzes', 'question', 'jsonb', true, false),
+  ('mg_tg_daily_quizzes', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_tg_duel_answers', 'id', 'integer', true, true),
+  ('mg_tg_duel_answers', 'duel_id', 'text', true, false),
+  ('mg_tg_duel_answers', 'user_id', 'integer', true, false),
+  ('mg_tg_duel_answers', 'round', 'integer', true, false),
+  ('mg_tg_duel_answers', 'choice', 'integer', true, false),
+  ('mg_tg_duel_answers', 'correct', 'boolean', true, false),
+  ('mg_tg_duel_answers', 'elapsed_ms', 'integer', true, false),
+  ('mg_tg_duels', 'id', 'text', true, false),
+  ('mg_tg_duels', 'host_id', 'integer', true, false),
+  ('mg_tg_duels', 'guest_id', 'integer', false, false),
+  ('mg_tg_duels', 'questions', 'jsonb', true, false),
+  ('mg_tg_duels', 'host_ready', 'boolean', true, true),
+  ('mg_tg_duels', 'guest_ready', 'boolean', true, true),
+  ('mg_tg_duels', 'phase', 'text', true, true),
+  ('mg_tg_duels', 'starts_at', 'timestamp without time zone', false, false),
+  ('mg_tg_duels', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_tg_duels', 'expires_at', 'timestamp without time zone', true, true),
   ('mg_user_title_awards', 'id', 'integer', true, true),
   ('mg_user_title_awards', 'user_id', 'integer', true, false),
   ('mg_user_title_awards', 'title_id', 'text', true, false),
@@ -1407,6 +1656,13 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_series_completions', 'mg_series_completion_unique', 'user_id,movie_id', true),
   ('mg_series_episodes', 'mg_episode_number_unique', 'season_id,number', true),
   ('mg_series_seasons', 'mg_season_number_unique', 'movie_id,number', true),
+  ('mg_telegram_outbox', 'mg_telegram_notice_once', 'notification_id', true),
+  ('mg_telegram_outbox', 'mg_telegram_outbox_due', 'status,available_at', false),
+  ('mg_telegram_outbox', 'mg_telegram_outbox_dedupe', 'dedupe_key', true),
+  ('mg_telegram_updates', 'mg_telegram_update_chat_date', 'telegram_id,created_at', false),
+  ('mg_tg_daily_attempts', 'mg_tg_daily_once', 'user_id,day', true),
+  ('mg_tg_duel_answers', 'mg_tg_duel_answer_once', 'duel_id,user_id,round', true),
+  ('mg_tg_duels', 'mg_tg_duel_host_date', 'host_id,created_at', false),
   ('mg_user_title_awards', 'mg_user_title_unique', 'user_id,title_id', true),
   ('mg_watch_rooms', 'mg_watch_room_choice_host', 'host_id,choice_expires_at', false),
   ('mg_watches', 'mg_watch_user_movie', 'user_id,movie_id', false),
@@ -1511,6 +1767,24 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_series_episodes', 'f', 'season_id', 'mg_series_seasons', 'id', 'c'),
   ('mg_series_seasons', 'p', 'id', '', '', ''),
   ('mg_series_seasons', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
+  ('mg_telegram_connections', 'p', 'user_id', '', '', ''),
+  ('mg_telegram_connections', 'u', 'telegram_id', '', '', ''),
+  ('mg_telegram_connections', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_telegram_outbox', 'p', 'id', '', '', ''),
+  ('mg_telegram_outbox', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_telegram_outbox', 'f', 'notification_id', 'mg_notifications', 'id', 'c'),
+  ('mg_telegram_outbox', 'f', 'quiz_day', 'mg_tg_daily_quizzes', 'day', 'a'),
+  ('mg_telegram_updates', 'p', 'update_id', '', '', ''),
+  ('mg_tg_daily_attempts', 'p', 'id', '', '', ''),
+  ('mg_tg_daily_attempts', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_tg_daily_attempts', 'f', 'day', 'mg_tg_daily_quizzes', 'day', 'a'),
+  ('mg_tg_daily_quizzes', 'p', 'day', '', '', ''),
+  ('mg_tg_duel_answers', 'p', 'id', '', '', ''),
+  ('mg_tg_duel_answers', 'f', 'duel_id', 'mg_tg_duels', 'id', 'c'),
+  ('mg_tg_duel_answers', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_tg_duels', 'p', 'id', '', '', ''),
+  ('mg_tg_duels', 'f', 'host_id', 'mg_users', 'id', 'c'),
+  ('mg_tg_duels', 'f', 'guest_id', 'mg_users', 'id', 'c'),
   ('mg_user_title_awards', 'p', 'id', '', '', ''),
   ('mg_user_title_awards', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_users', 'p', 'id', '', '', ''),
