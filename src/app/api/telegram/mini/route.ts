@@ -1,3 +1,6 @@
+import { mediaAdmin } from "@/lib/telegram-media-server";
+import { miniLibrary, miniFilmAction } from "@/lib/telegram-library-server";
+import { clearNotifications } from "@/lib/notification-inbox-server";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -18,6 +21,7 @@ import {
   answerDaily,
   dailySnapshot,
   createDuel,
+  duelHistory,
   duelAction,
 } from "@/lib/telegram-quiz-server";
 import { getOverview } from "@/lib/data";
@@ -54,7 +58,7 @@ export async function POST(req: Request) {
           409,
         );
       const result = await db.execute(
-          sql`SELECT id,username,coalesce(xp,0) xp,session_version FROM mg_users WHERE id=${id} AND NOT is_suspended`,
+          sql`SELECT id,username,role,coalesce(xp,0) xp,session_version FROM mg_users WHERE id=${id} AND NOT is_suspended`,
         ),
         u = result.rows[0];
       if (!u) throw new RequestError("Войди в аккаунт заново", 401);
@@ -66,8 +70,14 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           token,
-          user: { id, username: u.username, xp: u.xp },
+          user: {
+            id,
+            username: u.username,
+            xp: u.xp,
+            isAdmin: u.role === "admin",
+          },
           startDuel: data.start,
+          startDaily: data.daily === true,
         },
         { headers },
       );
@@ -85,7 +95,7 @@ export async function POST(req: Request) {
         401,
       );
     const result = await db.execute(
-        sql`SELECT id,username,coalesce(xp,0) xp,session_version FROM mg_users WHERE id=${principal.id} AND NOT is_suspended`,
+        sql`SELECT id,username,role,coalesce(xp,0) xp,session_version FROM mg_users WHERE id=${principal.id} AND NOT is_suspended`,
       ),
       u = result.rows[0];
     if (!u || u.session_version !== principal.sessionVersion)
@@ -94,17 +104,24 @@ export async function POST(req: Request) {
     let output: unknown;
     if (body.action === "bootstrap") {
       const notices = await db.execute(
-        sql`SELECT id,message,link,coalesce(read,false) read,created_at AS "createdAt" FROM mg_notifications WHERE user_id=${userId} ORDER BY created_at DESC,id DESC LIMIT 50`,
+        sql`SELECT id,message,link,coalesce(read,false) read,created_at AS "createdAt" FROM mg_notifications WHERE user_id=${userId} AND (to_jsonb(mg_notifications)->>'cleared_at') IS NULL ORDER BY created_at DESC,id DESC LIMIT 50`,
       );
       const duels = await db.execute(
         sql`SELECT id,phase,starts_at AS "startsAt" FROM mg_tg_duels WHERE (host_id=${userId} OR guest_id=${userId}) AND expires_at>now() ORDER BY created_at DESC LIMIT 5`,
       );
       output = {
-        user: { id: userId, username: u.username, xp: u.xp },
+        user: {
+          id: userId,
+          username: u.username,
+          xp: u.xp,
+          isAdmin: u.role === "admin",
+        },
         notices: notices.rows,
         settings: await assistantSnapshot(userId),
         duels: duels.rows,
       };
+    } else if (body.action === "notices-clear") {
+      output = await clearNotifications(userId, body.confirmed);
     } else if (body.action === "notice-read") {
       if (
         !Number.isInteger(body.id) ||
@@ -113,7 +130,7 @@ export async function POST(req: Request) {
       )
         throw new RequestError("Неверное уведомление");
       const updated = await db.execute(
-        sql`UPDATE mg_notifications SET read=true WHERE id=${Number(body.id)} AND user_id=${userId} RETURNING id`,
+        sql`UPDATE mg_notifications SET read=true WHERE id=${Number(body.id)} AND user_id=${userId} AND (to_jsonb(mg_notifications)->>'cleared_at') IS NULL RETURNING id`,
       );
       if (!updated.rows.length)
         throw new RequestError("Уведомление не найдено", 404);
@@ -135,8 +152,41 @@ export async function POST(req: Request) {
       if (typeof body.day !== "string" || typeof body.choice !== "number")
         throw new RequestError("Неверный ответ");
       output = await answerDaily(userId, body.day, body.choice);
-    } else if (body.action === "duel-create") output = await createDuel(userId);
-    else if (
+    } else if (
+      ["quiz-media-list", "quiz-media-save", "quiz-media-disable"].includes(
+        String(body.action),
+      )
+    )
+      output = await mediaAdmin(userId, body);
+    else if (body.action === "duel-history") output = await duelHistory(userId);
+    else if (body.action === "duel-create") {
+      if (body.rematchId !== undefined && typeof body.rematchId !== "string")
+        throw new RequestError("Неверная ссылка реванша");
+      if (
+        body.friendId !== undefined &&
+        (!Number.isInteger(body.friendId) ||
+          Number(body.friendId) <= 0 ||
+          Number(body.friendId) > 2147483647)
+      )
+        throw new RequestError("Неверный друг");
+      if (
+        body.topic !== undefined &&
+        !(
+          ["mixed", "frames"].includes(String(body.topic)) ||
+          (typeof body.topic === "string" &&
+            body.topic.startsWith("theme:") &&
+            body.topic.length > 6 &&
+            body.topic.length <= 86)
+        )
+      )
+        throw new RequestError("Неизвестная тема");
+      output = await createDuel(userId, {
+        friendId: body.friendId as number | undefined,
+        rematchId:
+          typeof body.rematchId === "string" ? body.rematchId : undefined,
+        topic: body.topic as string | undefined,
+      });
+    } else if (
       [
         "duel-read",
         "duel-join",
@@ -149,6 +199,9 @@ export async function POST(req: Request) {
         ...body,
         action: String(body.action).slice(5),
       });
+    else if (body.action === "library") output = await miniLibrary(userId);
+    else if (body.action === "film-action")
+      output = await miniFilmAction(userId, body);
     else if (body.action === "catalogue")
       output = { films: await getOverview() };
     else if (body.action === "practice") {

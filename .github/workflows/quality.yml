@@ -189,7 +189,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run test:notifications
       - run: npm run test:telegram
+      - run: npm run test:telegram:expansion
       - run: npm run build
       - name: Install isolated browser transport
         run: npm install --prefix "$RUNNER_TEMP/mm-audit-tools" @electric-sql/pglite-socket@0.2.20 playwright-core@1.65.1 @sparticuz/chromium@153.0.0

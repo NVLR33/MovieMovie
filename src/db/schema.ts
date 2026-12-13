@@ -1,5 +1,5 @@
 import type { CinemaSession } from '../lib/shared-cinema-session';
-import { pgTable, jsonb, bigint, serial, text, integer, timestamp, real, boolean, uniqueIndex, index, check } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, pgTable, jsonb, bigint, serial, text, integer, timestamp, real, boolean, uniqueIndex, index, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_CHOICE_RULES, type ChoiceRules } from '../lib/shared-choice-rules';
 import type { MaterialInput } from '../lib/material-input';
@@ -76,7 +76,7 @@ export const reactions = pgTable(
 // [DB:SOCIAL] Bookmarks, friendships, and notification inbox.
 export const bookmarks = pgTable('mg_bookmarks', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), movieId: integer('movie_id').notNull().references(() => movies.id) }, t => [uniqueIndex('mg_bookmark_unique').on(t.userId, t.movieId)]);
 export const friendships = pgTable('mg_friendships', { id: serial('id').primaryKey(), fromId: integer('from_id').notNull().references(() => users.id), toId: integer('to_id').notNull().references(() => users.id), status: text('status').notNull().default('pending'), createdAt: timestamp('created_at').defaultNow().notNull() });
-export const notifications = pgTable('mg_notifications', { id: serial('id').primaryKey(), eventType: text('event_type').notNull().default('site'), userId: integer('user_id').notNull().references(() => users.id), actorId: integer('actor_id').references(() => users.id), message: text('message').notNull(), link: text('link'), read: boolean('read').default(false), createdAt: timestamp('created_at').defaultNow().notNull() }, t => [index('mg_notification_user_date').on(t.userId, t.createdAt)]);
+export const notifications = pgTable('mg_notifications', { id: serial('id').primaryKey(), eventType: text('event_type').notNull().default('site'), userId: integer('user_id').notNull().references(() => users.id), actorId: integer('actor_id').references(() => users.id), message: text('message').notNull(), link: text('link'), read: boolean('read').default(false), clearedAt: timestamp('cleared_at'), createdAt: timestamp('created_at').defaultNow().notNull() }, t => [index('mg_notification_user_date').on(t.userId, t.createdAt)]);
 export const gameScores = pgTable('mg_game_scores', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), game: text('game').notNull(), score: integer('score').notNull(), createdAt: timestamp('created_at').defaultNow().notNull() });
 // [DB:MESSAGES] Direct messages between friends, with optional shared film attachment.
 export const messages = pgTable('mg_messages', { id: serial('id').primaryKey(), fromId: integer('from_id').notNull().references(() => users.id), toId: integer('to_id').notNull().references(() => users.id), body: text('body').notNull(), movieId: integer('movie_id').references(() => movies.id), read: boolean('read').default(false), createdAt: timestamp('created_at').defaultNow().notNull() }, t => [index('mg_message_pair_date').on(t.fromId, t.toId, t.createdAt)]);
@@ -427,14 +427,27 @@ export const telegramDailyAttempts = pgTable('mg_tg_daily_attempts', {
   correct: boolean('correct').notNull(), xp: integer('xp').notNull(), createdAt: timestamp('created_at').notNull().defaultNow(),
 }, t=>[uniqueIndex('mg_tg_daily_once').on(t.userId,t.day)]).enableRLS();
 export const telegramDuels = pgTable('mg_tg_duels', {
-  id:text('id').primaryKey(),hostId:integer('host_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  id:text('id').primaryKey(), rematchOf:text('rematch_of').references(():AnyPgColumn=>telegramDuels.id),hostId:integer('host_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   guestId:integer('guest_id').references(()=>users.id,{onDelete:'cascade'}),questions:jsonb('questions').notNull(),
   hostReady:boolean('host_ready').notNull().default(false),guestReady:boolean('guest_ready').notNull().default(false),
   phase:text('phase').notNull().default('waiting'),startsAt:timestamp('starts_at'),createdAt:timestamp('created_at').notNull().defaultNow(),
   expiresAt:timestamp('expires_at').notNull().default(sql`now()+interval '1 hour'`),
-},t=>[index('mg_tg_duel_host_date').on(t.hostId,t.createdAt)]).enableRLS();
+},t=>[index('mg_tg_duel_host_date').on(t.hostId,t.createdAt),uniqueIndex('mg_tg_duel_rematch').on(t.rematchOf)]).enableRLS();
 export const telegramDuelAnswers = pgTable('mg_tg_duel_answers', {
   id:serial('id').primaryKey(),duelId:text('duel_id').notNull().references(()=>telegramDuels.id,{onDelete:'cascade'}),
   userId:integer('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),round:integer('round').notNull(),
   choice:integer('choice').notNull(),correct:boolean('correct').notNull(),elapsedMs:integer('elapsed_ms').notNull(),
 },t=>[uniqueIndex('mg_tg_duel_answer_once').on(t.duelId,t.userId,t.round)]).enableRLS();
+
+// Explicit opt-in company recommendations. Telegram never supplies a full member list.
+export const telegramGroupChats = pgTable('mg_tg_group_chats', {
+  chatId:text('chat_id').primaryKey(), enabled:boolean('enabled').notNull().default(true),
+  lastSentAt:timestamp('last_sent_at'), lastPickAt:timestamp('last_pick_at'),
+}).enableRLS();
+export const telegramGroupMembers = pgTable('mg_tg_group_members', {
+  id:serial('id').primaryKey(), chatId:text('chat_id').notNull().references(()=>telegramGroupChats.chatId,{onDelete:'cascade'}),
+  userId:integer('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),telegramId:text('telegram_id').notNull(),joinedAt:timestamp('joined_at').notNull().defaultNow(),
+},t=>[uniqueIndex('mg_tg_group_user').on(t.chatId,t.userId),uniqueIndex('mg_tg_group_telegram').on(t.chatId,t.telegramId)]).enableRLS();
+export const telegramQuizMedia = pgTable('mg_tg_quiz_media', {
+  id:serial('id').primaryKey(),movieId:integer('movie_id').notNull().references(()=>movies.id,{onDelete:'cascade'}),url:text('url').notNull(),altText:text('alt_text').notNull(),rightsNote:text('rights_note').notNull(),theme:text('theme').notNull().default('Кино по кадрам'),enabled:boolean('enabled').notNull().default(true),approvedBy:integer('approved_by').references(()=>users.id,{onDelete:'set null'}),approvedAt:timestamp('approved_at').notNull().defaultNow(),
+}).enableRLS();

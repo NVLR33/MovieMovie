@@ -277,6 +277,100 @@ try {
   await panel
     .getByRole("heading", { name: "Всё прочитано", exact: true })
     .waitFor();
+  // Clearing is explicit, ignores the unread/search filter and remains retryable.
+  const clearButton = panel.getByRole("button", {
+    name: "Очистить уведомления",
+    exact: true,
+  });
+  const confirmation = panel.getByRole("group", {
+    name: "Подтверждение очистки уведомлений",
+  });
+  await page.setViewportSize({ width: 320, height: 420 });
+  await clearButton.click();
+  const confirmAction = confirmation.getByRole("button", {
+    name: "Да, очистить всё",
+    exact: true,
+  });
+  await confirmAction.scrollIntoViewIfNeeded();
+  assert(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  assert(
+    await confirmAction.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.top >= 0 &&
+        r.bottom <= innerHeight + 1 &&
+        r.left >= 0 &&
+        r.right <= innerWidth + 1
+      );
+    }),
+  );
+  await confirmation
+    .getByRole("button", { name: "Отмена", exact: true })
+    .click();
+  assert.equal(await confirmation.count(), 0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from mg_notifications where user_id=$1 and cleared_at is null",
+        [user.id],
+      )
+    ).rows[0].n,
+    26,
+  );
+  await clearButton.click();
+  await page.keyboard.press("Escape");
+  assert.equal(await confirmation.count(), 0);
+  assert.equal(await panel.count(), 1);
+  await clearButton.click();
+  await page.route("**/api/action", fail);
+  await confirmation
+    .getByRole("button", { name: "Да, очистить всё", exact: true })
+    .click();
+  await panel
+    .getByText("Не удалось очистить уведомления. Попробуй ещё раз.", {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from mg_notifications where user_id=$1 and cleared_at is null",
+        [user.id],
+      )
+    ).rows[0].n,
+    26,
+  );
+  await page.unroute("**/api/action", fail);
+  await confirmation
+    .getByRole("button", { name: "Да, очистить всё", exact: true })
+    .click();
+  await panel
+    .getByText("История уведомлений очищена.", { exact: true })
+    .waitFor();
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from mg_notifications where user_id=$1 and cleared_at is not null",
+        [user.id],
+      )
+    ).rows[0].n,
+    26,
+  );
+  assert.equal(
+    (
+      await db.query("select cleared_at from mg_notifications where id=$1", [
+        foreign,
+      ])
+    ).rows[0].cleared_at,
+    null,
+  );
+  await panel
+    .getByRole("group", { name: "Фильтр уведомлений" })
+    .getByRole("button", { name: /^Все/ })
+    .click();
+  assert.equal(await panel.locator(".notice-entry").count(), 0);
+  assert.equal(await clearButton.isDisabled(), true);
   await close(panel);
   assert.equal(
     await page
@@ -389,7 +483,7 @@ try {
   assert.equal(await page.locator(".header-account-dialog").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: actual ownership-scoped notification actions, no automatic read, individual/read-all/unread, search/filter/load-more, safe navigation and failures, top-layer geometry/focus across 8 widths/two themes, profile counts/roles/settings/links, failed/successful logout and guest auth. Isolated DB only.",
+    "PASS: actual ownership-scoped notification actions, no automatic read, individual/read-all/unread, confirmed clear/cancel/Escape/failure/retry, search/filter/load-more, safe navigation and failures, top-layer geometry/focus across 8 widths/two themes, profile counts/roles/settings/links, failed/successful logout and guest auth. Isolated DB only.",
   );
 } finally {
   if (noticeIds.length)

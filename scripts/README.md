@@ -37,3 +37,8 @@
   предназначен для планировщика, не браузера.
 - `npm run test:telegram` и `npm run test:telegram:browser` — изолированные проверки,
   без реальных сообщений. Запуск и миграция: [инструкция](../docs/telegram-assistant.md).
+
+`npm run telegram:check` — dry-run; с `-- --live` выполняет только getMe и
+getWebhookInfo и печатает безопасные итоговые флаги. Не отправляет сообщения и
+не подтверждает работу планировщика. Группы/inline и новая миграция:
+[Кинокарман 2](../docs/telegram-social.md).

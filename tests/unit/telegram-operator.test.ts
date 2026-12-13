@@ -4,6 +4,7 @@ import { test } from "node:test";
 const config = {
   ...process.env,
   TELEGRAM_MINI_APP_ENABLED: "false",
+  TELEGRAM_SOCIAL_ENABLED: "false",
   SITE_URL: "https://moviemovie.test",
   TELEGRAM_BOT_TOKEN: "isolated-operator-token",
   NEXT_PUBLIC_TELEGRAM_BOT_NAME: "isolated_bot",
@@ -110,4 +111,36 @@ test("Mini App setup explicitly sets a private HTTPS web_app menu button", () =>
   );
   assert.equal(r.status, 0, r.stderr);
   noSecrets(r.stdout + r.stderr);
+});
+
+test("social setup only enables group commands/update types when explicitly configured", () => {
+  const r = run(
+    "telegram-webhook",
+    `let group=false,updates=false;globalThis.fetch=async(url,options)=>{const b=JSON.parse(options.body);if(String(url).endsWith('/setMyCommands')&&b.scope.type==='all_group_chats'){group=true;assert(b.commands.some(c=>c.command==='join'));assert(b.commands.some(c=>c.command==='leave'));}if(String(url).endsWith('/setWebhook')){updates=true;assert(b.allowed_updates.includes('inline_query'));assert(b.allowed_updates.includes('my_chat_member'));}return Response.json({ok:true});};process.on('beforeExit',()=>{assert(group);assert(updates)});`,
+    ["--apply"],
+    { ...config, TELEGRAM_SOCIAL_ENABLED: "true" },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  noSecrets(r.stdout + r.stderr);
+});
+test("read-only diagnostics are opt-in, redact provider payloads, and never claim scheduler verification", () => {
+  const dry = run(
+    "telegram-check",
+    "globalThis.fetch=()=>{throw new Error('network forbidden')}",
+  );
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /Dry run/);
+  const live = run(
+    "telegram-check",
+    `globalThis.fetch=async(url,options)=>{assert.equal(options.redirect,'error');if(String(url).endsWith('/getMe'))return Response.json({ok:true,result:{username:'isolated_bot',can_join_groups:true,supports_inline_queries:true,private:'DO_NOT_LOG'}});assert(String(url).endsWith('/getWebhookInfo'));return Response.json({ok:true,result:{url:'https://moviemovie.test/api/telegram/webhook',pending_update_count:0,allowed_updates:['inline_query','my_chat_member'],last_error_message:'DO_NOT_LOG'}});}`,
+    ["--live"],
+  );
+  assert.equal(live.status, 0, live.stderr);
+  const result = JSON.parse(live.stdout);
+  assert.equal(result.botMatches, true);
+  assert.equal(result.webhookMatches, true);
+  assert.equal(result.inlineEnabled, true);
+  assert.equal(result.schedulerVerified, false);
+  assert(!live.stdout.includes("DO_NOT_LOG"));
+  noSecrets(live.stdout + live.stderr);
 });

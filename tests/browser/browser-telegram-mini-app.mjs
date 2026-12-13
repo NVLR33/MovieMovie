@@ -176,6 +176,144 @@ try {
     )[0].read,
     true,
   );
+  const clearButton = page.getByRole("button", {
+    name: "Очистить уведомления",
+    exact: true,
+  });
+  const confirmation = page.getByRole("group", {
+    name: "Подтверждение очистки уведомлений",
+  });
+  await page.setViewportSize({ width: 320, height: 420 });
+  await clearButton.click();
+  const confirmAction = confirmation.getByRole("button", {
+    name: "Да, очистить всё",
+    exact: true,
+  });
+  await confirmAction.scrollIntoViewIfNeeded();
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+  assert(
+    await confirmAction.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth + 1;
+    }),
+  );
+  await confirmation
+    .getByRole("button", { name: "Отмена", exact: true })
+    .click();
+  assert.equal(await confirmation.count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await clearButton.click();
+  const failClear = async (route) => {
+    if (route.request().postDataJSON()?.action === "notices-clear")
+      await route.fulfill({ status: 503, json: { error: "Тестовая ошибка" } });
+    else await route.continue();
+  };
+  await page.route("**/api/telegram/mini", failClear);
+  await confirmation
+    .getByRole("button", { name: "Да, очистить всё", exact: true })
+    .click();
+  await page
+    .getByText("Не удалось очистить уведомления. Попробуй ещё раз.", {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(
+    (
+      await q("select cleared_at from mg_notifications where user_id=$1", [
+        host.user.id,
+      ])
+    )[0].cleared_at,
+    null,
+  );
+  await page.unroute("**/api/telegram/mini", failClear);
+  await confirmation
+    .getByRole("button", { name: "Да, очистить всё", exact: true })
+    .click();
+  await page
+    .getByText("История уведомлений очищена.", { exact: true })
+    .waitFor();
+  assert.equal(await page.locator(".tma-notices li").count(), 0);
+  assert.equal(await clearButton.isDisabled(), true);
+  const siteAfterClear = await host.context.request.get(base + "/api/data");
+  assert.equal(siteAfterClear.status(), 200);
+  assert.equal((await siteAfterClear.json()).notifications.length, 0);
+  await q(
+    "insert into mg_notifications(user_id,message)values($1,'Новое после очистки')",
+    [host.user.id],
+  );
+  await page
+    .getByRole("button", { name: "Обновить уведомления", exact: true })
+    .click();
+  await page.getByText("Новое после очистки", { exact: true }).waitFor();
+  const siteClear = await host.context.request.post(base + "/api/action", {
+    data: { action: "notifyClear", confirmed: true },
+  });
+  assert.equal(siteClear.status(), 200);
+  await page
+    .getByRole("button", { name: "Обновить уведомления", exact: true })
+    .click();
+  await page
+    .getByText("Новое после очистки", { exact: true })
+    .waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Моё кино", exact: true }).click();
+  const library = page.locator(".tma-library");
+  const movieTitle = "Альфа";
+  await library.getByRole("searchbox", { name: "Поиск кино" }).fill(movieTitle);
+  await library.locator(".tma-film-grid button").first().click();
+  await library
+    .getByRole("heading", { name: movieTitle, exact: true })
+    .waitFor();
+  await library
+    .getByRole("button", { name: "Буду смотреть", exact: true })
+    .click();
+  await library
+    .getByRole("button", { name: "Убрать из «Буду смотреть»", exact: true })
+    .waitFor();
+  await library
+    .getByRole("button", { name: "В избранное", exact: true })
+    .click();
+  await library
+    .getByRole("button", { name: "Убрать из избранного", exact: true })
+    .waitFor();
+  await library.getByRole("button", { name: "Посмотрел", exact: true }).click();
+  await library
+    .getByRole("button", { name: "Снять отметку просмотра", exact: true })
+    .waitFor();
+  await library.getByLabel("Моя оценка", { exact: true }).selectOption("8.5");
+  await library
+    .getByRole("button", { name: "Сохранить оценку", exact: true })
+    .click();
+  await library.getByText(/Моя оценка: 8.5/).waitFor();
+  const libraryFilm = (
+    await q(
+      "select id from mg_movies where title=$1 order by id desc limit 1",
+      [movieTitle],
+    )
+  )[0];
+  assert.equal(
+    (
+      await q("select value from mg_ratings where user_id=$1 and movie_id=$2", [
+        host.user.id,
+        libraryFilm.id,
+      ])
+    )[0].value,
+    8.5,
+  );
+  const fromSite = await host.context.request.get(base + "/api/data");
+  const siteLibrary = await fromSite.json();
+  assert(siteLibrary.favoriteIds.includes(libraryFilm.id));
+  assert(siteLibrary.watches.some((w) => w.movieId === libraryFilm.id));
+  assert(!siteLibrary.bookmarks.some((w) => w.movieId === libraryFilm.id));
+  await library
+    .getByRole("button", { name: "Снять отметку просмотра", exact: true })
+    .click();
+  await library
+    .getByRole("button", { name: "Посмотрел", exact: true })
+    .waitFor();
   await page.getByRole("button", { name: "Вопрос дня", exact: true }).click();
   await page.locator(".tma-daily .tma-options button").first().waitFor();
   const daily = (
@@ -336,8 +474,16 @@ try {
     10,
   );
   await mkdir("/tmp/mm-mini-screenshots", { recursive: true });
-  for (const tab of ["Входящие", "Вопрос дня", "Дуэль", "Настройки"]) {
+  for (const tab of [
+    "Входящие",
+    "Моё кино",
+    "Вопрос дня",
+    "Дуэль",
+    "Настройки",
+  ]) {
     await page.getByRole("button", { name: tab, exact: true }).click();
+    if (tab === "Моё кино")
+      await page.locator(".tma-film-grid button").first().waitFor();
     for (const theme of ["dark", "light", "pink", "purple", "yellow"])
       for (const width of [320, 390, 760, 1440]) {
         await page.setViewportSize({ width, height: width < 500 ? 844 : 1100 });
@@ -368,6 +514,107 @@ try {
     false,
     "no initData or Mini App token in persistent browser storage",
   );
+  await page.getByRole("button", { name: "Дуэль", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Реванш с тем же другом", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Я готов", exact: true }).waitFor();
+  const rematch = (
+    await q(
+      "select id,guest_id,rematch_of from mg_tg_duels where host_id=$1 and rematch_of=$2",
+      [host.user.id, match.id],
+    )
+  )[0];
+  assert(rematch);
+  assert.equal(rematch.guest_id, guest.user.id);
+  await page
+    .getByRole("button", { name: "Отменить приглашение", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "К новым дуэлям", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Дуэль", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "История матчей", exact: true })
+    .waitFor();
+  await q("update mg_users set role='admin' where id=$1", [host.user.id]);
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Обновить настройки", exact: true })
+    .click();
+  await page
+    .getByText("Медиатека квиза · администратор", { exact: true })
+    .click();
+  const admin = page.locator(".tma-media-admin");
+  await host.context.route("https://frames.example.test/**", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+k1ioAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    }),
+  );
+  await admin
+    .getByLabel("Доступное описание без названия фильма", { exact: true })
+    .fill("Синтетический тестовый кадр без реального фильма");
+  await admin
+    .getByLabel("Тематическая подборка", { exact: true })
+    .fill("Тестовая подборка");
+  await admin
+    .getByLabel("Источник и основание использования", { exact: true })
+    .fill("Synthetic test fixture; no external copyrighted material");
+  await admin.getByRole("checkbox", { name: /Я проверил права/ }).check();
+  for (let i = 0; i < 5; i++) {
+    await admin
+      .getByLabel("ID фильма", { exact: true })
+      .fill(String(movies[i]));
+    await admin
+      .getByLabel("HTTPS URL кадра", { exact: true })
+      .fill(`https://frames.example.test/test-${movies[i]}.png`);
+    await admin
+      .getByRole("button", { name: "Добавить проверенный кадр", exact: true })
+      .click();
+    await page.waitForFunction(
+      (n) => document.querySelectorAll(".tma-media-admin li").length === n,
+      i + 1,
+    );
+  }
+  await page.getByRole("button", { name: "Дуэль", exact: true }).click();
+  await page
+    .getByLabel("Друг для дуэли", { exact: true })
+    .selectOption(String(guest.user.id));
+  await page
+    .getByLabel("Тема дуэли", { exact: true })
+    .selectOption("theme:Тестовая подборка");
+  await page
+    .getByRole("button", { name: "Вызвать друга", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Я готов", exact: true }).waitFor();
+  const frameMatch = (
+    await q(
+      "select id,questions from mg_tg_duels where host_id=$1 order by created_at desc limit 1",
+      [host.user.id],
+    )
+  )[0];
+  assert(frameMatch.questions.every((q) => q.image));
+  await install(guest, frameMatch.id);
+  await peer.reload();
+  await peer.getByRole("button", { name: "Я готов", exact: true }).click();
+  await page.getByRole("button", { name: "Я готов", exact: true }).click();
+  await q(
+    "update mg_tg_duels set starts_at=now()-interval '2 seconds' where id=$1",
+    [frameMatch.id],
+  );
+  await page
+    .getByRole("button", { name: "Обновить матч", exact: true })
+    .click();
+  await page.locator(".tma-quiz-frame img").waitFor();
+  assert.equal(
+    await page.locator(".tma-quiz-frame img").getAttribute("alt"),
+    "Синтетический тестовый кадр без реального фильма",
+  );
+  assert.equal(await page.locator(".tma-options button").count(), 4);
   const outside = await browser.newContext();
   contexts.push(outside);
   await outside.route("https://telegram.org/js/telegram-web-app.js", (r) =>
@@ -393,7 +640,7 @@ try {
   assert.deepEqual(errors, []);
   await audit.finish();
   console.log(
-    "PASS Mini App browser: genuine signed initData API auth with mocked SDK only; preserved cookie, synced read status/daily 15 XP/practice no-XP, 16 modes and real session save, consent/timezone; two accounts/deep-link join/share/five actual duel rounds/results; 4 screens ×5 themes ×4 widths; no persistent credentials; ordinary-browser gate. No Telegram network or production writes.",
+    "PASS Mini App browser: genuine signed initData API auth with mocked SDK/synthetic image boundary; preserved cookie, synced read status/confirmed clear with cancel/failure/retry and two-way site sync/daily 15 XP/practice no-XP, 16 modes and real session save, consent/timezone; two accounts/deep-link join/share/five actual duel rounds/results; 5 screens ×5 themes ×4 widths; library search/save/favorite/watch/rating with site sync and rematch/history/admin rights-confirmed themed frame duel; no persistent credentials; ordinary-browser gate. No Telegram network or production writes.",
   );
 } catch (e) {
   await audit?.finish(e);
@@ -407,6 +654,14 @@ try {
       [users],
     );
     await q("delete from mg_game_scores where user_id=any($1::int[])", [users]);
+    for (const table of [
+      "mg_favorites",
+      "mg_bookmarks",
+      "mg_watches",
+      "mg_ratings",
+      "mg_challenge_progress",
+    ])
+      await q(`delete from ${table} where user_id=any($1::int[])`, [users]);
     await q(
       "delete from mg_friendships where from_id=any($1::int[]) or to_id=any($1::int[])",
       [users],

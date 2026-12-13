@@ -85,10 +85,27 @@ else {
   };
   await call("setMyCommands", menu);
   await call("setMyCommands", { ...menu, language_code: "ru" });
+  if (process.env.TELEGRAM_SOCIAL_ENABLED === "true")
+    await call("setMyCommands", {
+      scope: { type: "all_group_chats" },
+      commands: [
+        ["join", "Участвовать в подборе: согласие на учёт вкусов"],
+        ["leave", "Отозвать согласие и выйти из подбора"],
+        ["random", "Фильм для участвующей компании"],
+        ["members", "Количество согласившихся участников"],
+        ["help", "Как работает групповой подбор"],
+      ].map(([command, description]) => ({ command, description })),
+    });
   await call("setWebhook", {
     url: `${origin.origin}/api/telegram/webhook`,
     secret_token: secret,
-    allowed_updates: ["message", "callback_query"],
+    allowed_updates: [
+      "message",
+      "callback_query",
+      ...(process.env.TELEGRAM_SOCIAL_ENABLED === "true"
+        ? ["inline_query", "my_chat_member"]
+        : []),
+    ],
     drop_pending_updates: false,
     max_connections: 5,
   });
