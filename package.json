@@ -93,7 +93,12 @@
     "test:reports": "node tests/integration/issue-reports.mjs",
     "test:reports:browser": "node tests/browser/browser-issue-reports.mjs",
     "test:analytics:browser": "node tests/browser/browser-analytics.mjs",
-    "test:catalog-trailers:browser": "node tests/browser/browser-catalog-trailers.mjs"
+    "test:catalog-trailers:browser": "node tests/browser/browser-catalog-trailers.mjs",
+    "telegram:setup": "node scripts/telegram-webhook.mjs",
+    "test:telegram": "node tests/integration/telegram-assistant.mjs",
+    "test:telegram:browser": "node tests/browser/browser-telegram-assistant.mjs",
+    "telegram:dispatch": "node scripts/telegram-dispatch.mjs",
+    "test:telegram-mini:browser": "node tests/browser/browser-telegram-mini-app.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "5.3.0",

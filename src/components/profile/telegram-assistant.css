@@ -1,0 +1,112 @@
+.telegram-assistant-settings {
+  margin: 24px 0;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--text);
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.telegram-assistant-settings h2 {
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.2;
+  margin: 10px 0;
+}
+.telegram-assistant-settings p {
+  line-height: 1.7;
+  margin: 0;
+  color: var(--muted);
+}
+.telegram-assistant-settings .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+.telegram-assistant-settings .telegram-assistant-benefits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.telegram-assistant-benefits > span {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+}
+.telegram-assistant-benefits svg {
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.telegram-assistant-settings fieldset {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 18px;
+  min-width: 0;
+}
+.telegram-assistant-settings legend {
+  padding: 0 8px;
+  font-weight: 700;
+}
+.telegram-assistant-settings label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  cursor: pointer;
+}
+.telegram-assistant-settings label + label {
+  border-top: 1px solid var(--border);
+}
+.telegram-assistant-settings input {
+  accent-color: var(--accent);
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.telegram-assistant-settings small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 5px;
+}
+.telegram-assistant-settings .primary-btn,
+.telegram-assistant-settings .outline-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.telegram-assistant-settings .telegram-assistant-error {
+  color: var(--text);
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+.telegram-assistant-settings .telegram-assistant-footnote {
+  font-size: 13px;
+}
+.telegram-assistant-settings :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (max-width: 700px) {
+  .telegram-assistant-settings .telegram-assistant-benefits {
+    grid-template-columns: 1fr;
+  }
+  .telegram-assistant-settings fieldset {
+    padding: 8px 12px;
+  }
+}

@@ -38,6 +38,8 @@ npm run build      # требует DATABASE_URL окружения
 
 ## Навигация по проекту
 
+- [Telegram Mini App: создание в BotFather, запуск, уведомления, игры и безопасность](docs/telegram-mini-app.md)
+- [Telegram-бот: подключение, согласия и эксплуатация](docs/telegram-assistant.md)
 - [Карта папок, границы модулей и оставшийся технический долг](docs/project-structure.md)
 - [Полный указатель документации по разделам](docs/README.md)
 - [Где находятся компоненты интерфейса](src/components/README.md)

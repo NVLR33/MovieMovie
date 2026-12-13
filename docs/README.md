@@ -6,6 +6,8 @@
 
 ## Эксплуатация, безопасность и интеграции
 
+- [Кинокарман: полная инструкция Telegram Mini App, квиз и дуэли](telegram-mini-app.md)
+- [Telegram-ассистент: уведомления, поиск и список на вечер](telegram-assistant.md)
 - [Запасные способы входа](account-methods.md)
 - [Privacy-conscious Yandex.Metrika](analytics.md)
 - [Личная киностудия: вход и регистрация](auth-studio.md)

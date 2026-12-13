@@ -76,7 +76,7 @@ export const reactions = pgTable(
 // [DB:SOCIAL] Bookmarks, friendships, and notification inbox.
 export const bookmarks = pgTable('mg_bookmarks', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), movieId: integer('movie_id').notNull().references(() => movies.id) }, t => [uniqueIndex('mg_bookmark_unique').on(t.userId, t.movieId)]);
 export const friendships = pgTable('mg_friendships', { id: serial('id').primaryKey(), fromId: integer('from_id').notNull().references(() => users.id), toId: integer('to_id').notNull().references(() => users.id), status: text('status').notNull().default('pending'), createdAt: timestamp('created_at').defaultNow().notNull() });
-export const notifications = pgTable('mg_notifications', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), actorId: integer('actor_id').references(() => users.id), message: text('message').notNull(), link: text('link'), read: boolean('read').default(false), createdAt: timestamp('created_at').defaultNow().notNull() }, t => [index('mg_notification_user_date').on(t.userId, t.createdAt)]);
+export const notifications = pgTable('mg_notifications', { id: serial('id').primaryKey(), eventType: text('event_type').notNull().default('site'), userId: integer('user_id').notNull().references(() => users.id), actorId: integer('actor_id').references(() => users.id), message: text('message').notNull(), link: text('link'), read: boolean('read').default(false), createdAt: timestamp('created_at').defaultNow().notNull() }, t => [index('mg_notification_user_date').on(t.userId, t.createdAt)]);
 export const gameScores = pgTable('mg_game_scores', { id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id), game: text('game').notNull(), score: integer('score').notNull(), createdAt: timestamp('created_at').defaultNow().notNull() });
 // [DB:MESSAGES] Direct messages between friends, with optional shared film attachment.
 export const messages = pgTable('mg_messages', { id: serial('id').primaryKey(), fromId: integer('from_id').notNull().references(() => users.id), toId: integer('to_id').notNull().references(() => users.id), body: text('body').notNull(), movieId: integer('movie_id').references(() => movies.id), read: boolean('read').default(false), createdAt: timestamp('created_at').defaultNow().notNull() }, t => [index('mg_message_pair_date').on(t.fromId, t.toId, t.createdAt)]);
@@ -379,3 +379,62 @@ export const issueReports = pgTable('mg_issue_reports', {
   version: integer('version').notNull().default(1),
   createdAt: timestamp('created_at').notNull().defaultNow(), updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, t => [uniqueIndex('mg_issue_report_submission').on(t.userId, t.submissionId), index('mg_issue_report_status_date').on(t.status, t.createdAt), index('mg_issue_report_user_date').on(t.userId, t.createdAt)]).enableRLS();
+
+// [DB:TELEGRAM] Private assistant preferences, webhook receipts and durable delivery.
+export const telegramConnections = pgTable('mg_telegram_connections', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  telegramId: text('telegram_id').notNull().unique(),
+  enabled: boolean('enabled').notNull().default(false),
+  dailyQuiz: boolean('daily_quiz').notNull().default(false),
+  quizTimezone: text('quiz_timezone').notNull().default('Europe/Moscow'),
+  quizHour: integer('quiz_hour').notNull().default(9),
+  siteNotifications: boolean('site_notifications').notNull().default(true),
+  friendRatings: boolean('friend_ratings').notNull().default(true),
+  shareRatings: boolean('share_ratings').notNull().default(false),
+  startedAt: timestamp('started_at').notNull().defaultNow(),
+  lastSentAt: timestamp('last_sent_at'),
+}).enableRLS();
+export const telegramUpdates = pgTable('mg_telegram_updates', {
+  updateId: bigint('update_id', { mode: 'number' }).primaryKey(),
+  telegramId: text('telegram_id').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, t => [index('mg_telegram_update_chat_date').on(t.telegramId, t.createdAt)]).enableRLS();
+export const telegramOutbox = pgTable('mg_telegram_outbox', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  chatId: text('chat_id').notNull(),
+  category: text('category').notNull(),
+  notificationId: integer('notification_id').references(() => notifications.id, { onDelete: 'cascade' }),
+  payload: jsonb('payload'),
+  dedupeKey: text('dedupe_key'),
+  quizDay: text('quiz_day').references(() => telegramDailyQuizzes.day),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  availableAt: timestamp('available_at').notNull().defaultNow(),
+  lockedUntil: timestamp('locked_until'),
+  lease: text('lease'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  finishedAt: timestamp('finished_at'),
+}, t => [uniqueIndex('mg_telegram_notice_once').on(t.notificationId), index('mg_telegram_outbox_due').on(t.status,t.availableAt), uniqueIndex('mg_telegram_outbox_dedupe').on(t.dedupeKey)]).enableRLS();
+
+export const telegramDailyQuizzes = pgTable('mg_tg_daily_quizzes', {
+  day: text('day').primaryKey(), question: jsonb('question').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}).enableRLS();
+export const telegramDailyAttempts = pgTable('mg_tg_daily_attempts', {
+  id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id, {onDelete:'cascade'}),
+  day: text('day').notNull().references(() => telegramDailyQuizzes.day), choice: integer('choice').notNull(),
+  correct: boolean('correct').notNull(), xp: integer('xp').notNull(), createdAt: timestamp('created_at').notNull().defaultNow(),
+}, t=>[uniqueIndex('mg_tg_daily_once').on(t.userId,t.day)]).enableRLS();
+export const telegramDuels = pgTable('mg_tg_duels', {
+  id:text('id').primaryKey(),hostId:integer('host_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  guestId:integer('guest_id').references(()=>users.id,{onDelete:'cascade'}),questions:jsonb('questions').notNull(),
+  hostReady:boolean('host_ready').notNull().default(false),guestReady:boolean('guest_ready').notNull().default(false),
+  phase:text('phase').notNull().default('waiting'),startsAt:timestamp('starts_at'),createdAt:timestamp('created_at').notNull().defaultNow(),
+  expiresAt:timestamp('expires_at').notNull().default(sql`now()+interval '1 hour'`),
+},t=>[index('mg_tg_duel_host_date').on(t.hostId,t.createdAt)]).enableRLS();
+export const telegramDuelAnswers = pgTable('mg_tg_duel_answers', {
+  id:serial('id').primaryKey(),duelId:text('duel_id').notNull().references(()=>telegramDuels.id,{onDelete:'cascade'}),
+  userId:integer('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),round:integer('round').notNull(),
+  choice:integer('choice').notNull(),correct:boolean('correct').notNull(),elapsedMs:integer('elapsed_ms').notNull(),
+},t=>[uniqueIndex('mg_tg_duel_answer_once').on(t.duelId,t.userId,t.round)]).enableRLS();
