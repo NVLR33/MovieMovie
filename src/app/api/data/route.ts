@@ -1,3 +1,4 @@
+import { notificationInboxFields, visibleNotification } from '@/lib/notification-inbox-server';
 import { catalogDayTags, dailyCatalogDay } from '@/lib/cine-day';
 import { createDailyGame } from '@/lib/daily-game';
 import { getWeeklyLeaders } from '@/lib/weekly-leaderboard';
@@ -323,9 +324,9 @@ export async function GET() {
 
       me ? db.select().from(friendships).where(or(eq(friendships.fromId, me.id), eq(friendships.toId, me.id))) : Promise.resolve([]),
 
-      me ? db.select()
+      me ? db.select(notificationInboxFields)
         .from(notifications)
-        .where(eq(notifications.userId, me.id))
+        .where(and(eq(notifications.userId, me.id), visibleNotification))
         .orderBy(desc(notifications.createdAt)) : Promise.resolve([]),
 
       db.select().from(gameScores),

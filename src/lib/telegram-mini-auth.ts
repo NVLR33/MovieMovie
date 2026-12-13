@@ -39,6 +39,7 @@ export function verifyMiniInitData(
     const start = query.get("start_param");
     return {
       telegramId: String(user.id),
+      ...(start === "daily" ? { daily: true } : {}),
       start:
         start && /^duel_[a-f0-9-]{36}$/.test(start) ? start.slice(5) : null,
     };

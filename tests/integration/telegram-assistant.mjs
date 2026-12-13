@@ -68,7 +68,7 @@ try {
   const built = await build({
     stdin: {
       contents:
-        "export * from './src/lib/telegram-assistant-server';export {GET,POST} from './src/app/api/telegram/route';export {POST as webhook} from './src/app/api/telegram/webhook/route';export {POST as dispatch} from './src/app/api/telegram/dispatch/route';export {POST as mini} from './src/app/api/telegram/mini/route';export * from './src/lib/telegram-quiz-server';",
+        "export * from './src/lib/notification-inbox-server';export * from './src/lib/telegram-assistant-server';export {GET,POST} from './src/app/api/telegram/route';export {POST as webhook} from './src/app/api/telegram/webhook/route';export {POST as dispatch} from './src/app/api/telegram/dispatch/route';export {POST as mini} from './src/app/api/telegram/mini/route';export * from './src/lib/telegram-quiz-server';",
       resolveDir: root,
       loader: "ts",
     },
@@ -362,6 +362,15 @@ try {
   const unsafe = sent.find((s) => s.text?.includes("unsafe link"));
   assert(unsafe);
   assert.equal(unsafe.reply_markup, undefined);
+  await q(
+    "insert into mg_notifications(user_id,message) values($1,'cleared before delivery')",
+    [b],
+  );
+  await api.clearNotifications(b, true);
+  sent = [];
+  await q("update mg_telegram_connections set last_sent_at=null");
+  await api.dispatchAssistant(10);
+  assert(!sent.some((s) => s.text?.includes("cleared before delivery")));
   checks++;
   // Revoked sharing/friendship and pause suppress queued deliveries at send time.
   await q(
@@ -808,6 +817,40 @@ try {
   assert.equal(
     (await one("select read from mg_notifications where id=$1", [own])).read,
     true,
+  );
+  await mini({ action: "notices-clear" }, ta, 400);
+  await mini({ action: "notices-clear", confirmed: "true" }, ta, 400);
+  await q(
+    "insert into mg_notifications(user_id,message) select $1,'Archive '||g from generate_series(1,55) g",
+    [a],
+  );
+  assert.equal((await mini({ action: "bootstrap" }, ta)).notices.length, 50);
+  const beforeClearXP = (await one("select xp from mg_users where id=$1", [a]))
+    .xp;
+  await mini({ action: "notices-clear", confirmed: true, userId: b }, ta);
+  assert.equal((await mini({ action: "bootstrap" }, ta)).notices.length, 0);
+  assert(
+    (await mini({ action: "bootstrap" }, tb)).notices.some(
+      (n) => n.id === foreign,
+    ),
+  );
+  assert.equal(
+    (await one("select read from mg_notifications where id=$1", [foreign]))
+      .read,
+    false,
+  );
+  assert(
+    (await one("select cleared_at from mg_notifications where id=$1", [own]))
+      .cleared_at,
+  );
+  await mini({ action: "notice-read", id: own }, ta, 404);
+  assert.equal(
+    (await mini({ action: "notices-clear", confirmed: true }, ta)).cleared,
+    0,
+  );
+  assert.equal(
+    (await one("select xp from mg_users where id=$1", [a])).xp,
+    beforeClearXP,
   );
   await q("update mg_users set session_version=session_version+1 where id=$1", [
     a,

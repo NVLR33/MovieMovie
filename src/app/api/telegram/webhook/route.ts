@@ -1,3 +1,5 @@
+import { parseSocialUpdate } from "@/lib/telegram-social";
+import { handleSocialUpdate } from "@/lib/telegram-social-server";
 import { after, NextResponse } from "next/server";
 import { parseAssistantUpdate, secretMatches } from "@/lib/telegram-assistant";
 import {
@@ -19,7 +21,26 @@ export async function POST(req: Request) {
   try {
     if (!assistantReady())
       throw new RequestError("Assistant is not configured", 503);
-    const update = parseAssistantUpdate(await readJsonObject(req));
+    const raw = await readJsonObject(req);
+    const social = parseSocialUpdate(raw);
+    if (social) {
+      await handleSocialUpdate(social);
+      if (social.kind === "group")
+        after(async () => {
+          try {
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const delivery = await dispatchAssistant(5);
+              if (!delivery.deferred) break;
+              if (attempt === 0)
+                await new Promise((resolve) => setTimeout(resolve, 3100));
+            }
+          } catch {
+            console.error("[TELEGRAM] Group delivery unavailable");
+          }
+        });
+      return NextResponse.json({ ok: true });
+    }
+    const update = parseAssistantUpdate(raw);
     if (!update) return NextResponse.json({ ok: true });
     const result = await handleAssistantUpdate(update);
     after(async () => {

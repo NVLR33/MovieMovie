@@ -1,3 +1,4 @@
+import { approvedFrames, frameQuestions } from "./telegram-media-server";
 import { randomInt, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -28,7 +29,7 @@ async function clock(tx: Queryable) {
     )[0].ms,
   );
 }
-async function questions(tx: Queryable, n: number) {
+async function questions(tx: Queryable, n: number, topic = "mixed") {
   const films = await rows<{
     id: number;
     title: string;
@@ -36,11 +37,30 @@ async function questions(tx: Queryable, n: number) {
     director: string | null;
     country: string | null;
   }>(tx, sql`SELECT id,title,year,director,country FROM mg_movies ORDER BY id`);
-  const generated = rankedQuestions(
-    films,
-    n,
-    () => randomInt(0, 0x100000000) / 0x100000000,
-  );
+  const random = () => randomInt(0, 0x100000000) / 0x100000000;
+  const frames = [
+    ...new Map(
+      frameQuestions(
+        (await approvedFrames(tx)).filter(
+          (m) => !topic.startsWith("theme:") || m.theme === topic.slice(6),
+        ),
+        films,
+        random,
+      ).map((q) => [q.movieId, q]),
+    ).values(),
+  ];
+  const text = rankedQuestions(films, n, random);
+  const pool =
+    topic === "frames" || topic.startsWith("theme:")
+      ? frames
+      : [
+          ...(frames.length ? [frames[randomInt(frames.length)]] : []),
+          ...text,
+          ...frames,
+        ];
+  const generated = pool
+    .filter((q, i, a) => a.findIndex((v) => v.movieId === q.movieId) === i)
+    .slice(0, n);
   if (generated.length !== n)
     throw new RequestError(
       "Для квиза пока мало разных данных каталога. Попробуй позже.",
@@ -133,6 +153,20 @@ export async function dailyBotReply(
   if (state.attempt)
     return {
       text: `Квиз ${state.day} уже сыгран. ${state.attempt.correct ? "Верно!" : "Сегодня без попадания."} +${state.attempt.xp} XP.\n${state.attempt.explanation}\nСледующий вопрос — в новый день UTC.`,
+    };
+  if (state.question.image)
+    return {
+      text: `🎞️ Вопрос дня · ${state.day}\nЭтот вопрос с кадром и доступным описанием. Открой Mini App, чтобы ответить. Одна общая попытка, +${DAILY_QUIZ_XP} XP за верный ответ.`,
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: "Открыть вопрос",
+              url: `https://t.me/${botName()}?startapp=daily`,
+            },
+          ],
+        ],
+      },
     };
   return {
     text: `🎬 Вопрос дня · ${state.day}\n\n${publicText(state.question.prompt, 1200)}\n\nОдна попытка. Верный ответ: +${DAILY_QUIZ_XP} XP на сайте. День меняется в 00:00 UTC.`,
@@ -290,8 +324,39 @@ async function duelView(tx: Queryable, d: Duel, userId: number) {
       : null,
   };
 }
-export async function createDuel(userId: number) {
+export async function createDuel(
+  userId: number,
+  options: { friendId?: number; rematchId?: string; topic?: string } = {},
+) {
   return db.transaction(async (tx) => {
+    let opponent = options.friendId ?? null,
+      rematch: string | null = null;
+    if (options.rematchId) {
+      const previous = await loadDuel(tx, options.rematchId);
+      if (userId !== previous.host_id && userId !== previous.guest_id)
+        throw new RequestError("Эта дуэль доступна только участникам", 403);
+      if (
+        !previous.starts_at ||
+        duelRound(new Date(previous.starts_at).getTime(), await clock(tx)) < 5
+      )
+        throw new RequestError("Реванш доступен после завершения матча", 409);
+      const existing = await rows<Duel>(
+        tx,
+        sql`SELECT * FROM mg_tg_duels WHERE rematch_of=${previous.id}`,
+      );
+      if (existing[0]) return duelView(tx, existing[0], userId);
+      opponent =
+        userId === previous.host_id ? previous.guest_id : previous.host_id;
+      rematch = previous.id;
+    }
+    if (opponent !== null) {
+      const friend = await rows(
+        tx,
+        sql`SELECT 1 FROM mg_friendships f JOIN mg_users u ON u.id=${opponent} AND NOT u.is_suspended WHERE f.status='accepted' AND ((f.from_id=${userId} AND f.to_id=${opponent})OR(f.from_id=${opponent} AND f.to_id=${userId})) LIMIT 1`,
+      );
+      if (opponent === userId || !friend.length)
+        throw new RequestError("Пригласить можно только друга", 403);
+    }
     await tx.execute(
       sql`SELECT id FROM mg_users WHERE id=${userId} FOR UPDATE`,
     );
@@ -304,11 +369,20 @@ export async function createDuel(userId: number) {
         "Не больше трёх дуэлей за 10 минут. Доиграй текущую.",
         429,
       );
-    const qs = await questions(tx, 5),
+    const qs = await questions(tx, 5, options.topic),
       id = randomUUID();
     await tx.execute(
-      sql`INSERT INTO mg_tg_duels(id,host_id,questions) VALUES(${id},${userId},${JSON.stringify(qs)}::jsonb)`,
+      sql`INSERT INTO mg_tg_duels(id,host_id,guest_id,questions,rematch_of) VALUES(${id},${userId},${opponent},${JSON.stringify(qs)}::jsonb,${rematch})`,
     );
+    if (opponent)
+      await duelNotification(
+        tx,
+        opponent,
+        id,
+        options.rematchId
+          ? "Друг приглашает на реванш в кинодуэли"
+          : "Друг приглашает на кинодуэль",
+      );
     return duelView(tx, await loadDuel(tx, id), userId);
   });
 }
@@ -345,6 +419,7 @@ export async function duelAction(
     if (userId !== d.host_id && userId !== d.guest_id)
       throw new RequestError("Эта дуэль доступна только участникам", 403);
     if (body.action === "ready") {
+      const wasReady = userId === d.host_id ? d.host_ready : d.guest_ready;
       if (d.phase !== "waiting")
         throw new RequestError("Матч уже начался", 409);
       if (userId === d.host_id) d.host_ready = true;
@@ -352,6 +427,18 @@ export async function duelAction(
       if (d.guest_id && d.host_ready && d.guest_ready) {
         d.phase = "playing";
         d.starts_at = new Date(now + 5000);
+      }
+      if (!wasReady) {
+        const other = userId === d.host_id ? d.guest_id : d.host_id;
+        if (other)
+          await duelNotification(
+            tx,
+            other,
+            d.id,
+            d.phase === "playing"
+              ? "Оба игрока готовы. Дуэль начинается — открывай приложение"
+              : "Друг готов к дуэли. Подтверди готовность в приложении",
+          );
       }
       await tx.execute(
         sql`UPDATE mg_tg_duels SET host_ready=${d.host_ready},guest_ready=${d.guest_ready},phase=${d.phase},starts_at=${d.starts_at?.toISOString() ?? null} WHERE id=${d.id}`,
@@ -404,4 +491,54 @@ export async function duelAction(
       throw new RequestError("Неизвестное действие");
     return duelView(tx, d, userId);
   });
+}
+
+async function duelNotification(
+  tx: Queryable,
+  userId: number,
+  id: string,
+  message: string,
+) {
+  const notice = await rows<{ id: number }>(
+    tx,
+    sql`INSERT INTO mg_notifications(user_id,message,link,event_type)VALUES(${userId},${message},'/games','duel_invite')RETURNING id`,
+  );
+  const payload = {
+    text: `🎬 ${message}`,
+    reply_markup: {
+      inline_keyboard: [[{ text: "Открыть дуэль", url: duelLink(id) }]],
+    },
+  };
+  await tx.execute(
+    sql`UPDATE mg_telegram_outbox SET payload=${JSON.stringify(payload)}::jsonb WHERE notification_id=${notice[0].id}`,
+  );
+}
+export async function duelHistory(userId: number) {
+  const history = await rows<{
+    id: string;
+    phase: string;
+    startsAt: Date | null;
+    hostName: string;
+    guestName: string | null;
+    myScore: number;
+    opponentScore: number;
+  }>(
+    db,
+    sql`SELECT d.id,CASE WHEN d.phase='cancelled' THEN 'cancelled' WHEN d.expires_at<=now() OR (d.starts_at IS NOT NULL AND d.starts_at+interval '100 seconds'<=now()) THEN 'finished' ELSE d.phase END AS phase,d.starts_at AS "startsAt",h.username AS "hostName",g.username AS "guestName",(SELECT count(*)::int FROM mg_tg_duel_answers a WHERE a.duel_id=d.id AND a.user_id=${userId} AND a.correct) AS "myScore",(SELECT count(*)::int FROM mg_tg_duel_answers a WHERE a.duel_id=d.id AND a.user_id<>${userId} AND a.correct) AS "opponentScore" FROM mg_tg_duels d JOIN mg_users h ON h.id=d.host_id LEFT JOIN mg_users g ON g.id=d.guest_id WHERE (host_id=${userId} OR guest_id=${userId}) ORDER BY d.created_at DESC LIMIT 20`,
+  );
+  const friends = await rows<{ id: number; username: string }>(
+    db,
+    sql`SELECT DISTINCT u.id,u.username FROM mg_friendships f JOIN mg_users u ON u.id=CASE WHEN f.from_id=${userId} THEN f.to_id ELSE f.from_id END WHERE (f.from_id=${userId} OR f.to_id=${userId})AND f.status='accepted' AND NOT u.is_suspended ORDER BY u.username LIMIT 100`,
+  );
+  const media = await approvedFrames();
+  const names = [...new Set(media.map((m) => m.theme))];
+  const themes = names
+    .map((name) => ({
+      name,
+      count: new Set(
+        media.filter((m) => m.theme === name).map((m) => m.movie_id),
+      ).size,
+    }))
+    .filter((t) => t.count >= 5);
+  return { history, friends, themes };
 }

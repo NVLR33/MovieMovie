@@ -1,6 +1,7 @@
 export const DAILY_QUIZ_XP = 15;
 export const DUEL_ROUND_MS = 20000;
 export type RankedQuestion = {
+  image?: { url: string; alt: string; theme: string };
   movieId: number;
   prompt: string;
   options: string[];
@@ -84,7 +85,11 @@ export function rankedQuestions(
   return out.length === count ? out : [];
 }
 export function publicQuestion(q: RankedQuestion) {
-  return { prompt: q.prompt, options: q.options };
+  return {
+    prompt: q.prompt,
+    options: q.options,
+    ...(q.image ? { image: q.image } : {}),
+  };
 }
 export function duelRound(start: number | null, now: number) {
   if (start === null || now < start) return -1;

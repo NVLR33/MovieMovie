@@ -8,9 +8,12 @@ import {
   Suspense,
 } from "react";
 import Script from "next/script";
+import Image from "next/image";
+import ClearNotifications from "@/components/notifications/clear-notifications";
 import {
   Bell,
   Gamepad2,
+  LibraryBig,
   Swords,
   Sparkles,
   Settings2,
@@ -22,7 +25,13 @@ import {
 import { noticeHref } from "@/lib/notifications";
 import { copyText } from "@/lib/browser-preferences";
 import type { Film } from "@/lib/data";
-import type { dailySnapshot, createDuel } from "@/lib/telegram-quiz-server";
+import type {
+  dailySnapshot,
+  createDuel,
+  duelHistory,
+} from "@/lib/telegram-quiz-server";
+const MediaAdmin = lazy(() => import("./telegram-quiz-media"));
+const Library = lazy(() => import("./telegram-library"));
 const Arcade = lazy(() => import("./cinema-arcade"));
 type Daily = Awaited<ReturnType<typeof dailySnapshot>>;
 type Duel = Awaited<ReturnType<typeof createDuel>>;
@@ -40,7 +49,7 @@ type Settings = {
   linked: boolean;
 };
 type Boot = {
-  user: { id: number; username: string; xp: number };
+  user: { id: number; username: string; xp: number; isAdmin?: boolean };
   notices: {
     id: number;
     message: string;
@@ -75,6 +84,7 @@ declare global {
 }
 const tabs = [
   ["notices", "Входящие", Bell],
+  ["library", "Моё кино", LibraryBig],
   ["daily", "Вопрос дня", Sparkles],
   ["duels", "Дуэль", Swords],
   ["arcade", "Аркада", Gamepad2],
@@ -93,7 +103,12 @@ export default function TelegramMiniApp() {
     [now, setNow] = useState(0),
     [clockOffset, setClockOffset] = useState(0),
     [zone, setZone] = useState("Europe/Moscow"),
-    [hour, setHour] = useState(9);
+    [hour, setHour] = useState(9),
+    [duelMeta, setDuelMeta] = useState<Awaited<
+      ReturnType<typeof duelHistory>
+    > | null>(null),
+    [opponent, setOpponent] = useState(""),
+    [topic, setTopic] = useState("mixed");
   const token = useRef(""),
     pending = useRef(false),
     tg = useRef<WebApp | null>(null),
@@ -175,7 +190,11 @@ export default function TelegramMiniApp() {
     app.onEvent("contentSafeAreaChanged", theme);
     const init = async () => {
       try {
-        const auth = await call<{ token: string; startDuel: string | null }>({
+        const auth = await call<{
+          token: string;
+          startDuel: string | null;
+          startDaily?: boolean;
+        }>({
           action: "authenticate",
           initData: app.initData,
         });
@@ -188,6 +207,13 @@ export default function TelegramMiniApp() {
         setBoot(b);
         setZone(b.settings.quizTimezone);
         setHour(b.settings.quizHour);
+        if (auth.startDaily) {
+          const question = await call<Daily>({ action: "daily" });
+          if (active) {
+            setDaily(question);
+            setTab("daily");
+          }
+        }
         if (auth.startDuel) {
           const match = await call<Duel>({
             action: "duel-join",
@@ -341,6 +367,8 @@ export default function TelegramMiniApp() {
   const select = (value: string) =>
     void run(async () => {
       setTab(value);
+      if (value === "duels")
+        setDuelMeta(await call({ action: "duel-history" }));
       if (value === "daily") {
         setDaily(await call<Daily>({ action: "daily" }));
         await refresh();
@@ -449,7 +477,7 @@ export default function TelegramMiniApp() {
               <section className="tma-panel">
                 <div className="tma-title">
                   <div>
-                    <span className="tma-kicker">НИЧЕГО НЕ ТЕРЯЕТСЯ</span>
+                    <span className="tma-kicker">ВАЖНОЕ РЯДОМ</span>
                     <h2>Твой кинопульс</h2>
                   </div>
                   <button
@@ -468,6 +496,19 @@ export default function TelegramMiniApp() {
                 <p>
                   Те же уведомления, что на сайте. Прочитанное синхронизируется.
                 </p>
+                <ClearNotifications
+                  disabled={busy || !boot.notices.length}
+                  onClear={async () => {
+                    if (pending.current) return false;
+                    let ok = false;
+                    await run(async () => {
+                      await call({ action: "notices-clear", confirmed: true });
+                      await refresh();
+                      ok = true;
+                    });
+                    return ok;
+                  }}
+                />
                 {boot.notices.length ? (
                   <ul className="tma-notices">
                     {boot.notices.map((n) => (
@@ -528,6 +569,21 @@ export default function TelegramMiniApp() {
                   <>
                     <span className="tma-date">{daily.day}</span>
                     <h3>{daily.question.prompt}</h3>
+                    {daily.question.image && (
+                      <figure className="tma-quiz-frame">
+                        <Image
+                          unoptimized
+                          src={daily.question.image.url}
+                          alt={daily.question.image.alt}
+                          width={720}
+                          height={405}
+                        />
+                        <figcaption>
+                          {daily.question.image.theme} ·{" "}
+                          {daily.question.image.alt}
+                        </figcaption>
+                      </figure>
+                    )}
                     <div className="tma-options">
                       {daily.question.options.map((option, i) => (
                         <button
@@ -594,6 +650,46 @@ export default function TelegramMiniApp() {
                 </p>
                 {!duel ? (
                   <>
+                    <div className="tma-library-filters">
+                      <label>
+                        Кого пригласить
+                        <select
+                          aria-label="Друг для дуэли"
+                          value={opponent}
+                          onChange={(e) => setOpponent(e.target.value)}
+                        >
+                          <option value="">Приглашение по ссылке</option>
+                          {duelMeta?.friends.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.username}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Тема матча
+                        <select
+                          aria-label="Тема дуэли"
+                          value={topic}
+                          onChange={(e) => setTopic(e.target.value)}
+                        >
+                          <option value="mixed">Смешанный квиз</option>
+                          <option value="frames">
+                            Пять кадров из медиатеки
+                          </option>
+                          {duelMeta?.themes.map((t) => (
+                            <option key={t.name} value={`theme:${t.name}`}>
+                              {t.name} · {t.count} кадров
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <p className="tma-muted">
+                      При выборе друга появится уведомление на сайте и в боте,
+                      если у него включена доставка. Для кадров нужно минимум
+                      пять проверенных материалов.
+                    </p>
                     <button
                       type="button"
                       className="tma-primary"
@@ -601,7 +697,13 @@ export default function TelegramMiniApp() {
                       onClick={() =>
                         void run(async () => {
                           updateDuel(
-                            await call<Duel>({ action: "duel-create" }),
+                            await call<Duel>({
+                              action: "duel-create",
+                              ...(opponent
+                                ? { friendId: Number(opponent) }
+                                : {}),
+                              topic,
+                            }),
                           );
                           await refresh();
                         })
@@ -609,6 +711,38 @@ export default function TelegramMiniApp() {
                     >
                       <Swords size={18} /> Вызвать друга
                     </button>
+                    {duelMeta && (
+                      <div className="tma-recent">
+                        <h3>История матчей</h3>
+                        {duelMeta.history.length ? (
+                          duelMeta.history.map((h) => (
+                            <button
+                              key={h.id}
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () =>
+                                  updateDuel(
+                                    await call<Duel>({
+                                      action: "duel-read",
+                                      duelId: h.id,
+                                    }),
+                                  ),
+                                )
+                              }
+                            >
+                              {h.hostName} / {h.guestName || "Ждём друга"} ·{" "}
+                              {h.myScore}:{h.opponentScore} ·{" "}
+                              {h.phase === "cancelled"
+                                ? "Отменён"
+                                : "Открыть результат / матч"}
+                            </button>
+                          ))
+                        ) : (
+                          <p>Матчей пока нет.</p>
+                        )}
+                      </div>
+                    )}
                     {boot.duels.length > 0 && (
                       <div className="tma-recent">
                         <h3>Вернуться к матчу</h3>
@@ -750,6 +884,20 @@ export default function TelegramMiniApp() {
                             {duel.question && (
                               <>
                                 <h3>{duel.question.prompt}</h3>
+                                {duel.question.image && (
+                                  <figure className="tma-quiz-frame">
+                                    <Image
+                                      unoptimized
+                                      src={duel.question.image.url}
+                                      alt={duel.question.image.alt}
+                                      width={720}
+                                      height={405}
+                                    />
+                                    <figcaption>
+                                      {duel.question.image.alt}
+                                    </figcaption>
+                                  </figure>
+                                )}
                                 <div className="tma-options">
                                   {duel.question.options.map((o, i) => (
                                     <button
@@ -823,6 +971,25 @@ export default function TelegramMiniApp() {
                       >
                         Обновить матч
                       </button>
+                      {duel.phase === "finished" && duel.round >= 5 && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              updateDuel(
+                                await call<Duel>({
+                                  action: "duel-create",
+                                  rematchId: duel.id,
+                                }),
+                              );
+                              await refresh();
+                            })
+                          }
+                        >
+                          Реванш с тем же другом
+                        </button>
+                      )}
                       {["finished", "cancelled"].includes(duel.phase) && (
                         <button type="button" onClick={() => setDuel(null)}>
                           К новым дуэлям
@@ -832,6 +999,11 @@ export default function TelegramMiniApp() {
                   </>
                 )}
               </section>
+            )}
+            {tab === "library" && (
+              <Suspense fallback={<p role="status">Загружаем кино…</p>}>
+                <Library call={call} onUpdated={refresh} open={open} />
+              </Suspense>
             )}
             {tab === "arcade" && (
               <section className="tma-arcade">
@@ -878,6 +1050,36 @@ export default function TelegramMiniApp() {
               <section className="tma-panel">
                 <span className="tma-kicker">ТВОЙ РИТМ</span>
                 <h2>Без лишнего шума</h2>
+                <p>
+                  Групповой подбор подключается отдельно командой /join в каждом
+                  чате и действует 30 дней. /leave в группе или кнопка ниже
+                  отзывает согласие.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await call({
+                        action: "settings",
+                        change: { action: "leave-groups" },
+                      });
+                      setNotice(
+                        "Участие во всех групповых подборах отключено.",
+                      );
+                    })
+                  }
+                >
+                  Выйти из всех групповых подборов
+                </button>
+                {boot.user.isAdmin && (
+                  <details>
+                    <summary>Медиатека квиза · администратор</summary>
+                    <Suspense fallback={<p>Загрузка…</p>}>
+                      <MediaAdmin call={call} />
+                    </Suspense>
+                  </details>
+                )}
                 <p>
                   Общие настройки с сайтом и ботом. Личные переписки не
                   пересылаются.

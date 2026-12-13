@@ -93,6 +93,16 @@ async function discardNotices(
     sql`UPDATE mg_telegram_outbox SET status='dead',finished_at=now() WHERE user_id=${userId} AND category<>'command' AND status='pending' AND ${category ? sql`category=${category}` : sql`true`}`,
   );
 }
+async function revokeGroupConsent(tx: Queryable, userId: number) {
+  const ready = await rows<{ name: string | null }>(
+    tx,
+    sql`SELECT to_regclass('public.mg_tg_group_members') AS name`,
+  );
+  if (ready[0]?.name)
+    await tx.execute(
+      sql`DELETE FROM mg_tg_group_members WHERE user_id=${userId}`,
+    );
+}
 export async function assistantSnapshot(userId: number) {
   const c = await connection(db, userId);
   const ids = await rows<{ subject: string }>(
@@ -128,6 +138,10 @@ export async function changeAssistantSettings(
     await tx.execute(
       sql`SELECT id FROM mg_users WHERE id=${userId} FOR UPDATE`,
     );
+    if (body.action === "leave-groups") {
+      await revokeGroupConsent(tx, userId);
+      return;
+    }
     const c = await connection(tx, userId);
     if (!c || (await identity(tx, c.telegram_id)) !== userId)
       throw new RequestError(
@@ -135,6 +149,7 @@ export async function changeAssistantSettings(
         409,
       );
     if (body.action === "disconnect") {
+      await revokeGroupConsent(tx, userId);
       await tx.execute(
         sql`UPDATE mg_telegram_connections SET enabled=false,share_ratings=false,daily_quiz=false WHERE user_id=${userId}`,
       );
@@ -307,6 +322,7 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
     } else if (["/settings", "settings"].includes(command))
       reply = settingsReply(c);
     else if (command === "/stop" || command === "/disconnect") {
+      if (command === "/disconnect") await revokeGroupConsent(tx, userId);
       await tx.execute(
         sql`UPDATE mg_telegram_connections SET enabled=false,daily_quiz=CASE WHEN ${command === "/disconnect"} THEN false ELSE daily_quiz END,share_ratings=CASE WHEN ${command === "/disconnect"} THEN false ELSE share_ratings END WHERE user_id=${userId}`,
       );
@@ -456,7 +472,11 @@ export class TelegramDeliveryError extends Error {
 }
 /** Never log provider payloads, tokens, request URLs, chat IDs or message text. */
 export async function telegramCall(
-  method: "sendMessage" | "answerCallbackQuery",
+  method:
+    | "sendMessage"
+    | "answerCallbackQuery"
+    | "answerInlineQuery"
+    | "getChatMember",
   body: Record<string, unknown>,
 ) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -484,6 +504,7 @@ export async function telegramCall(
         ? Number(data.parameters.retry_after)
         : undefined,
     );
+  return data.result;
 }
 type Job = {
   id: number;
@@ -497,6 +518,14 @@ type Job = {
   quiz_day: string | null;
 };
 async function deliverable(job: Job): Promise<BotReply | null> {
+  if (job.chat_id.startsWith("-")) {
+    if (process.env.TELEGRAM_SOCIAL_ENABLED !== "true") return null;
+    const group = await rows<{ enabled: boolean }>(
+      db,
+      sql`SELECT enabled FROM mg_tg_group_chats WHERE chat_id=${job.chat_id}`,
+    );
+    return group[0]?.enabled ? job.payload : null;
+  }
   if (job.user_id !== null) {
     const c = await connection(db, job.user_id);
     if (
@@ -544,6 +573,7 @@ async function deliverable(job: Job): Promise<BotReply | null> {
     );
     if (!allowed.length) return null;
   }
+  if (job.payload) return job.payload;
   const url = notice.link && siteLink(notice.link);
   return {
     text: `${job.category === "rating" ? "🎬 Оценка друга" : "🔔 moviemovie"}\n\n${publicText(notice.message)}\n\nНастройки: /settings · Пауза: /stop`,
@@ -576,6 +606,16 @@ export async function dispatchAssistant(limit = 10) {
   await db.execute(
     sql`DELETE FROM mg_telegram_outbox WHERE finished_at<now()-interval '30 days'`,
   );
+  if (process.env.TELEGRAM_SOCIAL_ENABLED === "true") {
+    const ready = await rows<{ name: string | null }>(
+      db,
+      sql`SELECT to_regclass('public.mg_tg_group_members') AS name`,
+    );
+    if (ready[0]?.name)
+      await db.execute(
+        sql`DELETE FROM mg_tg_group_members WHERE joined_at<=now()-interval '30 days'`,
+      );
+  }
   let sent = 0,
     skipped = 0,
     retried = 0,
@@ -614,7 +654,13 @@ export async function dispatchAssistant(limit = 10) {
         db,
         sql`SELECT 1 FROM mg_telegram_connections WHERE telegram_id=${job.chat_id}`,
       );
-      if (exists.length && !slot.length) {
+      const groupSlot = job.chat_id.startsWith("-")
+        ? await rows(
+            db,
+            sql`UPDATE mg_tg_group_chats SET last_sent_at=now() WHERE chat_id=${job.chat_id} AND enabled AND (last_sent_at IS NULL OR last_sent_at<now()-interval '3 seconds') RETURNING chat_id`,
+          )
+        : null;
+      if ((exists.length && !slot.length) || (groupSlot && !groupSlot.length)) {
         await db.execute(
           sql`UPDATE mg_telegram_outbox SET status='pending',attempts=attempts-1,available_at=now()+interval '1 second',lease=null,locked_until=null WHERE id=${job.id} AND lease=${lease}`,
         );

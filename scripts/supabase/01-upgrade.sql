@@ -1178,6 +1178,86 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzzzzzzzzzzzzz-notification-inbox.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzz-notification-inbox.sql' AND checksum <> '97827ab3b809cd295fd9af83376e609d5b8b6d7bfefd4a22f039947489d70283') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzzzz-notification-inbox.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzz-notification-inbox.sql') THEN
+    EXECUTE $file_97827ab3b809cd29$
+-- Clear the shared inbox without deleting recommendation/collectible history.
+-- No old notifications are hidden or marked read by this migration.
+ALTER TABLE mg_notifications ADD COLUMN IF NOT EXISTS cleared_at timestamp;
+
+$file_97827ab3b809cd29$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzzzz-notification-inbox.sql', '97827ab3b809cd295fd9af83376e609d5b8b6d7bfefd4a22f039947489d70283');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzzzzzzzzzz-telegram-social.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzz-telegram-social.sql' AND checksum <> 'e4810b435c4b27daa88998d66eac50de74a0400df30c3e943c71c8bb7daf0084') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzzzzz-telegram-social.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzz-telegram-social.sql') THEN
+    EXECUTE $file_e4810b435c4b27da$
+-- Explicit, revocable group consent; no chat history or member names stored.
+CREATE TABLE IF NOT EXISTS mg_tg_group_chats (
+  chat_id text PRIMARY KEY CHECK(chat_id ~ '^-[1-9][0-9]{0,15}$'),
+  enabled boolean NOT NULL DEFAULT true,
+  last_sent_at timestamp,
+  last_pick_at timestamp
+);
+CREATE TABLE IF NOT EXISTS mg_tg_group_members (
+  id serial PRIMARY KEY,
+  chat_id text NOT NULL REFERENCES mg_tg_group_chats(chat_id) ON DELETE CASCADE,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  telegram_id text NOT NULL CHECK(telegram_id ~ '^[1-9][0-9]{0,15}$'),
+  joined_at timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT mg_tg_group_user UNIQUE(chat_id,user_id),
+  CONSTRAINT mg_tg_group_telegram UNIQUE(chat_id,telegram_id)
+);
+ALTER TABLE mg_tg_duels ADD COLUMN IF NOT EXISTS rematch_of text REFERENCES mg_tg_duels(id);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_tg_duel_rematch ON mg_tg_duels(rematch_of);
+-- Only explicit administrator-approved frames, never auto-imported catalogue posters.
+CREATE TABLE IF NOT EXISTS mg_tg_quiz_media (
+  id serial PRIMARY KEY,
+  movie_id integer NOT NULL REFERENCES mg_movies(id) ON DELETE CASCADE,
+  url text NOT NULL,
+  alt_text text NOT NULL,
+  rights_note text NOT NULL,
+  theme text NOT NULL DEFAULT 'Кино по кадрам',
+  enabled boolean NOT NULL DEFAULT true,
+  approved_by integer REFERENCES mg_users(id) ON DELETE SET NULL,
+  approved_at timestamp NOT NULL DEFAULT now()
+);
+ALTER TABLE mg_tg_group_chats ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_tg_group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_tg_quiz_media ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_tg_group_chats,mg_tg_group_members,mg_tg_quiz_media FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_tg_group_members_id_seq,mg_tg_quiz_media_id_seq FROM PUBLIC;
+DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=r) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_tg_group_chats,mg_tg_group_members,mg_tg_quiz_media FROM %I',r);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_tg_group_members_id_seq,mg_tg_quiz_media_id_seq FROM %I',r);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_e4810b435c4b27da$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzzzzz-telegram-social.sql', 'e4810b435c4b27daa88998d66eac50de74a0400df30c3e943c71c8bb7daf0084');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -1236,6 +1316,9 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_daily_quizzes', true),
   ('mg_tg_duel_answers', true),
   ('mg_tg_duels', true),
+  ('mg_tg_group_chats', true),
+  ('mg_tg_group_members', true),
+  ('mg_tg_quiz_media', true),
   ('mg_user_title_awards', true),
   ('mg_users', false),
   ('mg_watch_rooms', true),
@@ -1444,6 +1527,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_notifications', 'message', 'text', true, false),
   ('mg_notifications', 'link', 'text', false, false),
   ('mg_notifications', 'read', 'boolean', false, true),
+  ('mg_notifications', 'cleared_at', 'timestamp without time zone', false, false),
   ('mg_notifications', 'created_at', 'timestamp without time zone', true, true),
   ('mg_popcorn_ledger', 'id', 'integer', true, true),
   ('mg_popcorn_ledger', 'user_id', 'integer', true, false),
@@ -1554,6 +1638,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_duel_answers', 'correct', 'boolean', true, false),
   ('mg_tg_duel_answers', 'elapsed_ms', 'integer', true, false),
   ('mg_tg_duels', 'id', 'text', true, false),
+  ('mg_tg_duels', 'rematch_of', 'text', false, false),
   ('mg_tg_duels', 'host_id', 'integer', true, false),
   ('mg_tg_duels', 'guest_id', 'integer', false, false),
   ('mg_tg_duels', 'questions', 'jsonb', true, false),
@@ -1563,6 +1648,24 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_duels', 'starts_at', 'timestamp without time zone', false, false),
   ('mg_tg_duels', 'created_at', 'timestamp without time zone', true, true),
   ('mg_tg_duels', 'expires_at', 'timestamp without time zone', true, true),
+  ('mg_tg_group_chats', 'chat_id', 'text', true, false),
+  ('mg_tg_group_chats', 'enabled', 'boolean', true, true),
+  ('mg_tg_group_chats', 'last_sent_at', 'timestamp without time zone', false, false),
+  ('mg_tg_group_chats', 'last_pick_at', 'timestamp without time zone', false, false),
+  ('mg_tg_group_members', 'id', 'integer', true, true),
+  ('mg_tg_group_members', 'chat_id', 'text', true, false),
+  ('mg_tg_group_members', 'user_id', 'integer', true, false),
+  ('mg_tg_group_members', 'telegram_id', 'text', true, false),
+  ('mg_tg_group_members', 'joined_at', 'timestamp without time zone', true, true),
+  ('mg_tg_quiz_media', 'id', 'integer', true, true),
+  ('mg_tg_quiz_media', 'movie_id', 'integer', true, false),
+  ('mg_tg_quiz_media', 'url', 'text', true, false),
+  ('mg_tg_quiz_media', 'alt_text', 'text', true, false),
+  ('mg_tg_quiz_media', 'rights_note', 'text', true, false),
+  ('mg_tg_quiz_media', 'theme', 'text', true, true),
+  ('mg_tg_quiz_media', 'enabled', 'boolean', true, true),
+  ('mg_tg_quiz_media', 'approved_by', 'integer', false, false),
+  ('mg_tg_quiz_media', 'approved_at', 'timestamp without time zone', true, true),
   ('mg_user_title_awards', 'id', 'integer', true, true),
   ('mg_user_title_awards', 'user_id', 'integer', true, false),
   ('mg_user_title_awards', 'title_id', 'text', true, false),
@@ -1663,6 +1766,9 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_daily_attempts', 'mg_tg_daily_once', 'user_id,day', true),
   ('mg_tg_duel_answers', 'mg_tg_duel_answer_once', 'duel_id,user_id,round', true),
   ('mg_tg_duels', 'mg_tg_duel_host_date', 'host_id,created_at', false),
+  ('mg_tg_duels', 'mg_tg_duel_rematch', 'rematch_of', true),
+  ('mg_tg_group_members', 'mg_tg_group_user', 'chat_id,user_id', true),
+  ('mg_tg_group_members', 'mg_tg_group_telegram', 'chat_id,telegram_id', true),
   ('mg_user_title_awards', 'mg_user_title_unique', 'user_id,title_id', true),
   ('mg_watch_rooms', 'mg_watch_room_choice_host', 'host_id,choice_expires_at', false),
   ('mg_watches', 'mg_watch_user_movie', 'user_id,movie_id', false),
@@ -1783,8 +1889,16 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_duel_answers', 'f', 'duel_id', 'mg_tg_duels', 'id', 'c'),
   ('mg_tg_duel_answers', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_tg_duels', 'p', 'id', '', '', ''),
+  ('mg_tg_duels', 'f', 'rematch_of', 'mg_tg_duels', 'id', 'a'),
   ('mg_tg_duels', 'f', 'host_id', 'mg_users', 'id', 'c'),
   ('mg_tg_duels', 'f', 'guest_id', 'mg_users', 'id', 'c'),
+  ('mg_tg_group_chats', 'p', 'chat_id', '', '', ''),
+  ('mg_tg_group_members', 'p', 'id', '', '', ''),
+  ('mg_tg_group_members', 'f', 'chat_id', 'mg_tg_group_chats', 'chat_id', 'c'),
+  ('mg_tg_group_members', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_tg_quiz_media', 'p', 'id', '', '', ''),
+  ('mg_tg_quiz_media', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
+  ('mg_tg_quiz_media', 'f', 'approved_by', 'mg_users', 'id', 'n'),
   ('mg_user_title_awards', 'p', 'id', '', '', ''),
   ('mg_user_title_awards', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_users', 'p', 'id', '', '', ''),

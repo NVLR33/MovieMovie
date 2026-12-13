@@ -92,7 +92,7 @@
 }
 .tma-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 18px 0 24px;
 }
@@ -369,4 +369,107 @@
   .tma-tabs button {
     font-size: 9px;
   }
+}
+
+.tma-library-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tma-library label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.tma-library input,
+.tma-library select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid var(--border-hi);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface2);
+}
+.tma-film-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.tma-film-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  padding: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+.tma-film-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.tma-film-grid span,
+.tma-film-grid small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.tma-film-detail img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 18px 0;
+  border-radius: 12px;
+}
+@media (max-width: 480px) {
+  .tma-film-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tma-library-filters {
+    grid-template-columns: 1fr;
+  }
+}
+.tma-quiz-frame {
+  margin: 16px 0;
+}
+.tma-quiz-frame img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.tma-quiz-frame figcaption {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tma-app label:has(select) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.tma-app select {
+  max-width: 100%;
+  min-width: 0;
+}
+.tma-media-admin form {
+  display: grid;
+  gap: 12px;
+}
+.tma-media-admin label {
+  display: grid;
+  gap: 6px;
+}
+.tma-media-admin input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border-hi);
+  border-radius: 10px;
 }

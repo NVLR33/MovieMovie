@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import ClearNotifications from "@/components/notifications/clear-notifications";
 import { createPortal } from "react-dom";
 import {
   Bell,
@@ -358,6 +359,11 @@ function NotificationCenter({
         </p>
       )}
       <div className="notice-scroll" aria-busy={busy}>
+        <ClearNotifications
+          disabled={!notices.length || busy}
+          en={en}
+          onClear={() => mutate({ action: "notifyClear", confirmed: true })}
+        />
         {shown.length ? (
           <ul className="notice-list">
             {shown.map((n, index) => {
