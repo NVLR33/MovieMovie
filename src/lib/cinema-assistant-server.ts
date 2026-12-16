@@ -76,7 +76,7 @@ export async function askCinemaAssistant(
   // Request-local public fields only. No identities, reviews or private data from other people.
   const films = await rows<AssistantFilm>(
     tx,
-    sql`SELECT id,title,original_title AS "originalTitle",genre,category,duration,year,poster FROM mg_movies ORDER BY id`,
+    sql`SELECT id,title,original_title AS "originalTitle",description,genre,category,duration,year,poster FROM mg_movies ORDER BY id`,
   );
   let library: AssistantLibrary | null = null;
   if (userId) {
@@ -116,7 +116,7 @@ export async function askCinemaAssistant(
     );
   if (plan.kind === "recommend")
     warnings.push(
-      "Это подбор по жанрам, длительности и твоим оценкам, не нейросеть. Другие условия, например сюжет или настроение, могут быть не учтены.",
+      "Это поиск по словам в названиях и описаниях, жанрам, длительности и твоей библиотеке, не нейросеть. Совпадение слов не гарантирует точного соответствия сюжету или настроению.",
     );
   const result: CinemaAssistantResult = {
     kind: plan.kind,
@@ -128,7 +128,7 @@ export async function askCinemaAssistant(
           : "Нашёл возможные совпадения. Проверь год и название."
       : plan.savedOnly || plan.unwatched
         ? "Нет совпадений в доступной личной выборке. Попробуй убрать часть условий."
-        : "Не нашёл совпадений. Попробуй точное название или упрости запрос.",
+        : "Не нашёл совпадений в каталоге по распознанным условиям. Попробуй название или другую тему, например «фильмы о космосе».",
     warnings,
     actionsAvailable: ready && !!userId,
     matches: matches.map((m) => ({ ...m, actions: [] })),

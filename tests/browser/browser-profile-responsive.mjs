@@ -490,6 +490,9 @@ try {
   await audit?.finish(error);
   throw error;
 } finally {
+  // Let delayed original requests finish before closing their context.
+  for (const context of browser.contexts())
+    await context.unrouteAll({ behavior: 'wait' });
   await browser.close();
   if (users.length) {
     await db.query(

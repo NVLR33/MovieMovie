@@ -77,7 +77,7 @@ try {
   const title = `Помощник ${Date.now()}`;
   const film = (
     await q(
-      "INSERT INTO mg_movies(title,description,category,genre,year,duration,poster)VALUES($1,'Isolated helper fixture','Фильм','Фантастика, Драма',2024,110,'/brand/moviemovie-logo.png')RETURNING id",
+      "INSERT INTO mg_movies(title,description,category,genre,year,duration,poster)VALUES($1,'Космический корабль исследует орбиту планеты. Isolated helper fixture','Фильм','Фантастика, Драма',2024,110,'/brand/moviemovie-logo.png')RETURNING id",
       [title],
     )
   )[0];
@@ -102,6 +102,12 @@ try {
     assert.equal((await reply).status(), 200);
     await card.locator(".ca-results article").first().waitFor();
   };
+  await ask("фильмы о космосе");
+  await card.getByRole("button", { name: title, exact: true }).waitFor();
+  await card
+    .getByText(/Тема «космосе»/)
+    .first()
+    .waitFor();
   await ask("Подбери три фильма из моего «Буду смотреть»");
   assert.equal(await card.locator(".ca-results article").count(), 1);
   await card.getByRole("button", { name: title, exact: true }).waitFor();

@@ -60,19 +60,13 @@ test('session latency is opt-in, bounded and never substitutes fixture data', as
   }
   process.env.AUDIT_SESSION_DELAY_MS = '1';
   await delaySessionSnapshots(context);
-  const response = { actual: 'authenticated server snapshot' };
   const calls: string[] = [];
   await handler!({
-    fetch: async () => {
-      calls.push('fetch');
-      return response;
-    },
-    fulfill: async (options: { response: unknown }) => {
-      calls.push('fulfill');
-      assert.equal(options.response, response);
+    continue: async () => {
+      calls.push('continue original browser request');
     },
   });
-  assert.deepEqual(calls, ['fetch', 'fulfill']);
+  assert.deepEqual(calls, ['continue original browser request']);
 });
 
 test('failed browser audit preserves stage, bounded evidence and trace despite screenshot/HTML failure', async (t) => {
@@ -161,6 +155,16 @@ test('successful audit discards the trace rather than writing failure artifacts'
     readFile(resolve(root, 'mm-browser-artifacts/success/failure.json')),
     { code: 'ENOENT' },
   );
+});
+
+test('responsive fixture only reads existing production stylesheets', () => {
+  const source = readFileSync('tests/browser/responsive-ui.mjs', 'utf8');
+  const styles = [...source.matchAll(/fs\.readFileSync\('(src\/[^']+\.css)'/g)]
+    .map((match) => match[1]);
+  assert(styles.includes('src/components/catalog/cinema-roulette.css'));
+  assert(styles.includes('src/components/movie/material-cover.css'));
+  for (const path of styles)
+    assert.doesNotThrow(() => readFileSync(path), `Missing fixture CSS: ${path}`);
 });
 
 // Execute the actual workflow function with a synthetic npm command. This checks
