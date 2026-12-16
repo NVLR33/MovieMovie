@@ -92,6 +92,7 @@ test("scheduler uses POST/Bearer without redirects; logs only counters or a reda
     deferred: 3,
     queued: 1,
     dailyStatus: "ok",
+    retentionQueued: 0,
   });
   noSecrets(r.stdout + r.stderr);
   const bad = run(

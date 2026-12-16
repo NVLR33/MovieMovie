@@ -1,3 +1,4 @@
+import { queueRetention } from "@/lib/telegram-retention-server";
 import { queueDailyQuizzes } from "@/lib/telegram-quiz-server";
 import { NextResponse } from "next/server";
 import { secretMatches } from "@/lib/telegram-assistant";
@@ -27,8 +28,24 @@ export async function POST(req: Request) {
       dailyStatus = "unavailable";
       console.error("[TELEGRAM] Daily quiz enqueue unavailable");
     }
+    let retentionQueued = 0,
+      retentionStatus = "disabled";
+    try {
+      const result = await queueRetention();
+      retentionQueued = result.queued;
+      retentionStatus = result.status;
+    } catch {
+      retentionStatus = "unavailable";
+      console.error("[TELEGRAM] Retention enqueue unavailable");
+    }
     return NextResponse.json(
-      { ...(await dispatchAssistant(20)), queued, dailyStatus },
+      {
+        ...(await dispatchAssistant(20)),
+        queued,
+        dailyStatus,
+        retentionQueued,
+        retentionStatus,
+      },
       {
         headers: { "Cache-Control": "no-store" },
       },

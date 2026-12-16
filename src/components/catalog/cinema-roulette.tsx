@@ -335,6 +335,7 @@ export function RouletteExperience({
   ]);
   return (
     <section
+      id="cinema-roulette"
       className="cinematic-roulette"
       data-source={mode}
       aria-label={en ? 'Cinema roulette' : 'Кинорулетка'}

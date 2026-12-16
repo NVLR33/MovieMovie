@@ -1,12 +1,15 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Check, Eye, Heart, MessageCircle, Pencil, Send, Trash2 } from 'lucide-react';
 import type { Comment, User } from '../app/app-types';
 import Avatar from '../shared/avatar';
 import SectionTitle from '../shared/section-title';
 import { ReviewDrawer } from '../shared/cinema-interactions';
 import UserTitleBadge from '../profile/user-title-badge';
+
+const subscribeHydration = () => () => {};
 
 /** Owns the draft outside the drawer portal so closing/reopening preserves it.
  * The parent title's identity key resets this component when the movie changes. */
@@ -27,7 +30,22 @@ export default function MovieComments({
   action: (payload: Record<string, unknown>, success?: string) => Promise<boolean>;
   requireAuth: (callback: () => void) => void;
 }) {
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  const target = useSearchParams()?.get('comment');
   const submittingComment = useRef(false);
+  const focusedTarget = useRef('');
+  useEffect(() => {
+    if (!open || !hydrated) { focusedTarget.current = ''; return; }
+    if (!target || !/^\d+$/.test(target) || focusedTarget.current === target) return;
+    // Wait for the portal's modal to open before scrolling/focusing inside it.
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(`comment-${target}`);
+      element?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      element?.focus({ preventScroll: true });
+      if (element) focusedTarget.current = target;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, hydrated, target, comments]);
   const [comment, setComment] = useState('');
   const [commentSpoiler, setCommentSpoiler] = useState(false);
   const [reply, setReply] = useState<number | null>(null);
@@ -53,7 +71,7 @@ export default function MovieComments({
   };
 
   return (
-    <ReviewDrawer open={open} close={close}>
+    <ReviewDrawer open={open && hydrated} close={close}>
       <div className="discussion">
         <SectionTitle kicker="ДЕЛИСЬ ВПЕЧАТЛЕНИЯМИ" title={`Обсуждение · ${comments.length}`} />
         <div className="comment-compose">
@@ -247,7 +265,7 @@ export function CommentRow({
   };
 
   return (
-    <div className="comment-row">
+    <div className="comment-row" id={`comment-${c.id}`} tabIndex={-1}>
       <Avatar name={c.author?.username || 'User'} src={c.author?.avatar} size={40} />
 
       <div className="comment-content">

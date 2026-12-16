@@ -192,6 +192,8 @@ jobs:
       - run: npm run test:notifications
       - run: npm run test:telegram
       - run: npm run test:telegram:expansion
+      - run: npm run test:telegram:retention
+      - run: npm run test:cinema-assistant
       - run: npm run build
       - name: Install isolated browser transport
         run: npm install --prefix "$RUNNER_TEMP/mm-audit-tools" @electric-sql/pglite-socket@0.2.20 playwright-core@1.65.1 @sparticuz/chromium@153.0.0
@@ -209,6 +211,7 @@ jobs:
           node tests/support/wait-for-audit.mjs
           npm run test:telegram:browser
           npm run test:telegram-mini:browser
+          npm run test:cinema-assistant:browser
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

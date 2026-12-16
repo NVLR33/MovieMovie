@@ -1,3 +1,4 @@
+import '../components/catalog/cinema-assistant.css';
 import '@/components/profile/telegram-assistant.css';
 import { analyticsSiteOrigin } from '@/lib/analytics';
 import SiteAnalytics from '@/components/analytics/site-analytics';

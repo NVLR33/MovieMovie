@@ -132,3 +132,12 @@ test('title and discussion modules do not import the application shell or the fu
   assert.match(page, /key=\{props\.film\.id\}/);
   assert.doesNotMatch(page, /reviewsOpen\s*&&\s*<MovieComments/);
 });
+
+
+test('a deep-linked open discussion defers its document portal until hydration', () => {
+  const html = renderToStaticMarkup(createElement(MovieComments, {
+    open: true, close() {}, movieId: 1, comments: [comment], user: null,
+    action: async () => { throw Error('No write on SSR'); }, requireAuth() {},
+  }));
+  assert.equal(html, '');
+});

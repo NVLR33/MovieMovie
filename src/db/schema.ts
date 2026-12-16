@@ -451,3 +451,29 @@ export const telegramGroupMembers = pgTable('mg_tg_group_members', {
 export const telegramQuizMedia = pgTable('mg_tg_quiz_media', {
   id:serial('id').primaryKey(),movieId:integer('movie_id').notNull().references(()=>movies.id,{onDelete:'cascade'}),url:text('url').notNull(),altText:text('alt_text').notNull(),rightsNote:text('rights_note').notNull(),theme:text('theme').notNull().default('Кино по кадрам'),enabled:boolean('enabled').notNull().default(true),approvedBy:integer('approved_by').references(()=>users.id,{onDelete:'set null'}),approvedAt:timestamp('approved_at').notNull().defaultNow(),
 }).enableRLS();
+
+// [DB:RETENTION] Optional private consents, truthful rating dates and anti-spam reservations.
+export const telegramRetentionPreferences = pgTable('mg_tg_retention_preferences', {
+  userId: integer('user_id').primaryKey().references(() => users.id, {onDelete:'cascade'}),
+  streak: boolean('streak').notNull().default(false), anniversary: boolean('anniversary').notNull().default(false),
+  social: boolean('social').notNull().default(false), shareReviews: boolean('share_reviews').notNull().default(false),
+  socialSince: timestamp('social_since').notNull().defaultNow(), shareReviewsSince: timestamp('share_reviews_since').notNull().defaultNow(),
+  lastCheckedAt: timestamp('last_checked_at'),
+}).enableRLS();
+export const ratingMoments = pgTable('mg_rating_moments', {
+  ratingId: integer('rating_id').primaryKey().references(() => ratings.id,{onDelete:'cascade'}), perfectAt: timestamp('perfect_at'),
+},t=>[index('mg_rating_moments_date').on(t.perfectAt)]).enableRLS();
+export const telegramRetentionEvents = pgTable('mg_tg_retention_events', {
+  id: serial('id').primaryKey(), userId: integer('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  outboxId: integer('outbox_id').notNull().references(()=>telegramOutbox.id,{onDelete:'cascade'}),
+  kind: text('kind').notNull(), sourceKey: text('source_key').notNull(), localDay: text('local_day').notNull(),
+  expiresAt: timestamp('expires_at').notNull(), createdAt: timestamp('created_at').notNull().defaultNow(),
+},t=>[uniqueIndex('mg_tg_retention_day').on(t.userId,t.localDay),uniqueIndex('mg_tg_retention_source').on(t.userId,t.sourceKey),uniqueIndex('mg_tg_retention_outbox').on(t.outboxId),index('mg_tg_retention_user_date').on(t.userId,t.createdAt)]).enableRLS();
+
+// [DB:ASSISTANT] Short-lived owner-bound, one-shot confirmations; no model credentials.
+export const cinemaAssistantDrafts = pgTable('mg_cinema_assistant_drafts', {
+  id: text('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id, {onDelete:'cascade'}),
+  movieId: integer('movie_id').notNull().references(() => movies.id, {onDelete:'cascade'}),
+  action: text('action').notNull(), payload: jsonb('payload'), status: text('status').notNull().default('pending'),
+  createdAt: timestamp('created_at').notNull().default(sql`timezone('UTC',now())`), expiresAt: timestamp('expires_at').notNull(),
+}, t=>[index('mg_cinema_assistant_owner_date').on(t.userId,t.createdAt), index('mg_cinema_assistant_expiry').on(t.expiresAt)]).enableRLS();

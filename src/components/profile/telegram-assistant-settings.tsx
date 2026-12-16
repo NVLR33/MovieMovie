@@ -3,6 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, Check, ExternalLink, RefreshCw, Send } from "lucide-react";
 
 type Snapshot = {
+  retentionAvailable: boolean;
+  streakReminder: boolean;
+  ratingAnniversary: boolean;
+  socialDiscovery: boolean;
+  shareReviews: boolean;
   miniAppUrl: string | null;
   dailyQuiz: boolean;
   available: boolean;
@@ -151,6 +156,12 @@ export default function TelegramAssistantSettings() {
           {data.connected && (
             <fieldset disabled={busy || !data.available}>
               <legend>Что разрешить ассистенту</legend>
+              <p>
+                Умные напоминания — отдельная подписка: максимум одно в день и
+                три за семь дней, только с 09:00 до 22:00 по часовому поясу
+                квиза. Эти лимиты не относятся к ответам на команды и другим
+                подпискам.
+              </p>
               {(
                 [
                   [
@@ -168,6 +179,30 @@ export default function TelegramAssistantSettings() {
                     "Присылать новые оценки друзей",
                     "Только принятые друзья, которые разрешили делиться оценками.",
                   ],
+                  ...(data.retentionAvailable
+                    ? [
+                        [
+                          "streakReminder",
+                          "Напоминать о стрике просмотров",
+                          "Реальные дни просмотров UTC. Оценка или клик стрик не продлевают.",
+                        ],
+                        [
+                          "ratingAnniversary",
+                          "Годовщины моих 10/10",
+                          "Только известные даты оценок: старым оценкам даты не приписываем.",
+                        ],
+                        [
+                          "socialDiscovery",
+                          "Комментарии друзей с близкими оценками",
+                          "От 10 общих оценок, сходство от 85%. Только после согласия обоих.",
+                        ],
+                        [
+                          "shareReviews",
+                          "Разрешить друзьям пуши о моих новых комментариях",
+                          "Сравнение оценок и ссылка, без текста комментария/спойлеров. Также нужно разрешить делиться оценками.",
+                        ],
+                      ] as const
+                    : []),
                   [
                     "shareRatings",
                     "Делиться моими новыми оценками с друзьями",
