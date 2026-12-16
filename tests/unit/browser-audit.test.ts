@@ -157,6 +157,16 @@ test('successful audit discards the trace rather than writing failure artifacts'
   );
 });
 
+test('responsive fixture only reads existing production stylesheets', () => {
+  const source = readFileSync('tests/browser/responsive-ui.mjs', 'utf8');
+  const styles = [...source.matchAll(/fs\.readFileSync\('(src\/[^']+\.css)'/g)]
+    .map((match) => match[1]);
+  assert(styles.includes('src/components/catalog/cinema-roulette.css'));
+  assert(styles.includes('src/components/movie/material-cover.css'));
+  for (const path of styles)
+    assert.doesNotThrow(() => readFileSync(path), `Missing fixture CSS: ${path}`);
+});
+
 // Execute the actual workflow function with a synthetic npm command. This checks
 // pipefail, annotation escaping and exit propagation without contacting GitHub.
 const workflow = readFileSync('.github/workflows/quality.yml', 'utf8');
