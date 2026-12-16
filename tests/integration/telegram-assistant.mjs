@@ -1078,6 +1078,28 @@ try {
   await mini({ action: "bootstrap" }, ta, 503);
   process.env.TELEGRAM_MINI_APP_ENABLED = "true";
   checks++;
+  // Retired text assistant cannot execute old proposals; ordinary title search remains.
+  const retired = await make("Retired", "404");
+  await handle(404, "/start");
+  await q("insert into mg_cinema_assistant_drafts(id,user_id,movie_id,action,payload,expires_at) values($1,$2,$3,'watch','{}',now()+interval '10 minutes')", ['f'.repeat(32), retired, film]);
+  const retiredBefore = await one("select xp,(select count(*) from mg_watches where user_id=$1) watches,(select count(*) from mg_ratings where user_id=$1) ratings,(select count(*) from mg_bookmarks where user_id=$1) bookmarks,(select count(*) from mg_comments where user_id=$1) comments from mg_users where id=$1", [retired]);
+  for (const text of ['/assist Дюна', '/assistant Дюна', 'cin:confirm:' + 'f'.repeat(32)]) {
+    await handle(404, text, text.startsWith('cin:'));
+    assert.match((await latest(404)).text, /отключён/);
+  }
+  const retiredWebhook = await api.webhook(req('/api/telegram/webhook', {
+    update_id: seq++,
+    callback_query: { id: 'retired-confirm', from: { id: 404, is_bot: false }, data: 'cin:confirm:' + 'f'.repeat(32), message: { message_id: 1, date: Math.floor(Date.now()/1000), chat: { id: 404, type: 'private' } } },
+  }, { 'x-telegram-bot-api-secret-token': process.env.TELEGRAM_WEBHOOK_SECRET }));
+  assert.equal(retiredWebhook.status, 200);
+  assert.match((await latest(404)).text, /отключён/);
+  await handle(404, 'Дюна');
+  assert.match((await latest(404)).text, /Дюна/);
+  await handle(404, 'Посмотрел Дюну, 9 из 10');
+  assert.equal((await latest(404)).reply_markup?.inline_keyboard?.some(row => row.some(button => button.callback_data?.startsWith('cin:')) ) ?? false, false);
+  assert.deepEqual(await one("select xp,(select count(*) from mg_watches where user_id=$1) watches,(select count(*) from mg_ratings where user_id=$1) ratings,(select count(*) from mg_bookmarks where user_id=$1) bookmarks,(select count(*) from mg_comments where user_id=$1) comments from mg_users where id=$1", [retired]), retiredBefore);
+  assert.equal((await one('select status from mg_cinema_assistant_drafts where id=$1', ['f'.repeat(32)])).status, 'pending');
+  checks++;
   console.log(
     `PASS Telegram assistant (${checks} groups): repeatable migration/schema audit/RLS, identity/consent, search/save/list/random, literal search and no XP, transactional notice/rating queues, privacy revocation, read suppression, safe links, 429 retry/403 pause, CSRF/schema, disconnect/identity changes/suspension, real webhook dedupe/flood limit, rollback-safe removal, concurrent claims/lease recovery/poison/expiry, category-specific cancellation/ambiguous identity; Mini App HMAC/scoped auth/revocation/CSRF, shared daily reward exactly once, timed daily consent, five-round friend duel with authoritative clock/membership/replay/rate/expiry. Telegram HTTP mocked; no external messages or production writes.`,
   );

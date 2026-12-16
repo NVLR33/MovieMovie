@@ -1,5 +1,5 @@
 import { isDatabaseId } from '@/lib/request-validation';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { DEFAULT_SITE_URL } from '@/lib/brand';
 import { resolveSiteRoute } from '@/lib/site-routes';
 import type { Metadata } from 'next';
@@ -23,7 +23,6 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
-  if (slug?.[0] === 'assistant') return {title:'Кинопомощник | moviemovie',description:'Поиск, подборки и черновики впечатлений из каталога moviemovie. Сохранение только с подтверждением.'};
 
   if (slug?.[0] === 'welcome') return { title: 'Знакомство с moviemovie — кино как маленькое приключение', description: 'Идея moviemovie, интерактивное знакомство и ненавязчивый путеводитель. Открытия, кинодневник, достижения и люди, с которыми есть что обсудить.', alternates: { canonical: `${SITE_URL}/welcome` } };
   if (slug?.[0] === 'discover') return { title: 'Открывай кино | moviemovie', description: 'Истории на вечер, подборки и открытия из каталога moviemovie.', alternates: { canonical: `${SITE_URL}/discover` } };
@@ -125,6 +124,7 @@ export async function generateMetadata({
 // [PAGE:ROUTES] Direct links to catalog, profiles, games, and film details.
 export default async function RoutedPage({ params }: PageProps) {
   const { slug } = await params;
+  if (slug.length === 1 && slug[0] === 'assistant') redirect('/catalog');
   const route = resolveSiteRoute('/' + slug.join('/'));
   if (!route) notFound();
   if (route.page === 'viewuser' || route.page === 'compare') {

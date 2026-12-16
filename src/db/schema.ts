@@ -470,7 +470,7 @@ export const telegramRetentionEvents = pgTable('mg_tg_retention_events', {
   expiresAt: timestamp('expires_at').notNull(), createdAt: timestamp('created_at').notNull().defaultNow(),
 },t=>[uniqueIndex('mg_tg_retention_day').on(t.userId,t.localDay),uniqueIndex('mg_tg_retention_source').on(t.userId,t.sourceKey),uniqueIndex('mg_tg_retention_outbox').on(t.outboxId),index('mg_tg_retention_user_date').on(t.userId,t.createdAt)]).enableRLS();
 
-// [DB:ASSISTANT] Short-lived owner-bound, one-shot confirmations; no model credentials.
+// [DB:ASSISTANT] Legacy retired assistant table: retained for migration compatibility only.
 export const cinemaAssistantDrafts = pgTable('mg_cinema_assistant_drafts', {
   id: text('id').primaryKey(), userId: integer('user_id').notNull().references(() => users.id, {onDelete:'cascade'}),
   movieId: integer('movie_id').notNull().references(() => movies.id, {onDelete:'cascade'}),

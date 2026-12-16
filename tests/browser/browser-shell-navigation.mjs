@@ -42,7 +42,6 @@ try {
   const guestDestinations = [
     "/",
     "/catalog",
-    "/assistant",
     "/showtimes",
     "/top",
     "/world",
@@ -68,7 +67,7 @@ try {
         .evaluateAll((links) => links.map((link) => link.getAttribute("href")))
     ).sort(),
     [...guestDestinations].sort(),
-    "Every public/personal destination, including the cinema assistant, remains available exactly once for a guest",
+    "Every remaining public/personal destination is available exactly once for a guest",
   );
   assert.equal(await dialog.locator('a[href="/admin"]').count(), 0);
   for (let i = 0; i < guestDestinations.length + 3; i++) {

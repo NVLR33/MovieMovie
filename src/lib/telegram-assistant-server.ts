@@ -1,4 +1,3 @@
-import { askCinemaAssistant, cinemaAssistantBotReply } from "./cinema-assistant-server";
 import {
   retentionSnapshot,
   changeRetentionPreference,
@@ -498,13 +497,9 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
           [{ text: "Весь список на сайте", url: siteLink("/watchlist")! }],
         ],
       };
-    } else if (command === '/assist' || command === '/assistant' || (!u.callbackId && !command.startsWith('/') && /^(?:я\s+)?(?:посмотрел|оценил|оцени\s|поставь\s|отложи\s|сохрани\s|добавь\s|подбери|посоветуй|найди\s)|фантаст|комеди|триллер|до двух часов|буду смотреть|что посмотреть/iu.test(u.text))) {
-      try {
-        const text = u.text.replace(/^\/(?:assist|assistant)(?:@[A-Za-z0-9_]+)?\s*/iu,'');
-        reply = cinemaAssistantBotReply(await askCinemaAssistant(tx,userId,text));
-      } catch {
-        reply = {text:'Не удалось разобрать запрос или подготовить черновик. Попробуй: «Триллер до 120 минут, не смотрел» или «Посмотрел Интерстеллар, 9 из 10». Обычный поиск — пришли только название.'};
-      }
+    } else if (command === '/assist' || command === '/assistant' || (u.callbackId && /^cin:confirm:/.test(u.text))) {
+      // Old messages may still contain proposal buttons. Never execute retired drafts.
+      reply = { text: 'Текстовый кинопомощник отключён. Пришли только название фильма для обычного поиска или открой каталог на сайте.', reply_markup: { inline_keyboard: [[{ text: 'Каталог', url: siteLink('/catalog')! }]] } };
     } else if (command === "/help") reply = { text: ASSISTANT_HELP };
     else if (u.callbackId || command.startsWith("/"))
       reply = {
