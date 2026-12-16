@@ -1,3 +1,4 @@
+import { waitForAppReady } from '../support/browser-audit-support.mjs';
 import { assertMaterialCovers } from '../support/material-cover-contract.mjs';
 // Browser smoke against a real production Next server, not the React/network fixture.
 import assert from 'node:assert/strict';
@@ -26,7 +27,7 @@ try{
  page.on('pageerror',error=>errors.push(error.message));
  page.on('console',message=>{if(message.type()==='error'&&/hydration|Minified React error|TypeError|ReferenceError/i.test(message.text()))errors.push(message.text())});
  page.on('response',response=>{if(response.url().startsWith(base)&&response.status()>=500)failures.push(`${response.status()} ${response.url()}`)});
- const open=async path=>{const response=await page.goto(base+path);assert.equal(response.status(),200,path);await page.waitForTimeout(450);if(await page.locator('[data-material-cover]').count())await assertMaterialCovers(page)};
+ const open=async path=>{const response=await page.goto(base+path);assert.equal(response.status(),200,path);await waitForAppReady(page);if(await page.locator('[data-material-cover]').count())await assertMaterialCovers(page)};
  const pages=['/','/welcome','/discover','/catalog','/world','/top','/profile','/watchlist','/favorites','/leaderboard','/achievements','/challenges','/games','/friends','/wrapped','/collab','/watchroom','/chat','/admin','/about-admin','/movie/1','/movie/2',`/user/${me.id}`,`/compare/${me.id}`,'/room/ABC123?movie=2'];
  for(const path of pages){await open(path);assert((await page.locator('main').innerText()).trim().length>0,'Empty route '+path);
   if(path==='/') {
@@ -65,7 +66,7 @@ try{
  await open('/catalog?studio=Studio%20B&year=2020');assert(await page.locator('#catalog-precise-filters').isVisible());await check(find(f=>f.year===2020&&(f.studio||'').includes('Studio B')));
  await open('/catalog');for(const mood of ['Порадовал','Растрогал','Встревожил','Удивил','Вдохновил','Успокоил','Напугал','Оставил равнодушным']){const button=page.getByRole('button',{name:mood,exact:true});await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true')}
  for(const metric of ['rating','views','favorites']){await open(`/top?metric=${metric}&limit=100`);assert.equal(await page.locator('.material-metrics button[aria-pressed=true]').count(),1)}
- await open('/top');for(const label of ['Все','Фильм','Сериал','Мультфильм','Мультсериал','Аниме-сериал','Аниме-фильм']){const button=page.locator('.material-categories').getByRole('button',{name:label,exact:true});await button.click();await page.waitForTimeout(100);assert.equal(await button.getAttribute('aria-pressed'),'true')}
+ await open('/top');for(const label of ['Все','Фильм','Сериал','Мультфильм','Мультсериал','Аниме-сериал','Аниме-фильм']){const button=page.locator('.material-categories').getByRole('button',{name:label,exact:true});await button.click();await page.locator('.material-categories').getByRole('button',{name:label,exact:true,pressed:true}).waitFor();assert.equal(await button.getAttribute('aria-pressed'),'true')}
  await open('/leaderboard');assert.equal(await page.locator('.leader-controls,.leader-filters').count(),0);assert.equal(await page.locator('.leaderboard-rank-list .rank-row').count(),Math.min(100,snapshot.leaderboard.length));assert.deepEqual(await page.locator('.leaderboard-rank-list .rank-row').evaluateAll(rows=>rows.map(row=>Number(row.dataset.rank))),Array.from({length:Math.min(100,snapshot.leaderboard.length)},(_,i)=>i+1))
  await open('/world');await page.getByLabel('Выбранная страна',{exact:true}).selectOption('RU');assert.equal(await page.locator('.world-film').count(),1);await page.getByRole('button',{name:'Мои открытия',exact:true}).click();assert.equal(await page.locator('.world-film').count(),1);await page.getByRole('button',{name:'Карта каталога',exact:true}).click();await page.getByLabel('Выбранная страна',{exact:true}).selectOption('');await page.getByLabel('Ещё не смотрел',{exact:true}).check();assert.equal(await page.locator('.world-film').count(),snapshot.films.length-1);
  await open('/movie/1');await page.getByRole('button',{name:/(?:Открыть|Написать) комментарий|Открыть комментарии/}).click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('dialog').count(),0);
