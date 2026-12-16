@@ -165,3 +165,162 @@ test("common title prefixes and quoted watchlist destination are not title words
     3,
   );
 });
+
+const thematicFilms: AssistantFilm[] = [
+  {
+    id: 11,
+    title: "Дальний путь",
+    description:
+      "Космический корабль отправляется в экспедицию на орбиту далёкой планеты.",
+    genre: "Фантастика, Драма",
+    category: "Фильм",
+    duration: 110,
+    year: 2024,
+  },
+  {
+    id: 12,
+    title: "Пилот",
+    description: "Астронавт возвращается домой после долгой миссии.",
+    genre: "Драма",
+    category: "Фильм",
+    duration: 95,
+    year: 2023,
+  },
+  {
+    id: 13,
+    title: "Другая фантастика",
+    description: "Робот живёт в небольшом земном городе.",
+    genre: "Фантастика",
+    category: "Фильм",
+    duration: 90,
+    year: 2022,
+  },
+  {
+    id: 14,
+    title: "Орбитальная станция",
+    description: "Экипаж спасает станцию.",
+    genre: "Фантастика",
+    category: "Сериал",
+    duration: 40,
+    year: 2024,
+  },
+  {
+    id: 15,
+    title: "Домой",
+    originalTitle: "Space Journey",
+    genre: "Приключения",
+    category: "Фильм",
+    duration: 150,
+    year: 2020,
+  },
+  {
+    id: 16,
+    title: "Друг",
+    description: "Собака помогает человеку найти дорогу домой.",
+    genre: "Драма",
+    category: "Фильм",
+    duration: 100,
+    year: 2021,
+  },
+];
+test("the screenshot query searches real descriptions, not the literal phrase or genre alone", () => {
+  for (const query of [
+    "фильмы о космосе",
+    "Найди фильмы про космос",
+    "Покажи космические фильмы",
+    "Кино с космонавтами",
+    "Космос",
+  ]) {
+    const plan = parse(query);
+    assert.equal(plan.kind, "recommend", query);
+    const matches = match(plan, thematicFilms, null);
+    assert(
+      matches.some((m) => m.film.id === 11),
+      query,
+    );
+    if (plan.featureOnly)
+      assert(
+        matches.some((m) => m.film.id === 12),
+        query,
+      );
+    assert(
+      !matches.some((m) => m.film.id === 13),
+      "Sci-fi alone does not establish a space theme",
+    );
+    if (plan.featureOnly) assert(!matches.some((m) => m.film.id === 14));
+    assert(
+      matches.every((m) =>
+        m.reasons.some((r) => r.includes("названии или описании")),
+      ),
+    );
+  }
+});
+test("topic filters combine with genre, runtime and owner-only history/watchlist", () => {
+  const own = { watched: [11], saved: [11, 12], ratings: [] };
+  assert.deepEqual(
+    match(
+      parse("Фильмы о космосе до двух часов, которые я не смотрел"),
+      thematicFilms,
+      own,
+    ).map((m) => m.film.id),
+    [12],
+  );
+  assert.deepEqual(
+    match(
+      parse("Фантастика про космос до двух часов"),
+      thematicFilms,
+      null,
+    ).map((m) => m.film.id),
+    [11],
+  );
+  assert.deepEqual(
+    match(parse("Фильмы о космосе без драмы"), thematicFilms, null).map(
+      (m) => m.film.id,
+    ),
+    [15],
+  );
+  assert.deepEqual(
+    match(
+      parse("Подбери из моего Буду смотреть фильмы о космосе"),
+      thematicFilms,
+      { watched: [], saved: [12], ratings: [] },
+    ).map((m) => m.film.id),
+    [12],
+  );
+  assert.deepEqual(
+    match(parse("Фильмы о космосе, которые я не смотрел"), thematicFilms, null),
+    [],
+  );
+});
+test("other explicit topics use words in metadata, with no unrelated fallback", () => {
+  assert.deepEqual(
+    match(parse("Фильмы о собаках"), thematicFilms, null).map((m) => m.film.id),
+    [16],
+  );
+  assert.deepEqual(
+    match(parse("Фильмы про роботов"), thematicFilms, null).map(
+      (m) => m.film.id,
+    ),
+    [13],
+  );
+  assert.deepEqual(
+    match(parse("Фильмы про драконов"), thematicFilms, null),
+    [],
+  );
+  assert.deepEqual(
+    match(parse("Фильмы про космос и драконов"), thematicFilms, null),
+    [],
+  );
+});
+test("topics never broaden explicit mutations into a different film", () => {
+  for (const query of [
+    "Отложи Космос",
+    "Посмотрел Космос, 9/10",
+    "Посмотрел фильм о космосе, 9/10",
+  ]) {
+    const plan = parse(query);
+    assert.equal(plan.topic, "");
+    assert.deepEqual(match(plan, thematicFilms, library), []);
+  }
+  assert.equal(match(parse("Найди фильм Прибытие"), films, null)[0].film.id, 3);
+});

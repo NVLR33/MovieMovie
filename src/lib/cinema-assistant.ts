@@ -18,6 +18,7 @@ export type AssistantLibrary = {
 export type AssistantPlan = {
   kind: "search" | "recommend" | "record" | "bookmark";
   title: string;
+  topic: string;
   genres: string[];
   excludedGenres: string[];
   maxMinutes: number | null;
@@ -32,6 +33,7 @@ export type AssistantPlan = {
 };
 export type AssistantMatch = { film: AssistantFilm; reasons: string[] };
 export const ASSISTANT_EXAMPLES = [
+  "Фильмы о космосе",
   "Фантастика до двух часов, которую я не смотрел",
   "Подбери три фильма из моего «Буду смотреть»",
   "Посмотрел Дюну вторую, 9 из 10, спецэффекты топ, но затянули",
@@ -61,6 +63,75 @@ const genreRules: [RegExp, string][] = [
   [/приключен/iu, "Приключения"],
   [/мелодрам/iu, "Мелодрама"],
 ];
+// Small, explicit vocabulary, not a semantic model. A genre alone is never evidence
+// of a plot topic: a space query needs a matching title/original title/description.
+const spaceWords = [
+  "космос",
+  "космич",
+  "космонавт",
+  "астронавт",
+  "межзвезд",
+  "межпланет",
+  "орбит",
+  "марсиан",
+  "space",
+  "astronaut",
+  "interstellar",
+];
+function topicStem(word: string) {
+  if (word.length < 5) return word;
+  return word.replace(
+    /(?:иями|ами|ями|ого|ому|ыми|ими|ией|ий|ый|ой|ая|яя|ое|ее|ые|ие|ов|ев|ам|ям|ах|ях|ом|ем|а|я|ы|и|у|ю|е)$/u,
+    "",
+  );
+}
+function topicGroups(topic: string) {
+  return assistantNormalize(topic)
+    .split(" ")
+    .filter(
+      (word) =>
+        word.length > 1 &&
+        ![
+          "про",
+          "об",
+          "во",
+          "на",
+          "по",
+          "со",
+          "от",
+          "из",
+          "за",
+          "для",
+          "это",
+          "как",
+        ].includes(word),
+    )
+    .map((word) =>
+      spaceWords.some((prefix) => word.startsWith(prefix))
+        ? spaceWords
+        : [topicStem(word)],
+    );
+}
+function topicScore(topic: string, film: AssistantFilm) {
+  const groups = topicGroups(topic);
+  const titles = assistantNormalize(
+    `${film.title} ${film.originalTitle ?? ""}`,
+  ).split(" ");
+  const description = assistantNormalize(film.description ?? "").split(" ");
+  let score = 0;
+  for (const group of groups) {
+    const has = (words: string[]) =>
+      words.some((word) =>
+        group.some((prefix) =>
+          prefix.length < 4 ? word === prefix : word.startsWith(prefix),
+        ),
+      );
+    if (has(titles)) score += 4;
+    else if (has(description)) score += 1;
+    else return 0;
+  }
+  return score;
+}
 export function parseAssistantQuery(raw: string): AssistantPlan {
   const text = raw.trim();
   if (text.length < 2 || text.length > 800)
@@ -112,10 +183,31 @@ export function parseAssistantQuery(raw: string): AssistantPlan {
     throw Error("Укажи длительность от 1 до 600 минут.");
   if (/\d/u.test(n) && /до\s+\S+\s*(?:час|мин)/u.test(n) && maxMinutes === null)
     warnings.push("Не удалось разобрать длительность; уточни: «до 120 минут».");
+  // Only read-only queries get topical expansion. "Отложи Космос" and "Посмотрел
+  // Космос" must still identify an actual title, never a loosely related story.
+  const topicPhrase =
+    n
+      .match(/(?:^|\s)(?:про|о|об)\s+(.+)/u)?.[1]
+      .split(
+        /\s+(?:до|без|котор\S*|из моего|из моих|не сериал\S*|не смотрел|не видел)(?:\s|$)/u,
+      )[0]
+      .trim() ?? "";
+  const implicitSpace = n
+    .split(" ")
+    .find((word) => spaceWords.some((prefix) => word.startsWith(prefix)));
+  const topic =
+    !record && !bookmark
+      ? topicPhrase ||
+        (implicitSpace &&
+        (!n.includes(" ") || /фильм|кино|подбери|посоветуй|рекомендуй/u.test(n))
+          ? implicitSpace
+          : "")
+      : "";
   const recommend =
     !record &&
     !bookmark &&
-    (savedOnly ||
+    (topic.length > 0 ||
+      savedOnly ||
       genres.length > 0 ||
       excludedGenres.length > 0 ||
       maxMinutes !== null ||
@@ -171,6 +263,7 @@ export function parseAssistantQuery(raw: string): AssistantPlan {
           ? "recommend"
           : "search",
     title: title.replace(/[«»“”"]/g, "").trim(),
+    topic,
     genres,
     excludedGenres,
     maxMinutes,
@@ -183,7 +276,9 @@ export function parseAssistantQuery(raw: string): AssistantPlan {
           : /(?:пять|5)\s+(?:фильм|истори|вариант)/iu.test(n)
             ? 5
             : 3,
-    featureOnly: /не сериал|без сериал|только фильм|полнометраж/iu.test(text),
+    featureOnly:
+      /не сериал|без сериал|только фильм|полнометраж/iu.test(text) ||
+      (!record && !bookmark && /(?:^|\s)фильм(?:ы|ов|а)?(?:\s|$)/u.test(n)),
     savedOnly,
     unwatched: /не смотрел|не вид[её]л|непросмотр|без просмотр/iu.test(text),
     rating,
@@ -232,6 +327,8 @@ export function matchAssistantFilms(
     .flatMap((f) => {
       const genres = f.genre.split(",").map((s) => s.trim());
       if (plan.kind === "recommend") {
+        const topical = plan.topic ? topicScore(plan.topic, f) : 0;
+        if (plan.topic && !topical) return [];
         if (
           (plan.savedOnly && !saved.has(f.id)) ||
           (plan.unwatched && watched.has(f.id)) ||
@@ -248,10 +345,17 @@ export function matchAssistantFilms(
         return [
           {
             film: f,
-            score: liked.reduce((n, g) => n + (taste.get(g) ?? 0), 0),
+            score:
+              topical * 100 +
+              liked.reduce((n, g) => n + (taste.get(g) ?? 0), 0),
             reasons: [
               ...(plan.savedOnly ? ["Из твоего «Буду смотреть»"] : []),
               ...(plan.unwatched ? ["Нет твоей отметки просмотра"] : []),
+              ...(plan.topic
+                ? [
+                    `Тема «${plan.topic}»: совпадение слов в названии или описании`,
+                  ]
+                : []),
               ...plan.genres,
               ...(plan.maxMinutes !== null
                 ? [`${f.duration} мин · лимит ${plan.maxMinutes}`]

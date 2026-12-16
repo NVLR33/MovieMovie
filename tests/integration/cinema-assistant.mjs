@@ -108,6 +108,20 @@ try {
         body: JSON.stringify(body),
       }),
     );
+  // Regression for the user's screenshot: unrelated title, theme only in SQL description.
+  await q(
+    "UPDATE mg_movies SET description='Космический корабль отправляется на орбиту далёкой планеты.' WHERE id=3",
+  );
+  const thematic = await ask(null, "фильмы о космосе");
+  assert.deepEqual(
+    thematic.matches.map((m) => m.film.id),
+    [3],
+  );
+  assert.match(thematic.matches[0].reasons.join(" "), /названии или описании/);
+  assert.equal(thematic.actionsAvailable, false);
+  assert.equal(thematic.matches[0].actions.length, 0);
+  const noTheme = await ask(null, "Фильмы про драконов");
+  assert.deepEqual(noTheme.matches, []);
   let response = await call({ action: "query", text: "Найди Прибытие" });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("cache-control"), /private.*no-store/);
@@ -347,6 +361,13 @@ try {
   await q("ALTER TABLE mg_cinema_assistant_drafts RENAME TO assistant_missing");
   const fallback = await ask(101, "Найди Прибытие");
   assert.equal(fallback.actionsAvailable, false);
+  const fallbackTopic = await ask(null, "фильмы о космосе");
+  assert.deepEqual(
+    fallbackTopic.matches.map((m) => m.film.id),
+    [3],
+  );
+  assert.equal(fallbackTopic.actionsAvailable, false);
+
   assert.equal(fallback.matches[0].film.id, 3);
   await q("ALTER TABLE assistant_missing RENAME TO mg_cinema_assistant_drafts");
   await pg.exec(upgrade);
