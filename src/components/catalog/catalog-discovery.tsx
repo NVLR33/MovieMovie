@@ -119,12 +119,19 @@ export default function CatalogDiscovery({
   useEffect(() => {
     const element = track.current;
     if (!element) return;
-    const measure = () =>
+    const measure = () => {
+      const style = getComputedStyle(element);
+      const gap = parseFloat(style.columnGap) || 10;
+      const inset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const width = element.clientWidth - inset;
+      // Fit whole cards into the actual canvas, not the browser viewport.
+      const columns = Math.max(1, Math.floor((width + gap) / (96 + gap)));
+      element.style.setProperty('--genre-card-width', `${Math.max(0, (width - gap * (columns - 1)) / columns)}px`);
       setEdges({
         start: element.scrollLeft <= 2,
-        end:
-          element.scrollLeft + element.clientWidth >= element.scrollWidth - 2,
+        end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 2,
       });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -142,9 +149,10 @@ export default function CatalogDiscovery({
     if (!element || !active) return;
     const box = element.getBoundingClientRect(),
       card = active.getBoundingClientRect();
-    if (card.left < box.left || card.right > box.right)
+    const inset = parseFloat(getComputedStyle(element).paddingLeft);
+    if (card.left < box.left + inset - 1 || card.right > box.right - inset + 1)
       element.scrollTo({
-        left: element.scrollLeft + card.left - box.left,
+        left: element.scrollLeft + card.left - box.left - inset,
         behavior: 'instant',
       });
   }, [genre]);

@@ -366,98 +366,99 @@ export function RouletteExperience({
           </button>
         )}
       </header>
-      <h3 className="rr-choice-heading">
-        {en ? '01 / Choose a source' : '01 / Откуда выбираем'}
-      </h3>
-      <div
-        className="rr-modes"
-        role="group"
-        aria-label={en ? 'Title source' : 'Источник историй'}
-      >
-        {ROULETTE_MODES.map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            data-mode={value}
-            onClick={() => setMode(value)}
-          >
-            <span aria-hidden="true">
-              {(() => {
-                const Icon = modes[value].icon;
-                return <Icon size={23} />;
-              })()}
-            </span>
-            <b>{en ? modes[value].en : modes[value].ru}</b>
-            <small>{en ? modes[value].subEn : modes[value].sub}</small>
-          </button>
-        ))}
-      </div>
-      <p className="rr-source-note">
-        {en ? modes[mode].noteEn : modes[mode].note}
-      </p>
-      <details className="rr-filters">
-        <summary>
-          <SlidersHorizontal size={14} />
-          {en ? 'Fine-tune your choice' : 'Настроить выбор'}
-          {(filters.category !== 'all' ||
-            filters.genre !== 'all' ||
-            filters.minRating > 0) &&
-            ' •'}
-        </summary>
-        <div className="rr-filter-grid">
-          <label>
-            {en ? 'Format' : 'Формат'}
-            <select
-              aria-label={en ? 'Format' : 'Формат'}
-              value={filters.category}
-              onChange={(e) => update('category', e.target.value)}
+      <div className="rr-controls">
+        <div
+          className="rr-modes"
+          role="group"
+          aria-label={en ? 'Title source' : 'Источник историй'}
+        >
+          {ROULETTE_MODES.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              data-mode={value}
+              onClick={() => setMode(value)}
             >
-              <option value="all">{en ? 'All formats' : 'Все форматы'}</option>
-              {categories.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {en ? 'Genre' : 'Жанр'}
-            <select
-              aria-label={en ? 'Genre' : 'Жанр'}
-              value={filters.genre}
-              onChange={(e) => update('genre', e.target.value)}
-            >
-              <option value="all">{en ? 'All genres' : 'Все жанры'}</option>
-              {genres.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {en ? 'Minimum rating' : 'Рейтинг от'}
-            <select
-              aria-label={en ? 'Minimum rating' : 'Рейтинг от'}
-              value={filters.minRating}
-              onChange={(e) => update('minRating', Number(e.target.value))}
-            >
-              <option value={0}>
-                {en ? 'Any / unrated' : 'Любой / без оценки'}
-              </option>
-              {[7, 8, 9].map((value) => (
-                <option key={value} value={value}>
-                  {value}+
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="outline-btn"
-            onClick={() => setFilters({ ...DEFAULT_ROULETTE_FILTERS })}
-          >
-            {en ? 'Reset filters' : 'Сбросить фильтры'}
-          </button>
+              <span aria-hidden="true">
+                {(() => {
+                  const Icon = modes[value].icon;
+                  return <Icon size={23} />;
+                })()}
+              </span>
+              <b>{en ? modes[value].en : modes[value].ru}</b>
+              <small>{en ? modes[value].subEn : modes[value].sub}</small>
+            </button>
+          ))}
         </div>
-      </details>
+        <details className="rr-filters">
+          <summary>
+            <SlidersHorizontal size={14} />
+            {en ? 'Fine-tune your choice' : 'Настроить выбор'}
+            {(filters.category !== 'all' ||
+              filters.genre !== 'all' ||
+              filters.minRating > 0) &&
+              ' •'}
+          </summary>
+          <div className="rr-filter-grid">
+            <label>
+              {en ? 'Format' : 'Формат'}
+              <select
+                aria-label={en ? 'Format' : 'Формат'}
+                value={filters.category}
+                onChange={(e) => update('category', e.target.value)}
+              >
+                <option value="all">
+                  {en ? 'All formats' : 'Все форматы'}
+                </option>
+                {categories.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {en ? 'Genre' : 'Жанр'}
+              <select
+                aria-label={en ? 'Genre' : 'Жанр'}
+                value={filters.genre}
+                onChange={(e) => update('genre', e.target.value)}
+              >
+                <option value="all">{en ? 'All genres' : 'Все жанры'}</option>
+                {genres.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {en ? 'Minimum rating' : 'Рейтинг от'}
+              <select
+                aria-label={en ? 'Minimum rating' : 'Рейтинг от'}
+                value={filters.minRating}
+                onChange={(e) => update('minRating', Number(e.target.value))}
+              >
+                <option value={0}>
+                  {en ? 'Any / unrated' : 'Любой / без оценки'}
+                </option>
+                {[7, 8, 9].map((value) => (
+                  <option key={value} value={value}>
+                    {value}+
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="outline-btn"
+              onClick={() => setFilters({ ...DEFAULT_ROULETTE_FILTERS })}
+            >
+              {en ? 'Reset filters' : 'Сбросить фильтры'}
+            </button>
+          </div>
+        </details>
+        <p className="rr-source-note">
+          {en ? modes[mode].noteEn : modes[mode].note}
+        </p>
+      </div>
       {mode === 'evening' && (
         <label className="rr-runtime">
           {en ? 'Time for a film' : 'Время на фильм'}

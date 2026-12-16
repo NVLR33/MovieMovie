@@ -234,6 +234,12 @@ try {
         );
         await draw();
         await centeredWinner();
+        assert(await dialog.locator('.poster-reel').evaluate(el => {
+          const frame = el.querySelector('.poster-reel-target').getBoundingClientRect();
+          const reel = el.getBoundingClientRect();
+          return reel.height <= 360 && reel.bottom - frame.bottom >= 35 && reel.bottom - frame.bottom < 110;
+        }), 'Reel height follows the posters, with room for labels but no empty floor');
+        assert(await dialog.locator('.rr-controls').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Compact controls stay inside their column');
         assert.equal(
           await dialog.locator('.poster-reel-card').count(),
           13,

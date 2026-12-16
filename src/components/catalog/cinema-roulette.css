@@ -4,15 +4,15 @@
   --rr-glow: var(--accent-glow);
   position: relative;
   min-width: 0;
-  padding: clamp(18px, 3vw, 42px) 0;
-  margin-bottom: 26px;
+  padding: clamp(18px, 2vw, 28px) 0 16px;
+  margin-bottom: 8px;
 }
 .cinematic-roulette-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .cinematic-roulette-heading .eyebrow {
   display: flex;
@@ -22,8 +22,8 @@
   letter-spacing: 0.13em;
 }
 .cinematic-roulette-heading h2 {
-  margin: 14px 0;
-  font-size: clamp(28px, 4.5vw, 60px);
+  margin: 10px 0;
+  font-size: clamp(28px, 3.6vw, 48px);
   letter-spacing: -0.055em;
   line-height: 1.06;
   font-weight: 650;
@@ -44,23 +44,26 @@
   flex: none;
   font-size: 11px;
 }
-.cinematic-roulette .rr-choice-heading {
-  margin: 0 0 10px;
-  font-size: 10px;
-  color: var(--muted);
-  font-weight: 500;
+.rr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 .cinematic-roulette .rr-modes {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 14px;
+  margin: 0;
+  flex: 1 1 auto;
 }
 .cinematic-roulette .rr-modes button {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 48px;
+  min-height: 44px;
   padding: 10px 15px;
   border: 1px solid var(--border-hi);
   border-radius: 30px;
@@ -88,9 +91,12 @@
   background: var(--accent-glow);
 }
 .cinematic-roulette .rr-filters {
-  border-bottom: 1px solid var(--border);
-  padding: 4px 0 14px;
-  margin-bottom: 12px;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.cinematic-roulette .rr-filters[open] {
+  flex-basis: 100%;
 }
 .cinematic-roulette .rr-filters summary {
   display: flex;
@@ -100,7 +106,7 @@
   cursor: pointer;
   font-size: 11px;
   color: var(--muted);
-  min-height: 36px;
+  min-height: 44px;
 }
 .cinematic-roulette .rr-filters summary::after {
   content: '+';
@@ -148,7 +154,7 @@
 .poster-reel {
   --reel-card: 160px;
   position: relative;
-  height: clamp(295px, 32vw, 410px);
+  height: var(--reel-height, 340px);
   overflow: hidden;
   perspective: 1200px;
   contain: layout paint;
@@ -254,8 +260,8 @@
 }
 .rr-status {
   text-align: center;
-  min-height: 35px;
-  margin: 12px 0 5px;
+  min-height: 20px;
+  margin: 6px 0 0;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.8;
@@ -263,7 +269,7 @@
 .cinematic-roulette .rr-spin {
   display: flex;
   justify-content: center;
-  margin: 14px auto 0;
+  margin: 8px auto 0;
   min-height: 54px;
   min-width: 220px;
   border-radius: 36px;
@@ -352,7 +358,7 @@
   max-width: 460px;
 }
 .rr-footnote {
-  margin: 20px 0 0;
+  margin: 10px 0 0;
   text-align: center;
   font-size: 9px;
   line-height: 1.8;
@@ -452,7 +458,7 @@
     border-radius: 18px;
   }
   .poster-reel {
-    height: 300px;
+    height: var(--reel-height, 260px);
     margin: 0;
   }
 }
@@ -462,10 +468,11 @@
   }
 }
 .rr-source-note {
+  flex-basis: 100%;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.7;
-  margin: 0 0 8px;
+  margin: 0;
 }
 @media (forced-colors: active) {
   .poster-reel {
@@ -473,5 +480,45 @@
   }
   .poster-reel-target {
     border-color: Highlight;
+  }
+}
+
+/* Secondary motion controls stay out of the vertical reading flow. */
+.poster-reel-pause,
+.reel-skip {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 8px;
+  margin: 0;
+}
+.poster-reel-pause {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.poster-reel-pause > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .rr-controls {
+    gap: 8px;
+  }
+  .rr-controls > .rr-modes {
+    flex-basis: 100%;
+  }
+  .rr-controls > .rr-source-note {
+    font-size: 10px;
+  }
+  .cinematic-roulette-heading {
+    margin-bottom: 12px;
+  }
+  .reel-expand {
+    margin-top: 10px;
   }
 }

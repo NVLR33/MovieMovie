@@ -419,8 +419,20 @@ try {
     path: '/tmp/mm-catalog-screenshots/catalog-dark.png',
     ...capture,
   });
+  async function wholeGenreCards() {
+    await page.waitForFunction(() => {
+      const track = document.querySelector('.catalog-genre-track');
+      const rect = track.getBoundingClientRect(), style = getComputedStyle(track);
+      const left = rect.left + parseFloat(style.paddingLeft), right = rect.right - parseFloat(style.paddingRight);
+      return [...track.children].every(tile => {
+        const box = tile.getBoundingClientRect();
+        return box.right <= left + 1 || box.left >= right - 1 || (box.left >= left - 1 && box.right <= right + 1);
+      });
+    });
+  }
   for (const width of [320, 360, 390, 600, 760, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
+    await wholeGenreCards();
     await page.waitForFunction(
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     );
@@ -457,12 +469,20 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.catalog-genre-track').scrollLeft > 0,
   );
+  await wholeGenreCards();
   await page
     .getByRole('button', { name: 'Предыдущие жанры', exact: true })
     .click();
   await page.waitForFunction(
     () => document.querySelector('.catalog-genre-track').scrollLeft <= 2,
   );
+  await wholeGenreCards();
+  const firstGenre = genreGroup.getByRole('button', { name: 'Жанр: Все жанры', exact: true });
+  await firstGenre.focus();
+  assert(await firstGenre.evaluate(tile => {
+    const card = tile.getBoundingClientRect(), rail = tile.parentElement.getBoundingClientRect(), mark = tile.querySelector('.catalog-genre-check').getBoundingClientRect();
+    return card.left >= rail.left + 4 && card.right <= rail.right - 4 && mark.left >= card.left && mark.right <= card.right;
+  }), 'First card, focus ring and selected badge stay inside the rail');
   await page.locator('.catalog-discovery').screenshot({
     path: '/tmp/mm-catalog-screenshots/catalog-mobile.png',
     ...capture,
