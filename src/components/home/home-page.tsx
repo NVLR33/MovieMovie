@@ -14,7 +14,6 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import CinemaAssistant from '../catalog/cinema-assistant';
 import { RouletteExperience } from '../catalog/cinema-roulette';
 import type { Film as FilmType } from '@/lib/data';
 import type { Data } from '../app/app-types';
@@ -37,9 +36,7 @@ export default function HomePage({
   auth,
   en,
   action,
-  onSaved,
 }: {
-  onSaved?: () => Promise<unknown>;
   films: FilmType[];
   data: Pick<
     Data,
@@ -92,7 +89,6 @@ export default function HomePage({
         savedIds={data.bookmarks.map((item) => item.movieId)}
       />
 
-      <CinemaAssistant key={data.user?.id ?? 'guest'} signedIn={!!data.user} auth={auth} open={id=>go('/movie/'+id)} onSaved={onSaved}/>
       <CineDayBanner films={films} initialTag={data.cineDay?.filter} go={go} en={en} />
 
       {data.challenges?.some((c) => c.current) && (

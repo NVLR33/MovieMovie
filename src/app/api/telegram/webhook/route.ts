@@ -1,7 +1,3 @@
-import { telegramIdentity } from "@/lib/telegram-identity-server";
-import { db } from "@/db";
-import { sql } from "drizzle-orm";
-import { confirmCinemaAssistantTelegram } from "@/lib/cinema-assistant-server";
 import { parseSocialUpdate } from "@/lib/telegram-social";
 import { handleSocialUpdate } from "@/lib/telegram-social-server";
 import { after, NextResponse } from "next/server";
@@ -46,18 +42,7 @@ export async function POST(req: Request) {
     }
     const update = parseAssistantUpdate(raw);
     if (!update) return NextResponse.json({ ok: true });
-    let result: string;
-    if (update.callbackId && /^cin:confirm:[a-f0-9]{32}$/.test(update.text)) {
-      const reply = await confirmCinemaAssistantTelegram(
-        update.telegramId,
-        update.text.slice(12),
-      );
-      const ownerId = await telegramIdentity(db, update.telegramId);
-      await db.execute(
-        sql`INSERT INTO mg_telegram_outbox(user_id,chat_id,category,dedupe_key,payload) VALUES(${ownerId},${update.telegramId},'command',${`cinema-confirm:${update.id}`},${JSON.stringify(reply)}::jsonb) ON CONFLICT DO NOTHING`,
-      );
-      result = "handled";
-    } else result = await handleAssistantUpdate(update);
+    const result = await handleAssistantUpdate(update);
     after(async () => {
       if (update.callbackId) {
         try {

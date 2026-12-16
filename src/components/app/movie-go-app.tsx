@@ -9,7 +9,6 @@ import MovieDetail from '../movie/movie-detail-page';
 import HomePage from '../home/home-page';
 import Avatar from '../shared/avatar';
 import { formatNumber as fmt } from '@/lib/format-number';
-import CinemaAssistant from '../catalog/cinema-assistant';
 import Catalog from '../catalog/catalog-page';
 import FilmGrid from '../movie/film-grid';
 import { CollectionProvider, useWatchedIds } from '../shared/collection-context';
@@ -560,7 +559,6 @@ const startRoulette = () => setRoulette(true);
 const navigationGroups = [
   { label: en ? 'DISCOVER' : 'ОТКРЫВАТЬ', items: [
     nav[0], nav[1], nav[2], nav[6],
-    { id: 'assistant', label: en ? 'Cinema assistant' : 'Кинопомощник', icon: Sparkles, url: '/assistant' },
     { id: 'showtimes', label: en ? 'Cinema showtimes' : 'Афиша и сеансы', icon: Clapperboard, url: '/showtimes' },
   ] },
   { label: en ? 'MY CINEMA' : 'МОЁ КИНО', items: [
@@ -702,8 +700,7 @@ return (
             <SiteJourneyHint page={active}/>
             {showGuestWelcome(active, !!data.user, loading || (initialSignedIn === true && !sessionResolved), initialSignedIn) ? <GuestWelcome films={data.films} signedIn={!!data.user} auth={() => setAuthOpen(true)} />
               : active === 'home' && !data.user && (loading || (initialSignedIn === true && !sessionResolved)) ? <div className="welcome-session-loading" role={loading ? "status" : "alert"}><Orbit size={26}/><p>{loading ? "Открываем твоё кино…" : "Не удалось загрузить твою главную."}</p>{!loading && <button type="button" className="outline-btn" disabled={hudPending > 0} onClick={() => void refresh()}>Повторить загрузку главной</button>}</div>
-              : (active === 'home' || active === 'discover') ? <HomePage films={data.films} data={data} go={url => { if (url.startsWith('/catalog?genre=')) setSearch(''); browseGo(url); }} roulette={startRoulette} auth={() => setAuthOpen(true)} en={en} action={action} onSaved={refresh} />
-              : active === 'assistant' ? <CinemaAssistant key={data.user?.id ?? 'guest'} signedIn={!!data.user} auth={()=>setAuthOpen(true)} open={id=>browseGo('/movie/'+id)} onSaved={refresh}/>
+              : (active === 'home' || active === 'discover') ? <HomePage films={data.films} data={data} go={url => { if (url.startsWith('/catalog?genre=')) setSearch(''); browseGo(url); }} roulette={startRoulette} auth={() => setAuthOpen(true)} en={en} action={action} />
               : active === 'catalog' ? (<Catalog key={`${searchParams.toString()}:${search}`} films={data.films} go={browseGo} searchValue={search} en={en} canAdd={canCreateMaterial(data.user)} onAdd={() => setEditFilm(null)} onSuggest={() => data.user ? setSuggestOpen(true) : setAuthOpen(true)} watchedIds={watchedIds} renderRoulette={films => <CatalogRoulette films={films} savedIds={new Set(data.bookmarks.map(item => item.movieId))} signedIn={!!data.user} en={en} open={id => browseGo('/movie/' + id)} auth={() => setAuthOpen(true)} bookmark={id => action({action: 'bookmark', movieId: id}, 'Добавлено в желаемое')}/>} />)
               : active === 'showtimes' ? <ShowtimesPage en={en} />
               : active === 'world' ? <React.Suspense fallback={<p role="status">Загружаем карту мира…</p>}><WorldCinema key={`${searchParams.get('mode')}:${searchParams.get('country')}:${data.user?.id || 'guest'}`} initialMode={searchParams.get('mode') || ''} initialCountry={searchParams.get('country') || ''} films={data.films} watchedIds={watchedIds} signedIn={!!data.user} go={browseGo} auth={() => setAuthOpen(true)} en={en} /></React.Suspense>
