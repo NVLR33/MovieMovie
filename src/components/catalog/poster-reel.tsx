@@ -62,6 +62,10 @@ export default function PosterReel({
     const measure = () => {
       step = Math.max(108, Math.min(205, node.clientWidth / 5.3));
       node.style.setProperty('--reel-card', `${step * 0.84}px`);
+      node.style.setProperty(
+        '--reel-height',
+        `${Math.max(240, step * 0.84 * 1.5 + 90)}px`,
+      );
       paint();
     };
     const tick = (time: number) => {
@@ -155,16 +159,27 @@ export default function PosterReel({
           type="button"
           className="poster-reel-pause"
           aria-pressed={paused}
+          title={
+            paused
+              ? en
+                ? 'Resume the ribbon'
+                : 'Продолжить движение'
+              : en
+                ? 'Pause the ribbon'
+                : 'Приостановить движение'
+          }
           onClick={() => setPaused((value) => !value)}
         >
-          {paused ? <Play size={13} /> : <Pause size={13} />}{' '}
-          {paused
-            ? en
-              ? 'Resume the ribbon'
-              : 'Продолжить движение'
-            : en
-              ? 'Pause the ribbon'
-              : 'Приостановить движение'}
+          {paused ? <Play size={13} /> : <Pause size={13} />}
+          <span>
+            {paused
+              ? en
+                ? 'Resume the ribbon'
+                : 'Продолжить движение'
+              : en
+                ? 'Pause the ribbon'
+                : 'Приостановить движение'}
+          </span>
         </button>
       )}
     </div>
