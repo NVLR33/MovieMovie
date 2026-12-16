@@ -60,19 +60,13 @@ test('session latency is opt-in, bounded and never substitutes fixture data', as
   }
   process.env.AUDIT_SESSION_DELAY_MS = '1';
   await delaySessionSnapshots(context);
-  const response = { actual: 'authenticated server snapshot' };
   const calls: string[] = [];
   await handler!({
-    fetch: async () => {
-      calls.push('fetch');
-      return response;
-    },
-    fulfill: async (options: { response: unknown }) => {
-      calls.push('fulfill');
-      assert.equal(options.response, response);
+    continue: async () => {
+      calls.push('continue original browser request');
     },
   });
-  assert.deepEqual(calls, ['fetch', 'fulfill']);
+  assert.deepEqual(calls, ['continue original browser request']);
 });
 
 test('failed browser audit preserves stage, bounded evidence and trace despite screenshot/HTML failure', async (t) => {

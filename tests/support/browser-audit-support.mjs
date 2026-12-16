@@ -7,16 +7,17 @@ export async function waitForAppReady(page) {
   await page.locator('.app-shell[data-hud-busy="false"]').waitFor();
 }
 
-/** Optional real-response latency injection to exercise SSR/session races locally and in CI. */
+/** Optional request latency to exercise SSR/session races without replaying server responses. */
 export async function delaySessionSnapshots(context) {
   const ms = Number(process.env.AUDIT_SESSION_DELAY_MS || 0);
   if (!Number.isFinite(ms) || ms < 0 || ms > 5000)
     throw new Error('AUDIT_SESSION_DELAY_MS must be between 0 and 5000');
   if (!ms) return;
   await context.route('**/api/data', async (route) => {
-    const response = await route.fetch();
+    // Delay the original browser request, not a second APIRequestContext fetch.
+    // The latter can race navigation/teardown and reject with ECONNRESET.
     await delay(ms);
-    await route.fulfill({ response });
+    await route.continue();
   });
 }
 
