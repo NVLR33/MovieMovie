@@ -39,14 +39,10 @@ try {
     dialog = page.locator("dialog.cinema-navigation-dialog");
   await menu.click();
   await dialog.waitFor();
-  assert.equal(
-    await dialog.locator("a").count(),
-    19,
-    "Every public/personal destination remains available for a guest",
-  );
-  for (const path of [
+  const guestDestinations = [
     "/",
     "/catalog",
+    "/assistant",
     "/showtimes",
     "/top",
     "/world",
@@ -64,10 +60,18 @@ try {
     "/watchroom",
     "/birthdays",
     "/premiere",
-  ])
-    assert(await dialog.locator(`a[href="${path}"]`).count(), path);
+  ];
+  assert.deepEqual(
+    (
+      await dialog
+        .locator("a")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")))
+    ).sort(),
+    [...guestDestinations].sort(),
+    "Every public/personal destination, including the cinema assistant, remains available exactly once for a guest",
+  );
   assert.equal(await dialog.locator('a[href="/admin"]').count(), 0);
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < guestDestinations.length + 3; i++) {
     await page.keyboard.press("Tab");
     assert(
       await dialog.evaluate((e) => e.contains(document.activeElement)),
@@ -141,10 +145,16 @@ try {
   await footer.getByRole("link", { name: "Каталог", exact: true }).click();
   await page.waitForURL("**/catalog");
   await footer.scrollIntoViewIfNeeded();
-  assert.equal(await footer.getByRole('button', { name: 'Наверх', exact: true }).count(), 0);
-  const backTop = page.getByRole('button', { name: 'Наверх', exact: true });
-  await backTop.waitFor({state:'visible'});
-  assert.equal(await backTop.evaluate(el => getComputedStyle(el).position), 'fixed');
+  assert.equal(
+    await footer.getByRole("button", { name: "Наверх", exact: true }).count(),
+    0,
+  );
+  const backTop = page.getByRole("button", { name: "Наверх", exact: true });
+  await backTop.waitFor({ state: "visible" });
+  assert.equal(
+    await backTop.evaluate((el) => getComputedStyle(el).position),
+    "fixed",
+  );
   await backTop.click();
   await page.waitForFunction(() => scrollY < 5);
   assert(
@@ -154,20 +164,22 @@ try {
   );
   // Scroll position updates before the passive scroll listener's animation frame
   // and React commit. Wait for the user-visible result, not a same-tick snapshot.
-  await backTop.waitFor({ state: 'hidden' });
+  await backTop.waitFor({ state: "hidden" });
   // Exercise reappearance and scrolling back again: an always-hidden control
   // must not satisfy the post-scroll assertion above.
   for (let attempt = 0; attempt < 2; attempt++) {
     await footer.scrollIntoViewIfNeeded();
-    await backTop.waitFor({ state: 'visible' });
+    await backTop.waitFor({ state: "visible" });
     await backTop.click();
     await page.waitForFunction(() => scrollY < 5);
-    await backTop.waitFor({ state: 'hidden' });
+    await backTop.waitFor({ state: "hidden" });
   }
-  await footer.getByRole('button', {name:'Историю на вечер?',exact:true}).click();
-  await page.locator('dialog.cinema-roulette[open]').waitFor();
-  assert.equal(await page.locator('.cinema-back-top').isVisible(),false);
-  await page.keyboard.press('Escape');
+  await footer
+    .getByRole("button", { name: "Историю на вечер?", exact: true })
+    .click();
+  await page.locator("dialog.cinema-roulette[open]").waitFor();
+  assert.equal(await page.locator(".cinema-back-top").isVisible(), false);
+  await page.keyboard.press("Escape");
   await page.locator(".header-discover-button").click();
   await page.locator("dialog.cinema-roulette[open]").waitFor();
   await page.keyboard.press("Escape");
@@ -203,13 +215,29 @@ try {
         `${theme}/${width} navigation/actions overlap`,
       );
       await footer.scrollIntoViewIfNeeded();
-      await backTop.waitFor({state:'visible'});
+      await backTop.waitFor({ state: "visible" });
       const controlBox = await backTop.boundingBox();
-      assert(controlBox.x >= 0 && controlBox.x + controlBox.width <= width && controlBox.y + controlBox.height <= 900, `back top fits ${theme}/${width}`);
-      const dock = page.locator('.mobile-bottom-nav');
-      if (await dock.isVisible()) { const d = await dock.boundingBox(); assert(controlBox.y + controlBox.height <= d.y, `back top clears dock ${width}`); }
-      if (width >= 1024) assert((await footer.boundingBox()).height < 290, `compact footer ${width}`);
-      await backTop.focus(); await page.keyboard.press('Enter');
+      assert(
+        controlBox.x >= 0 &&
+          controlBox.x + controlBox.width <= width &&
+          controlBox.y + controlBox.height <= 900,
+        `back top fits ${theme}/${width}`,
+      );
+      const dock = page.locator(".mobile-bottom-nav");
+      if (await dock.isVisible()) {
+        const d = await dock.boundingBox();
+        assert(
+          controlBox.y + controlBox.height <= d.y,
+          `back top clears dock ${width}`,
+        );
+      }
+      if (width >= 1024)
+        assert(
+          (await footer.boundingBox()).height < 290,
+          `compact footer ${width}`,
+        );
+      await backTop.focus();
+      await page.keyboard.press("Enter");
       await page.waitForFunction(() => scrollY < 5);
       await menu.click();
       await dialog.waitFor();
