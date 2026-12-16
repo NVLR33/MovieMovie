@@ -142,3 +142,5 @@ Webhook `/api/telegram/webhook` принимает только запросы �
 
 Локальные unit/integration/browser/build проверки пройдены. Реальные Bot API,
 webhook у провайдера, планировщик и production-доставка не проверялись и не включены.
+
+Умные добровольные напоминания: [правила, согласия и выкладка](telegram-retention.md).

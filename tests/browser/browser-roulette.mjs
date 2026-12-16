@@ -193,18 +193,18 @@ try {
     assert.equal(await center.getAttribute('data-film-id'), winner);
     assert(
       await center.evaluate((el) => {
-        const card = el.getBoundingClientRect(),
+        const cover = el.querySelector('.material-cover');
+        const card = cover.getBoundingClientRect(),
           target = el
             .closest('.poster-reel')
             .querySelector('.poster-reel-target')
             .getBoundingClientRect();
-        return (
-          Math.abs(
-            card.left + card.width / 2 - target.left - target.width / 2,
-          ) < 1.5
-        );
+        const gaps = [card.left-target.left, target.right-card.right, card.top-target.top, target.bottom-card.bottom];
+        return gaps.every(gap => Math.abs(gap-5)<1) && getComputedStyle(cover).borderTopWidth === '0px' && Math.abs(
+          card.left + card.width / 2 - target.left - target.width / 2,
+        ) < 1.5;
       }),
-      'The winning poster stops exactly under the pointer',
+      'Winner has an even 5px frame on all four sides, no doubled rating border',
     );
   };
   await centeredWinner();
@@ -297,6 +297,39 @@ try {
   await dialog.locator('.rr-spin').click();
   await dialog.locator('.poster-reel-shell[data-phase=spinning]').waitFor();
   assert.equal(await dialog.locator('.rr-spin').isDisabled(), true);
+  await dialog.locator('.poster-reel').evaluate(reel=>reel.scrollIntoView({block:'center',behavior:'instant'}));
+  const continuity = await dialog.locator('.poster-reel').evaluate(reel => new Promise(resolve => {
+    const scrollContainer = reel.closest('dialog');
+    const scrollOrigin = scrollContainer.scrollTop;
+    const seen = new Map(), positions = new Set();
+    let previousTime = 0, previousPosition = null, start = 0, samples = 0;
+    const failures = [];
+    const sample = time => {
+      if (!start) start = time;
+      const step = parseFloat(reel.style.getPropertyValue('--reel-card')) / .84;
+      let currentPosition = null;
+      for (const card of reel.querySelectorAll('[data-reel-slot]')) {
+        const index = Number(card.dataset.reelIndex);
+        const old = seen.get(index);
+        if (old && (old.node !== card || old.film !== card.dataset.filmId)) failures.push('Visible track card remounted or changed film');
+        seen.set(index,{node:card,film:card.dataset.filmId});
+        const position = index - new DOMMatrixReadOnly(getComputedStyle(card).transform).m41/step;
+        if (!Number.isFinite(position) || (currentPosition!==null && Math.abs(position-currentPosition)>.01)) failures.push('Non-atomic window update');
+        currentPosition=position;
+      }
+      if (previousPosition!==null && Math.abs(currentPosition-previousPosition)>Math.max(.2,(time-previousTime)*.009)) failures.push('Track teleported between frames');
+      previousPosition=currentPosition; previousTime=time;
+      positions.add(Math.floor(currentPosition)); samples++;
+      // Scroll the containing dialog while the animation crosses virtual-window boundaries.
+      scrollContainer.scrollTop=scrollOrigin+Math.sin((time-start)/130)*25;
+      if (time-start<2400) requestAnimationFrame(sample);
+      else resolve({failures,samples,boundaries:positions.size,position:currentPosition, hidden:document.hidden, rect:JSON.stringify(reel.getBoundingClientRect()), reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+    };
+    requestAnimationFrame(sample);
+  }));
+  assert.deepEqual(continuity.failures, [], 'No poster swapping or jumps while scrolling during a draw');
+  // Software-rendered CI has no guaranteed FPS: check continuity, not the host's frame rate.
+  assert(continuity.samples>=5 && continuity.boundaries>=2, `Sampled real frames across card boundaries: ${JSON.stringify(continuity)}`);
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog
     .getByRole('button', { name: 'Показать результат', exact: true })

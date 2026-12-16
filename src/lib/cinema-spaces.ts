@@ -1,6 +1,6 @@
 export type CinemaSpace = "discover" | "library" | "together" | "more";
 export const SPACE_DESTINATIONS = {
-  discover: ['catalog', 'top', 'world', 'showtimes'],
+  discover: ['assistant', 'catalog', 'top', 'world', 'showtimes'],
   library: ['watchlist', 'favorites', 'profile', 'wrapped', 'achievements', 'challenges'],
   together: ['collab', 'friends', 'chat', 'watchroom'],
   more: ['games', 'leaderboard', 'premiere', 'birthdays'],

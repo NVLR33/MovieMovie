@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import type { Film } from '@/lib/data';
 import MaterialCover from '../movie/material-cover';
@@ -28,10 +28,15 @@ export default function PosterReel({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const position = useRef(0);
+  const activeSerial = useRef<number | null>(null);
+  const spinStarted = useRef<number | null>(null);
+  const repaint = useRef<(() => void) | null>(null);
   const [base, setBase] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
   const items = draw?.items.length ? draw.items : pool;
+  // Recycled edge cards must be positioned in the same commit, before the browser paints.
+  useLayoutEffect(() => { repaint.current?.(); }, [base, items]);
   useEffect(() => {
     const node = root.current;
     if (!node || !items.length) return;
@@ -40,11 +45,14 @@ export default function PosterReel({
       hidden = document.hidden,
       frame = 0,
       last = 0,
-      start = 0,
-      currentBase = 0;
+      currentBase = Math.floor(position.current);
     let step = 180;
-    if (draw)
-      position.current = draw.phase === 'done' ? ROULETTE_WINNER_INDEX : 0;
+    if (draw && activeSerial.current !== draw.serial) {
+      activeSerial.current = draw.serial;
+      spinStarted.current = null;
+      position.current = 0;
+    }
+    if (draw?.phase === 'done') position.current = ROULETTE_WINNER_INDEX;
     const paint = () => {
       const nextBase = Math.floor(position.current);
       if (nextBase !== currentBase) {
@@ -52,13 +60,14 @@ export default function PosterReel({
         setBase(nextBase);
       }
       node.querySelectorAll<HTMLElement>('[data-reel-slot]').forEach((card) => {
-        const distance =
-          Number(card.dataset.reelSlot) - (position.current - nextBase);
+        // Absolute track positions stay continuous even while React commits a new window.
+        const distance = Number(card.dataset.reelIndex) - position.current;
         const away = Math.abs(distance);
         card.style.transform = `translate3d(${distance * step}px,${distance * distance * 6}px,${-away * 35}px) rotate(${distance * 5}deg) scale(${1 - Math.min(0.3, away * 0.045)})`;
         card.style.opacity = String(Math.max(0.12, 1 - away * 0.17));
       });
     };
+    repaint.current = paint;
     const measure = () => {
       step = Math.max(108, Math.min(205, node.clientWidth / 5.3));
       node.style.setProperty('--reel-card', `${step * 0.84}px`);
@@ -69,13 +78,13 @@ export default function PosterReel({
       paint();
     };
     const tick = (time: number) => {
-      if (!start) start = time;
+      if (spinStarted.current === null) spinStarted.current = time;
       const delta = last ? Math.min(time - last, 64) : 0;
       last = time;
       if (draw?.phase === 'spinning') {
         const t = media.matches
           ? 1
-          : Math.min(1, (time - start) / POSTER_SPIN_MS);
+          : Math.min(1, (time - spinStarted.current) / POSTER_SPIN_MS);
         position.current = ROULETTE_WINNER_INDEX * (t * t * (3 - 2 * t));
       } else if (
         !draw &&
@@ -124,6 +133,7 @@ export default function PosterReel({
     document.addEventListener('visibilitychange', visibility);
     return () => {
       cancelAnimationFrame(frame);
+      repaint.current = null;
       observer.disconnect();
       resize.disconnect();
       media.removeEventListener('change', changed);
@@ -136,16 +146,18 @@ export default function PosterReel({
         <div className="poster-reel-glow" />
         {items.length > 0 &&
           (pool.length === 1 ? [0] : SLOTS).map((slot) => {
-            const film = items[mod(base + slot, items.length)];
+            const index = base + slot;
+            const film = items[mod(index, items.length)];
             return (
               <div
                 className="poster-reel-card"
                 data-reel-slot={slot}
+                data-reel-index={index}
                 data-film-id={film.id}
-                key={slot}
+                key={index}
               >
                 <MaterialCover film={film} preview={false} badges={false} />
-                <span>{film.title}</span>
+                <span className="poster-reel-title">{film.title}</span>
               </div>
             );
           })}

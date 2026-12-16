@@ -1,3 +1,11 @@
+import { askCinemaAssistant, cinemaAssistantBotReply } from "./cinema-assistant-server";
+import {
+  retentionSnapshot,
+  changeRetentionPreference,
+  revokeRetention,
+  retentionReply,
+} from "./telegram-retention-server";
+import { RETENTION_KEYS, type RetentionKey } from "./telegram-retention";
 import { telegramIdentity as identity } from "./telegram-identity-server";
 import {
   dailyBotReply,
@@ -64,7 +72,8 @@ async function connection(tx: Queryable, userId: number) {
     )
   )[0];
 }
-function settingsReply(c: Connection): BotReply {
+async function settingsReply(tx: Queryable, c: Connection): Promise<BotReply> {
+  const retention = await retentionSnapshot(tx, c.user_id);
   const toggle = (key: string, label: string, on: boolean) => [
     {
       text: `${on ? "✓" : "○"} ${label}`,
@@ -72,7 +81,7 @@ function settingsReply(c: Connection): BotReply {
     },
   ];
   return {
-    text: `Квиз: ${String(c.quiz_hour).padStart(2, "0")}:00 · ${c.quiz_timezone}. Время меняется в Mini App.\n\nУведомления: ${c.enabled ? "включены" : "на паузе"}.\nСайт: ответы, друзья, рекомендации и другие уведомления колокольчика. Личные сообщения не пересылаются.\nОценки друзей: только новые оценки тех, кто разрешил делиться.\nМои оценки друзьям: отдельное согласие, по умолчанию выключено. Только первая оценка, без рассылки правок и старой истории.\n\nНастройки синхронизированы с сайтом. /disconnect отключит всё, но сохранит вход через Telegram.`,
+    text: `Квиз: ${String(c.quiz_hour).padStart(2, "0")}:00 · ${c.quiz_timezone}. Время меняется в Mini App.\n\nУведомления: ${c.enabled ? "включены" : "на паузе"}.\nСайт: ответы, друзья, рекомендации и другие уведомления колокольчика. Личные сообщения не пересылаются.\nОценки друзей: только новые оценки тех, кто разрешил делиться.\nМои оценки друзьям: отдельное согласие, по умолчанию выключено. Только первая оценка, без рассылки правок и старой истории.\n\nУмные напоминания — отдельная подписка, максимум одно за 24 часа и три за семь дней, с 09:00 до 22:00 по часовому поясу квиза. Стрик считается по просмотрам UTC, не по оценкам; кнопка не отмечает просмотр. Социальные пуши требуют согласия автора и 10 общих оценок, текст комментариев не пересылается.\n\nНастройки синхронизированы с сайтом. /disconnect отключит всё, но сохранит вход через Telegram.`,
     reply_markup: {
       inline_keyboard: [
         toggle("enabled", "Получать уведомления", c.enabled),
@@ -80,6 +89,30 @@ function settingsReply(c: Connection): BotReply {
         toggle("friends", "Новые оценки друзей", c.friend_ratings),
         toggle("daily", "Ежедневный квиз", c.daily_quiz),
         toggle("share", "Делиться моими оценками", c.share_ratings),
+        ...(retention.retentionAvailable
+          ? [
+              toggle(
+                "streak",
+                "Напоминать о стрике просмотров",
+                retention.streakReminder,
+              ),
+              toggle(
+                "anniversary",
+                "Годовщины моих 10/10",
+                retention.ratingAnniversary,
+              ),
+              toggle(
+                "social",
+                "Комментарии друзей с близким вкусом",
+                retention.socialDiscovery,
+              ),
+              toggle(
+                "reviews",
+                "Разрешить друзьям пуши о моих комментариях",
+                retention.shareReviews,
+              ),
+            ]
+          : []),
       ],
     },
   };
@@ -116,6 +149,7 @@ export async function assistantSnapshot(userId: number) {
     ids.length === 1 && (await identity(db, ids[0].subject)) === userId;
   const connected = !!(linked && c && c.telegram_id === ids[0].subject);
   return {
+    ...(await retentionSnapshot(db, userId)),
     available: assistantReady(),
     url: assistantUrl(),
     miniAppUrl: miniAppUrl(),
@@ -150,6 +184,7 @@ export async function changeAssistantSettings(
       );
     if (body.action === "disconnect") {
       await revokeGroupConsent(tx, userId);
+      await revokeRetention(tx, userId);
       await tx.execute(
         sql`UPDATE mg_telegram_connections SET enabled=false,share_ratings=false,daily_quiz=false WHERE user_id=${userId}`,
       );
@@ -173,6 +208,15 @@ export async function changeAssistantSettings(
       await tx.execute(
         sql`UPDATE mg_telegram_connections SET quiz_timezone=${body.timezone},quiz_hour=${Number(body.hour)} WHERE user_id=${userId}`,
       );
+      return;
+    }
+    if (
+      body.action === "preference" &&
+      typeof body.key === "string" &&
+      RETENTION_KEYS.includes(body.key as RetentionKey) &&
+      typeof body.value === "boolean"
+    ) {
+      await changeRetentionPreference(tx, userId, body.key, body.value);
       return;
     }
     const columns = {
@@ -289,6 +333,7 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
         sql`INSERT INTO mg_telegram_connections(user_id,telegram_id) VALUES(${userId},${u.telegramId}) ON CONFLICT(user_id) DO UPDATE SET telegram_id=excluded.telegram_id,enabled=false,share_ratings=false,started_at=now()`,
       );
       await discardNotices(tx, userId);
+      await revokeRetention(tx, userId);
       c = (await connection(tx, userId))!;
     }
     let reply: BotReply;
@@ -320,9 +365,12 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
         else throw e;
       }
     } else if (["/settings", "settings"].includes(command))
-      reply = settingsReply(c);
+      reply = await settingsReply(tx, c);
     else if (command === "/stop" || command === "/disconnect") {
-      if (command === "/disconnect") await revokeGroupConsent(tx, userId);
+      if (command === "/disconnect") {
+        await revokeGroupConsent(tx, userId);
+        await revokeRetention(tx, userId);
+      }
       await tx.execute(
         sql`UPDATE mg_telegram_connections SET enabled=false,daily_quiz=CASE WHEN ${command === "/disconnect"} THEN false ELSE daily_quiz END,share_ratings=CASE WHEN ${command === "/disconnect"} THEN false ELSE share_ratings END WHERE user_id=${userId}`,
       );
@@ -333,6 +381,24 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
             ? "Уведомления на паузе. Поиск и список доступны. Публикация оценок — отдельная настройка в /settings. Вход через Telegram не изменён."
             : "Уведомления и публикация оценок отключены. Вход через Telegram и твой список на сайте сохранены. Для настройки — /settings.",
       };
+    } else if (
+      u.callbackId &&
+      /^pref:(streak|anniversary|social|reviews):[01]$/.test(command)
+    ) {
+      const [, key, value] = command.split(":");
+      const keys = {
+        streak: "streakReminder",
+        anniversary: "ratingAnniversary",
+        social: "socialDiscovery",
+        reviews: "shareReviews",
+      };
+      await changeRetentionPreference(
+        tx,
+        userId,
+        keys[key as keyof typeof keys],
+        value === "1",
+      );
+      reply = await settingsReply(tx, (await connection(tx, userId))!);
     } else if (
       u.callbackId &&
       /^pref:(enabled|site|friends|share|daily):[01]$/.test(command)
@@ -360,7 +426,7 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
                 ? "daily"
                 : undefined,
         );
-      reply = settingsReply((await connection(tx, userId))!);
+      reply = await settingsReply(tx, (await connection(tx, userId))!);
     } else if (
       u.callbackId &&
       /^save:[1-9]\d{0,9}$/.test(command) &&
@@ -432,6 +498,13 @@ export async function handleAssistantUpdate(u: AssistantUpdate) {
           [{ text: "Весь список на сайте", url: siteLink("/watchlist")! }],
         ],
       };
+    } else if (command === '/assist' || command === '/assistant' || (!u.callbackId && !command.startsWith('/') && /^(?:я\s+)?(?:посмотрел|оценил|оцени\s|поставь\s|отложи\s|сохрани\s|добавь\s|подбери|посоветуй|найди\s)|фантаст|комеди|триллер|до двух часов|буду смотреть|что посмотреть/iu.test(u.text))) {
+      try {
+        const text = u.text.replace(/^\/(?:assist|assistant)(?:@[A-Za-z0-9_]+)?\s*/iu,'');
+        reply = cinemaAssistantBotReply(await askCinemaAssistant(tx,userId,text));
+      } catch {
+        reply = {text:'Не удалось разобрать запрос или подготовить черновик. Попробуй: «Триллер до 120 минут, не смотрел» или «Посмотрел Интерстеллар, 9 из 10». Обычный поиск — пришли только название.'};
+      }
     } else if (command === "/help") reply = { text: ASSISTANT_HELP };
     else if (u.callbackId || command.startsWith("/"))
       reply = {
@@ -534,6 +607,8 @@ async function deliverable(job: Job): Promise<BotReply | null> {
       (await identity(db, job.chat_id)) !== job.user_id
     )
       return null;
+    if (job.category === "retention")
+      return c.enabled ? retentionReply(db, job.id, job.user_id) : null;
     if (
       job.category !== "command" &&
       (!c.enabled ||

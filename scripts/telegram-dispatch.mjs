@@ -40,6 +40,10 @@ try {
   console.log(
     JSON.stringify({
       ...counters,
+      retentionQueued: Number(result.retentionQueued) || 0,
+      ...(["ok", "unavailable", "disabled"].includes(result.retentionStatus)
+        ? { retentionStatus: result.retentionStatus }
+        : {}),
       ...(["ok", "unavailable"].includes(result.dailyStatus)
         ? { dailyStatus: result.dailyStatus }
         : {}),

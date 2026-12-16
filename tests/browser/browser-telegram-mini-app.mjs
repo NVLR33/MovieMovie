@@ -374,6 +374,23 @@ try {
     .getByRole("button", { name: "Закрыть тренировку", exact: true })
     .click();
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  const retentionToggle = page.getByRole("checkbox", {
+    name: "Напоминать о стрике просмотров",
+    exact: true,
+  });
+  assert.equal(await retentionToggle.isChecked(), false);
+  await retentionToggle.click();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("label")].some(
+      (label) =>
+        label.textContent.includes("Напоминать о стрике просмотров") &&
+        label.querySelector("input")?.checked,
+    ),
+  );
+  await page.waitForFunction(
+    () => !document.querySelector(".tma-settings fieldset")?.disabled,
+  );
+
   const enabled = page.getByRole("checkbox", {
     name: "Получать уведомления",
     exact: true,

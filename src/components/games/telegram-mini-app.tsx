@@ -39,6 +39,11 @@ type Settings = {
   connected: boolean;
   enabled: boolean;
   siteNotifications: boolean;
+  retentionAvailable: boolean;
+  streakReminder: boolean;
+  ratingAnniversary: boolean;
+  socialDiscovery: boolean;
+  shareReviews: boolean;
   friendRatings: boolean;
   shareRatings: boolean;
   dailyQuiz: boolean;
@@ -1110,6 +1115,23 @@ export default function TelegramMiniApp() {
                         ["friendRatings", "Оценки друзей"],
                         ["shareRatings", "Делиться моими оценками с друзьями"],
                         ["dailyQuiz", "Присылать вопрос дня утром"],
+                        ...(boot.settings.retentionAvailable
+                          ? ([
+                              [
+                                "streakReminder",
+                                "Напоминать о стрике просмотров",
+                              ],
+                              ["ratingAnniversary", "Годовщины моих 10/10"],
+                              [
+                                "socialDiscovery",
+                                "Комментарии друзей с близкими оценками",
+                              ],
+                              [
+                                "shareReviews",
+                                "Разрешить друзьям пуши о моих новых комментариях",
+                              ],
+                            ] as const)
+                          : []),
                       ] as const
                     ).map(([key, label]) => (
                       <label className="tma-check" key={key}>
@@ -1121,6 +1143,13 @@ export default function TelegramMiniApp() {
                         {label}
                       </label>
                     ))}
+                    <p className="tma-muted">
+                      Умные напоминания: не больше одного в день и трёх за семь
+                      дней, с 09:00 до 22:00 по часовому поясу ниже. Стрик — по
+                      просмотрам UTC, не оценкам. Социальные пуши — от 10 общих
+                      оценок и 85% сходства, без текста и спойлеров; автору
+                      нужно также разрешить делиться оценками.
+                    </p>
                     <p className="tma-muted">
                       Публикация твоих оценок — отдельное согласие. Рассылка
                       квиза работает только при включённом общем выключателе.

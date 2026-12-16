@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+
 import {
   useEffect,
   useMemo,
@@ -84,7 +86,8 @@ function MovieDetailContent({
   onSeriesUpdated: () => Promise<void>;
 }) {
   const posterAnchor = useRef<HTMLDivElement>(null);
-  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const [reviewsOpen, setReviewsOpen] = useState(() => searchParams.get('discussion') === '1');
   const requireAuth = (callback: () => void) => {
     if (!data.user) setReviewsOpen(false);
     requestAuth(callback);

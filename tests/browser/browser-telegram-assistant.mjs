@@ -83,6 +83,27 @@ try {
     "start the test app with dummy Telegram configuration",
   );
   assert.equal(snapshot.linked, false);
+  const film = (await db.query("SELECT id FROM mg_movies ORDER BY id LIMIT 1"))
+    .rows[0];
+  const review = (
+    await db.query(
+      "INSERT INTO mg_comments(user_id,movie_id,body) VALUES($1,$2,$3) RETURNING id",
+      [owner.user.id, film.id, "Retention deep link fixture comment"],
+    )
+  ).rows[0];
+  const detailResponse = await page.goto(`${base}/movie/${film.id}?discussion=1&comment=${review.id}`);
+  assert.equal(detailResponse.status(), 200, 'Deep-linked review is SSR-safe');
+  await page
+    .getByRole("dialog", { name: "Комментарии", exact: true })
+    .waitFor();
+  await page.locator(`#comment-${review.id}`).waitFor();
+  await page.waitForFunction(
+    (id) => document.activeElement?.id === `comment-${id}`,
+    review.id,
+  );
+  await page
+    .getByRole("button", { name: "Закрыть комментарии", exact: true })
+    .click();
   await page.goto(base + "/profile?section=security");
   await waitForAppReady(page);
   const card = page.getByRole("region", { name: "Твой Telegram-ассистент" });
@@ -147,6 +168,35 @@ try {
   };
   await change(enabled);
   assert.equal(await enabled.isChecked(), true);
+  for (const name of [
+    "Напоминать о стрике просмотров",
+    "Годовщины моих 10/10",
+    "Комментарии друзей с близкими оценками",
+    "Разрешить друзьям пуши о моих новых комментариях",
+  ]) {
+    const control = card.getByRole("checkbox", { name, exact: false });
+    assert.equal(await control.isChecked(), false);
+    await change(control);
+    assert.equal(await control.isChecked(), true);
+  }
+  const retentionState = await (
+    await owner.context.request.get(base + "/api/telegram")
+  ).json();
+  for (const key of [
+    "streakReminder",
+    "ratingAnniversary",
+    "socialDiscovery",
+    "shareReviews",
+  ])
+    assert.equal(retentionState[key], true);
+  const otherRetention = await (
+    await other.context.request.get(base + "/api/telegram")
+  ).json();
+  assert.equal(
+    otherRetention.socialDiscovery,
+    false,
+    "Retention preferences are owner scoped",
+  );
   await change(site);
   assert.equal(await site.isChecked(), false);
   await change(friends);
@@ -304,7 +354,9 @@ try {
 } finally {
   for (const c of contexts) await c.close();
   await browser.close();
-  if (users.length)
+  if (users.length) {
+    await db.query("delete from mg_comments where user_id=any($1::integer[])", [users]);
     await db.query("delete from mg_users where id=any($1::integer[])", [users]);
+  }
   await db.end();
 }

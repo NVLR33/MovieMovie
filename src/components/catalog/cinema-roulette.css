@@ -185,15 +185,17 @@
   will-change: transform;
   pointer-events: none;
 }
-.poster-reel-card .material-cover {
+:root .poster-reel-card .material-cover {
   width: 100%;
   aspect-ratio: 2/3;
   border-radius: 10px;
-  border: 1px solid var(--border-hi);
+  border: 0;
+  margin: 0;
+  padding: 0;
   box-shadow: 0 18px 35px #0004;
   overflow: hidden;
 }
-.poster-reel-card > span {
+.poster-reel-card > .poster-reel-title {
   display: block;
   margin-top: 10px;
   text-align: center;

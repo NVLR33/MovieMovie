@@ -1258,6 +1258,125 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzzzzzzzzzzzzzzz-telegram-retention.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzzz-telegram-retention.sql' AND checksum <> '4697f1ef83f06ddc93268bfa605f09c66aa178cbcc6f4cae1e6add190dceb68c') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzzzzzz-telegram-retention.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzzz-telegram-retention.sql') THEN
+    EXECUTE $file_4697f1ef83f06ddc$
+-- Optional retention is off until each person explicitly opts in.
+CREATE TABLE IF NOT EXISTS mg_tg_retention_preferences (
+  user_id integer PRIMARY KEY REFERENCES mg_users(id) ON DELETE CASCADE,
+  streak boolean NOT NULL DEFAULT false,
+  anniversary boolean NOT NULL DEFAULT false,
+  social boolean NOT NULL DEFAULT false,
+  share_reviews boolean NOT NULL DEFAULT false,
+  social_since timestamp NOT NULL DEFAULT now(),
+  share_reviews_since timestamp NOT NULL DEFAULT now(),
+  last_checked_at timestamp
+);
+-- Do not invent dates for historical ratings. Track a continuous 10/10 period from now on.
+CREATE TABLE IF NOT EXISTS mg_rating_moments (
+  rating_id integer PRIMARY KEY REFERENCES mg_ratings(id) ON DELETE CASCADE,
+  perfect_at timestamp
+);
+CREATE INDEX IF NOT EXISTS mg_rating_moments_date ON mg_rating_moments(perfect_at);
+CREATE OR REPLACE FUNCTION mg_track_perfect_rating() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_catalog AS $$
+DECLARE moment timestamp;
+BEGIN
+  IF NEW.value = 10 THEN
+    IF TG_OP = 'INSERT' OR OLD.value IS DISTINCT FROM 10 THEN
+      moment := timezone('UTC',now());
+    ELSE
+      SELECT perfect_at INTO moment FROM mg_rating_moments WHERE rating_id=NEW.id;
+    END IF;
+  END IF;
+  INSERT INTO mg_rating_moments(rating_id,perfect_at) VALUES(NEW.id,moment)
+    ON CONFLICT(rating_id) DO UPDATE SET perfect_at=excluded.perfect_at;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER mg_perfect_rating AFTER INSERT OR UPDATE OF value ON mg_ratings
+  FOR EACH ROW EXECUTE FUNCTION mg_track_perfect_rating();
+CREATE TABLE IF NOT EXISTS mg_tg_retention_events (
+  id serial PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  outbox_id integer NOT NULL REFERENCES mg_telegram_outbox(id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK(kind IN ('streak','anniversary','social')),
+  source_key text NOT NULL,
+  local_day text NOT NULL,
+  expires_at timestamp NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT mg_tg_retention_day UNIQUE(user_id,local_day),
+  CONSTRAINT mg_tg_retention_source UNIQUE(user_id,source_key),
+  CONSTRAINT mg_tg_retention_outbox UNIQUE(outbox_id)
+);
+CREATE INDEX IF NOT EXISTS mg_tg_retention_user_date ON mg_tg_retention_events(user_id,created_at);
+ALTER TABLE mg_telegram_outbox DROP CONSTRAINT IF EXISTS mg_telegram_outbox_category_check;
+ALTER TABLE mg_telegram_outbox ADD CONSTRAINT mg_telegram_outbox_category_check CHECK(category IN ('site','rating','command','daily','retention'));
+ALTER TABLE mg_tg_retention_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_tg_retention_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mg_rating_moments ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_tg_retention_preferences,mg_tg_retention_events,mg_rating_moments FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_tg_retention_events_id_seq FROM PUBLIC;
+DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=r) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_tg_retention_preferences,mg_tg_retention_events,mg_rating_moments FROM %I',r);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_tg_retention_events_id_seq FROM %I',r);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_4697f1ef83f06ddc$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzzzzzz-telegram-retention.sql', '4697f1ef83f06ddc93268bfa605f09c66aa178cbcc6f4cae1e6add190dceb68c');
+  END IF;
+END
+$apply_migration$;
+
+
+-- ========== 20261122-zzzzzzzzzzzzzzzzzzzzz-cinema-assistant.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzzzz-cinema-assistant.sql' AND checksum <> '7401df4984950f9459ca4b3ab5198d9727a52c870662b0188e0d98b2f877ac45') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzzzzzzz-cinema-assistant.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzzzz-cinema-assistant.sql') THEN
+    EXECUTE $file_7401df4984950f94$
+-- Private, short-lived confirmations. A query can only propose; a separate explicit claim writes.
+CREATE TABLE IF NOT EXISTS mg_cinema_assistant_drafts (
+  id text PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  movie_id integer NOT NULL REFERENCES mg_movies(id) ON DELETE CASCADE,
+  action text NOT NULL CHECK(action IN ('watch','rate','comment','bookmark')),
+  payload jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','processing','done','failed')),
+  created_at timestamp NOT NULL DEFAULT timezone('UTC',now()),
+  expires_at timestamp NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mg_cinema_assistant_owner_date ON mg_cinema_assistant_drafts(user_id,created_at);
+CREATE INDEX IF NOT EXISTS mg_cinema_assistant_expiry ON mg_cinema_assistant_drafts(expires_at);
+ALTER TABLE mg_cinema_assistant_drafts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mg_cinema_assistant_drafts FROM PUBLIC;
+DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=r) THEN
+      EXECUTE format('REVOKE ALL ON mg_cinema_assistant_drafts FROM %I',r);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_7401df4984950f94$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzzzzzzz-cinema-assistant.sql', '7401df4984950f9459ca4b3ab5198d9727a52c870662b0188e0d98b2f877ac45');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -1277,6 +1396,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_bookmarks', false),
   ('mg_challenge_progress', false),
   ('mg_challenges', false),
+  ('mg_cinema_assistant_drafts', true),
   ('mg_cinema_pets', true),
   ('mg_collab_items', false),
   ('mg_collab_lists', false),
@@ -1300,6 +1420,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_capsule', true),
   ('mg_premiere_preferences', true),
   ('mg_rating_details', true),
+  ('mg_rating_moments', true),
   ('mg_ratings', false),
   ('mg_reactions', false),
   ('mg_realtime_versions', true),
@@ -1319,6 +1440,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_group_chats', true),
   ('mg_tg_group_members', true),
   ('mg_tg_quiz_media', true),
+  ('mg_tg_retention_events', true),
+  ('mg_tg_retention_preferences', true),
   ('mg_user_title_awards', true),
   ('mg_users', false),
   ('mg_watch_rooms', true),
@@ -1383,6 +1506,14 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_challenges', 'target', 'integer', true, true),
   ('mg_challenges', 'xp_reward', 'integer', true, true),
   ('mg_challenges', 'icon', 'text', false, true),
+  ('mg_cinema_assistant_drafts', 'id', 'text', true, false),
+  ('mg_cinema_assistant_drafts', 'user_id', 'integer', true, false),
+  ('mg_cinema_assistant_drafts', 'movie_id', 'integer', true, false),
+  ('mg_cinema_assistant_drafts', 'action', 'text', true, false),
+  ('mg_cinema_assistant_drafts', 'payload', 'jsonb', false, false),
+  ('mg_cinema_assistant_drafts', 'status', 'text', true, true),
+  ('mg_cinema_assistant_drafts', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_cinema_assistant_drafts', 'expires_at', 'timestamp without time zone', true, false),
   ('mg_cinema_pets', 'user_id', 'integer', true, false),
   ('mg_cinema_pets', 'name', 'text', true, true),
   ('mg_cinema_pets', 'balance', 'integer', true, true),
@@ -1556,6 +1687,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_rating_details', 'sound', 'real', true, false),
   ('mg_rating_details', 'acting', 'real', true, false),
   ('mg_rating_details', 'atmosphere', 'real', true, false),
+  ('mg_rating_moments', 'rating_id', 'integer', true, false),
+  ('mg_rating_moments', 'perfect_at', 'timestamp without time zone', false, false),
   ('mg_ratings', 'id', 'integer', true, true),
   ('mg_ratings', 'user_id', 'integer', true, false),
   ('mg_ratings', 'movie_id', 'integer', true, false),
@@ -1666,6 +1799,22 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_quiz_media', 'enabled', 'boolean', true, true),
   ('mg_tg_quiz_media', 'approved_by', 'integer', false, false),
   ('mg_tg_quiz_media', 'approved_at', 'timestamp without time zone', true, true),
+  ('mg_tg_retention_events', 'id', 'integer', true, true),
+  ('mg_tg_retention_events', 'user_id', 'integer', true, false),
+  ('mg_tg_retention_events', 'outbox_id', 'integer', true, false),
+  ('mg_tg_retention_events', 'kind', 'text', true, false),
+  ('mg_tg_retention_events', 'source_key', 'text', true, false),
+  ('mg_tg_retention_events', 'local_day', 'text', true, false),
+  ('mg_tg_retention_events', 'expires_at', 'timestamp without time zone', true, false),
+  ('mg_tg_retention_events', 'created_at', 'timestamp without time zone', true, true),
+  ('mg_tg_retention_preferences', 'user_id', 'integer', true, false),
+  ('mg_tg_retention_preferences', 'streak', 'boolean', true, true),
+  ('mg_tg_retention_preferences', 'anniversary', 'boolean', true, true),
+  ('mg_tg_retention_preferences', 'social', 'boolean', true, true),
+  ('mg_tg_retention_preferences', 'share_reviews', 'boolean', true, true),
+  ('mg_tg_retention_preferences', 'social_since', 'timestamp without time zone', true, true),
+  ('mg_tg_retention_preferences', 'share_reviews_since', 'timestamp without time zone', true, true),
+  ('mg_tg_retention_preferences', 'last_checked_at', 'timestamp without time zone', false, false),
   ('mg_user_title_awards', 'id', 'integer', true, true),
   ('mg_user_title_awards', 'user_id', 'integer', true, false),
   ('mg_user_title_awards', 'title_id', 'text', true, false),
@@ -1726,6 +1875,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_birthday_awards', 'mg_birthday_award_unique', 'user_id,year', true),
   ('mg_birthday_profiles', 'mg_birthday_month_user', 'month,user_id', false),
   ('mg_bookmarks', 'mg_bookmark_unique', 'user_id,movie_id', true),
+  ('mg_cinema_assistant_drafts', 'mg_cinema_assistant_owner_date', 'user_id,created_at', false),
+  ('mg_cinema_assistant_drafts', 'mg_cinema_assistant_expiry', 'expires_at', false),
   ('mg_comments', 'mg_comment_movie_date', 'movie_id,created_at', false),
   ('mg_episode_ratings', 'mg_episode_rating_unique', 'user_id,episode_id', true),
   ('mg_favorites', 'mg_favorite_unique', 'user_id,movie_id', true),
@@ -1749,6 +1900,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_capsule', 'mg_premiere_capsule_year_id', 'year,id', false),
   ('mg_rating_details', 'mg_rating_details_unique', 'user_id,movie_id', true),
   ('mg_rating_details', 'mg_rating_details_movie', 'movie_id', false),
+  ('mg_rating_moments', 'mg_rating_moments_date', 'perfect_at', false),
   ('mg_ratings', 'mg_rating_unique', 'user_id,movie_id', true),
   ('mg_ratings', 'mg_rating_movie_value', 'movie_id,value', false),
   ('mg_reactions', 'mg_reaction_unique', 'user_id,comment_id', true),
@@ -1769,6 +1921,10 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_duels', 'mg_tg_duel_rematch', 'rematch_of', true),
   ('mg_tg_group_members', 'mg_tg_group_user', 'chat_id,user_id', true),
   ('mg_tg_group_members', 'mg_tg_group_telegram', 'chat_id,telegram_id', true),
+  ('mg_tg_retention_events', 'mg_tg_retention_day', 'user_id,local_day', true),
+  ('mg_tg_retention_events', 'mg_tg_retention_source', 'user_id,source_key', true),
+  ('mg_tg_retention_events', 'mg_tg_retention_outbox', 'outbox_id', true),
+  ('mg_tg_retention_events', 'mg_tg_retention_user_date', 'user_id,created_at', false),
   ('mg_user_title_awards', 'mg_user_title_unique', 'user_id,title_id', true),
   ('mg_watch_rooms', 'mg_watch_room_choice_host', 'host_id,choice_expires_at', false),
   ('mg_watches', 'mg_watch_user_movie', 'user_id,movie_id', false),
@@ -1792,6 +1948,9 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_challenge_progress', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_challenge_progress', 'f', 'challenge_id', 'mg_challenges', 'id', 'a'),
   ('mg_challenges', 'p', 'id', '', '', ''),
+  ('mg_cinema_assistant_drafts', 'p', 'id', '', '', ''),
+  ('mg_cinema_assistant_drafts', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_cinema_assistant_drafts', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
   ('mg_cinema_pets', 'p', 'user_id', '', '', ''),
   ('mg_cinema_pets', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_collab_items', 'p', 'id', '', '', ''),
@@ -1851,6 +2010,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_premiere_preferences', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_rating_details', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_rating_details', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
+  ('mg_rating_moments', 'p', 'rating_id', '', '', ''),
+  ('mg_rating_moments', 'f', 'rating_id', 'mg_ratings', 'id', 'c'),
   ('mg_ratings', 'p', 'id', '', '', ''),
   ('mg_ratings', 'f', 'user_id', 'mg_users', 'id', 'a'),
   ('mg_ratings', 'f', 'movie_id', 'mg_movies', 'id', 'a'),
@@ -1899,6 +2060,11 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_tg_quiz_media', 'p', 'id', '', '', ''),
   ('mg_tg_quiz_media', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
   ('mg_tg_quiz_media', 'f', 'approved_by', 'mg_users', 'id', 'n'),
+  ('mg_tg_retention_events', 'p', 'id', '', '', ''),
+  ('mg_tg_retention_events', 'f', 'user_id', 'mg_users', 'id', 'c'),
+  ('mg_tg_retention_events', 'f', 'outbox_id', 'mg_telegram_outbox', 'id', 'c'),
+  ('mg_tg_retention_preferences', 'p', 'user_id', '', '', ''),
+  ('mg_tg_retention_preferences', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_user_title_awards', 'p', 'id', '', '', ''),
   ('mg_user_title_awards', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_users', 'p', 'id', '', '', ''),
