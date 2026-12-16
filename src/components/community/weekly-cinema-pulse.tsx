@@ -13,7 +13,11 @@ import {
   Users,
 } from 'lucide-react';
 import type { Film } from '@/lib/data';
-import type { WeeklyPulse } from '@/lib/weekly-pulse';
+import {
+  pulseDiscoveries,
+  type WeeklyPulse,
+  type PulseDiscoveryReason,
+} from '@/lib/weekly-pulse';
 type Action = (
   payload: Record<string, unknown>,
   success?: string,
@@ -23,6 +27,7 @@ function PulseCard({
   film,
   place,
   viewers,
+  reason,
   lead,
   saved,
   watched,
@@ -34,7 +39,8 @@ function PulseCard({
 }: {
   film: Film;
   place: number;
-  viewers: number;
+  viewers?: number;
+  reason?: PulseDiscoveryReason;
   lead: boolean;
   saved: boolean;
   watched: boolean;
@@ -45,15 +51,16 @@ function PulseCard({
   en: boolean;
 }) {
   const [busy, setBusy] = useState<'bookmark' | 'watch' | null>(null);
+  const viewerCount = viewers ?? 0;
   const viewerLabel = en
-    ? viewers === 1
+    ? viewerCount === 1
       ? 'viewer'
       : 'viewers'
-    : viewers % 10 === 1 && viewers % 100 !== 11
+    : viewerCount % 10 === 1 && viewerCount % 100 !== 11
       ? 'зритель'
-      : viewers % 10 >= 2 &&
-          viewers % 10 <= 4 &&
-          (viewers % 100 < 12 || viewers % 100 > 14)
+      : viewerCount % 10 >= 2 &&
+          viewerCount % 10 <= 4 &&
+          (viewerCount % 100 < 12 || viewerCount % 100 > 14)
         ? 'зрителя'
         : 'зрителей';
   const number = (value: number) =>
@@ -93,7 +100,11 @@ function PulseCard({
   return (
     <article
       className={`weekly-pulse-card ${lead ? 'weekly-pulse-lead' : 'weekly-pulse-small'} tone-${materialTone(film)}`}
-      aria-label={`${en ? 'Place' : 'Место'} ${place}: ${film.title}`}
+      aria-label={
+        reason
+          ? `${en ? 'Idea' : 'Идея'}: ${film.title}`
+          : `${en ? 'Place' : 'Место'} ${place}: ${film.title}`
+      }
     >
       <div className="weekly-pulse-poster">
         <a
@@ -116,12 +127,28 @@ function PulseCard({
         </button>
       </div>
       <div className="weekly-pulse-info">
-        <span
-          className="weekly-pulse-place"
-          aria-label={`${en ? 'Place' : 'Место'} ${place}`}
-        >
-          #{place}
-        </span>
+        {reason ? (
+          <span className="weekly-pulse-reason">
+            {reason === 'rated'
+              ? en
+                ? 'Viewer-rated'
+                : 'Зрители оценили'
+              : reason === 'short'
+                ? en
+                  ? 'Up to 100 minutes'
+                  : 'До 100 минут'
+                : en
+                  ? 'Discover a story'
+                  : 'За пределами привычного'}
+          </span>
+        ) : (
+          <span
+            className="weekly-pulse-place"
+            aria-label={`${en ? 'Place' : 'Место'} ${place}`}
+          >
+            #{place}
+          </span>
+        )}
 
         <a
           className="weekly-pulse-title"
@@ -144,13 +171,27 @@ function PulseCard({
             {number(film.ratingCount)} {en ? 'votes' : 'оценок'}
           </small>
         )}
-        <span className="weekly-pulse-viewers">
-          <Users size={12} />
-          <b>{number(viewers)}</b>
-          <small>
-            {viewerLabel} / {en ? '7 days' : '7 дней'}
-          </small>
-        </span>
+        {viewers !== undefined && (
+          <span className="weekly-pulse-viewers">
+            <Users size={12} />
+            <b>{number(viewers)}</b>
+            <small>
+              {viewerLabel} / {en ? '7 days' : '7 дней'}
+            </small>
+          </span>
+        )}
+        {reason && (
+          <p className="weekly-pulse-discovery-detail">
+            {reason === 'rated'
+              ? `${film.rating.toFixed(1)} / 10 · ${number(film.ratingCount)} ${en ? 'ratings overall' : 'оценок за всё время'}`
+              : reason === 'short'
+                ? `${film.duration} ${en ? 'minutes — a complete film in one evening' : 'минут — целая история за один вечер'}`
+                : en
+                  ? 'A catalogue pick, not a weekly chart position.'
+                  : 'Идея из каталога, не место в недельном топе.'}
+          </p>
+        )}
+
         {lead && (
           <>
             <button
@@ -231,6 +272,10 @@ export default function WeeklyCinemaPulse({
       })
       .slice(0, 10);
   }, [films, pulse]);
+  const discoveries = useMemo(
+    () => (entries.length ? [] : pulseDiscoveries(films, watched)),
+    [entries.length, films, watched],
+  );
   const locale = en ? 'en-US' : 'ru-RU';
   const period =
     pulse &&
@@ -276,17 +321,25 @@ export default function WeeklyCinemaPulse({
               {entries.length
                 ? `${en ? 'TOP' : 'ТОП'} ${entries.length}`
                 : en
-                  ? '7 DAYS'
-                  : '7 ДНЕЙ'}
+                  ? 'IDEAS'
+                  : 'ИДЕИ'}
             </span>
           </h2>
         </div>
         <span className="weekly-pulse-period">{period}</span>
       </header>
       <p className="weekly-pulse-method">
-        {en
-          ? 'Most viewers marked these titles watched in the last 7 days. Ties: overall user rating, votes, then title ID.'
-          : 'Чаще отмечали просмотренным за последние 7 дней. Места — по числу зрителей; при равенстве — общий рейтинг, число оценок и ID материала.'}
+        {entries.length
+          ? en
+            ? 'Most viewers marked these titles watched in the last 7 days. Ties: overall user rating, votes, then title ID.'
+            : 'Чаще отмечали просмотренным за последние 7 дней. Места — по числу зрителей; при равенстве — общий рейтинг, число оценок и ID материала.'
+          : !pulse
+            ? en
+              ? 'Weekly data is unavailable. Meanwhile, explore these catalogue ideas — not a weekly ranking.'
+              : 'Недельные данные пока недоступны. А пока — идеи из каталога, не рейтинг недели.'
+            : en
+              ? 'No watch marks this week yet. Start with a story — these are catalogue ideas, not weekly leaders.'
+              : 'За неделю пока нет отметок просмотра. Начни с истории — это идеи из каталога, не лидеры недели.'}
       </p>
       {entries.length ? (
         <>
@@ -320,6 +373,52 @@ export default function WeeklyCinemaPulse({
               : 'Текущие отметки просмотра, не статистика онлайн-кинотеатров и не посещения страниц. Один зритель учитывается один раз на материал.'}
           </p>
         </>
+      ) : discoveries.length ? (
+        <div className="weekly-pulse-warmup">
+          <div className="weekly-pulse-warmup-heading">
+            <Activity size={20} />
+            <div>
+              <h3>
+                {en ? 'Warm up the cinema pulse' : 'Разогреваем Кинопульс'}
+              </h3>
+              <p>
+                {en
+                  ? 'Save an idea for later. After watching, mark it watched — real activity will take over here.'
+                  : 'Сохрани идею на вечер. Когда посмотришь — отметь просмотр, и здесь появится настоящий пульс зрителей.'}
+              </p>
+            </div>
+          </div>
+          <ul
+            className="weekly-pulse-podium"
+            aria-label={en ? 'Ideas from the catalogue' : 'Идеи из каталога'}
+          >
+            {discoveries.map(({ film, reason }, index) => (
+              <li key={film.id}>
+                <PulseCard
+                  film={film}
+                  reason={reason}
+                  place={index + 1}
+                  lead
+                  saved={saved.has(film.id)}
+                  watched={watched.has(film.id)}
+                  signedIn={signedIn}
+                  action={action}
+                  auth={auth}
+                  go={go}
+                  en={en}
+                />
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="outline-btn"
+            onClick={() => go('/catalog')}
+          >
+            {en ? 'Find another story' : 'Выбрать другую историю'}
+            <ArrowUpRight size={15} />
+          </button>
+        </div>
       ) : (
         <div className="weekly-pulse-empty">
           <Activity size={30} />

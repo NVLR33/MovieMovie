@@ -1,14 +1,9 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { Film } from '@/lib/data';
-import {
-  ROULETTE_STYLES,
-  ROULETTE_STYLE_THEMES,
-  type RouletteStyle,
-} from '@/lib/roulette-presentation';
-import { machines, SpinStage } from './cinema-roulette';
+import { SpinStage } from './cinema-roulette';
 
-/** The same draw engine as the global roulette, scoped to the catalog's real results. */
+/** The same cinematic reel, scoped to the catalogue's actual current selection. */
 export default function CatalogRoulette({
   films,
   savedIds,
@@ -26,55 +21,39 @@ export default function CatalogRoulette({
   auth: () => void;
   bookmark: (id: number) => Promise<boolean>;
 }) {
-  const [style, setStyle] = useState<RouletteStyle>('wheel');
   const history = useRef<number[]>([]);
   return (
     <section
-      className="catalog-roulette"
-      data-mode={ROULETTE_STYLE_THEMES[style]}
+      className="catalog-roulette cinematic-roulette"
       aria-label={
         en
           ? 'Cinema roulette from your selection'
           : 'Кинорулетка из текущей выборки'
       }
     >
-      <div className="catalog-roulette-heading">
-        <b>{en ? 'Let chance choose' : 'Доверь выбор случаю'}</b>
-        <p>
-          {en
-            ? `${films.length} titles · only the current catalog filters`
-            : `В розыгрыше: ${films.length} · только текущие фильтры каталога`}
-        </p>
-      </div>
-      <div
-        className="rr-styles"
-        role="group"
-        aria-label={en ? 'Roulette look' : 'Вид рулетки'}
-      >
-        {ROULETTE_STYLES.map((value) => {
-          const item = machines[value],
-            Icon = item.icon;
-          return (
-            <button
-              type="button"
-              key={value}
-              data-mode={ROULETTE_STYLE_THEMES[value]}
-              aria-pressed={style === value}
-              onClick={() => setStyle(value)}
-            >
-              <Icon size={17} />
-              <span>{en ? item.en : item.ru}</span>
-            </button>
-          );
-        })}
-      </div>
+      <header className="cinematic-roulette-heading">
+        <div>
+          <span className="eyebrow">
+            {en ? 'LET CHANCE DIRECT' : 'ДОВЕРЬ ВЫБОР СЛУЧАЮ'}
+          </span>
+          <h2>
+            {en ? 'Your selection. One story.' : 'Твоя подборка. Одна история.'}
+          </h2>
+          <p>
+            {en
+              ? `${films.length} titles · only the current catalogue filters`
+              : `В розыгрыше: ${films.length} · только текущие фильтры каталога`}
+          </p>
+        </div>
+      </header>
       <SpinStage
-        key={JSON.stringify([style, films.map((f) => f.id)])}
+        key={JSON.stringify(films.map((f) => f.id))}
         pool={films}
-        style={style}
         getHistory={() => history.current}
         remember={(id) => {
-          history.current = [...history.current, id].slice(-20);
+          history.current = [...history.current, id].slice(
+            -Math.max(1, films.length),
+          );
         }}
         savedIds={savedIds}
         signedIn={signedIn}

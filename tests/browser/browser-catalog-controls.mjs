@@ -5,7 +5,10 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { Client } from 'pg';
-import { waitForAppReady, browserAudit } from '../support/browser-audit-support.mjs';
+import {
+  waitForAppReady,
+  browserAudit,
+} from '../support/browser-audit-support.mjs';
 const deps = createRequire(
   process.env.UI_TEST_DEPS
     ? resolve(process.env.UI_TEST_DEPS, 'package.json')
@@ -166,22 +169,16 @@ try {
     'Catalog roulette is inline, not the global dialog',
   );
   assert.match(await inline.innerText(), /В розыгрыше: 2/);
-  for (const [label, action] of [
-    ['Колесо', 'Вращать колесо'],
-    ['Оракул', 'Спросить оракула'],
-    ['Джекпот', 'Запустить барабаны'],
-    ['Проектор', 'Включить проектор'],
-  ]) {
-    await inline.getByRole('button', { name: label, exact: true }).click();
+  for (let attempt = 0; attempt < 4; attempt++) {
     await inline.locator('.rr-spin').click();
     await inline.locator('.rr-result').waitFor();
     const winner = Number(
       await inline.locator('.rr-result').getAttribute('data-winner-id'),
     );
-    assert([films[0].id, films[1].id].includes(winner), label);
-    assert.match(
-      await inline.locator('.rr-result h3').innerText(),
-      /CONTROL_TARGET/,
+    assert([films[0].id, films[1].id].includes(winner));
+    assert.equal(
+      await inline.locator('[data-reel-slot="0"]').getAttribute('data-film-id'),
+      String(winner),
     );
   }
   for (const theme of ['dark', 'light', 'pink', 'purple', 'yellow']) {
@@ -191,20 +188,15 @@ try {
     );
     for (const width of [320, 390, 760, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
-      for (const label of ['Колесо', 'Оракул', 'Джекпот', 'Проектор']) {
-        await inline.getByRole('button', { name: label, exact: true }).click();
-        const bounds = await inline.evaluate((root) => ({
-          overflow: document.documentElement.scrollWidth > innerWidth + 1,
-          bad: [...root.querySelectorAll('button')]
-            .filter((node) => {
-              const r = node.getBoundingClientRect();
-              return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1);
-            })
-            .map((node) => node.textContent),
-        }));
-        assert(!bounds.overflow, `${theme}/${width}/${label}`);
-        assert.deepEqual(bounds.bad, [], `${theme}/${width}/${label}`);
-      }
+      assert(
+        await inline.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        `${theme}/${width}`,
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
     }
   }
   if (process.env.CATALOG_CONTROLS_SCREENSHOTS === '1') {
@@ -235,16 +227,15 @@ try {
   assert.match(await inline.innerText(), /В розыгрыше: 22/);
   assert.equal(await inline.locator('.rr-result').count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await inline.getByRole('button', { name: 'Колесо', exact: true }).click();
   await inline.locator('.rr-spin').click();
   await inline
-    .getByRole('button', { name: 'Пропустить анимацию', exact: true })
+    .getByRole('button', { name: 'Показать результат', exact: true })
     .waitFor();
   await screening
     .getByRole('button', { name: 'Скрыть рулетку', exact: true })
     .click();
   assert.equal(await inline.count(), 0);
-  await page.waitForTimeout(3900);
+  await page.waitForTimeout(5800);
   assert.equal(await inline.count(), 0, 'Collapsing cancels the stage timer');
   assert.deepEqual(
     writes,
@@ -254,7 +245,7 @@ try {
   assert.deepEqual(errors, []);
   await audit.finish();
   console.log(
-    'PASS catalog controls: SVG progress top/half/bottom and rewind, inset XP rail, actual inline roulette from filtered titles, four shared styles ×5 themes ×4 widths, filter invalidation and animation cleanup; no action writes.',
+    'PASS catalog controls: SVG progress top/half/bottom and rewind, inset XP rail, actual inline roulette from filtered titles, shared poster reel ×5 themes ×4 widths, filter invalidation and animation cleanup; no action writes.',
   );
 } catch (error) {
   await audit?.finish(error);

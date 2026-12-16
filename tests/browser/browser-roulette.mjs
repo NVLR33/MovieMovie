@@ -104,7 +104,8 @@ try {
     await dialog.locator(`.rr-modes button[data-mode=${mode}]`).click();
     await page.waitForFunction(
       (mode) =>
-        document.querySelector('dialog.cinema-roulette')?.dataset.source === mode,
+        document.querySelector('dialog.cinema-roulette .cinematic-roulette')
+          ?.dataset.source === mode,
       mode,
     );
   };
@@ -114,7 +115,7 @@ try {
     await page.waitForFunction(
       (count) =>
         document
-          .querySelector('.rr-status')
+          .querySelector('dialog.cinema-roulette .rr-status')
           ?.textContent?.includes(`В розыгрыше: ${count} ·`),
       count,
     );
@@ -164,7 +165,7 @@ try {
   await poolCount(1);
   assert.equal(await draw(), ids[5]);
   assert.equal(
-    await dialog.locator('.rr-machine').getAttribute('data-phase'),
+    await dialog.locator('.poster-reel-shell').getAttribute('data-phase'),
     'done',
   );
   await dialog
@@ -176,41 +177,37 @@ try {
       await (await context.request.get(base + '/api/data')).json()
     ).bookmarks.some((b) => b.movieId === ids[5]),
   );
-  // Four eligibility categories × four independent looks. Start a fresh session so
-  // history across look switches can be tested before a full catalog cycle.
-  await dialog.getByRole('button', { name: 'Закрыть рулетку' }).click();
-  await page.getByRole('button', {name:'Крутить рулетку',exact:true}).click();
-  await dialog.locator('.rr-filters summary').click();
-  await dialog.getByLabel('Жанр', {exact:true}).selectOption(genre);
-  const setStyle = async style => {
-    await dialog.locator(`.rr-styles button[data-style=${style}]`).click();
-    await page.waitForFunction(style => document.querySelector('dialog.cinema-roulette').dataset.style === style,style);
-    assert.equal(await dialog.locator('.rr-machine').getAttribute('data-machine'),style);
+  // Same full-sized reel in the page and the dialog, no obsolete style selector.
+  assert.equal(await dialog.locator('.rr-styles').count(), 0);
+  const centeredWinner = async () => {
+    const winner = await dialog
+      .locator('.rr-result')
+      .getAttribute('data-winner-id');
+    const center = dialog.locator('[data-reel-slot="0"]');
+    await page.waitForFunction(
+      (id) =>
+        document.querySelector('dialog [data-reel-slot="0"]')?.dataset
+          .filmId === id,
+      winner,
+    );
+    assert.equal(await center.getAttribute('data-film-id'), winner);
+    assert(
+      await center.evaluate((el) => {
+        const card = el.getBoundingClientRect(),
+          target = el
+            .closest('.poster-reel')
+            .querySelector('.poster-reel-target')
+            .getBoundingClientRect();
+        return (
+          Math.abs(
+            card.left + card.width / 2 - target.left - target.width / 2,
+          ) < 1.5
+        );
+      }),
+      'The winning poster stops exactly under the pointer',
+    );
   };
-  const expectedPools = {surprise:ids,unwatched:ids.slice(1),watchlist:[ids[1],ids[2],ids[5]],evening:[ids[0],ids[2],ids[5]]};
-  for (const source of Object.keys(expectedPools)) {
-    await setMode(source);
-    const drawn=[];
-    for (const style of ['wheel','oracle','slots','projector']) {
-      await setStyle(style);
-      await poolCount(expectedPools[source].length);
-      assert.equal(await dialog.getByLabel('Жанр',{exact:true}).inputValue(),genre,'Changing look preserves precise filters');
-      assert.equal(await dialog.locator('.rr-modes button[aria-pressed=true]').getAttribute('data-mode'),source);
-      const winner = await draw();
-      assert(expectedPools[source].includes(winner),`${source}/${style} winner stays eligible`);
-      assert.equal(await dialog.locator('.rr-machine').getAttribute('data-displayed-winner'),String(winner));
-      if(source === 'surprise') assert(!drawn.includes(winner),'Changing look must not reset source history');
-      if(style === 'slots') assert.doesNotMatch(await dialog.locator('.rr-machine').innerText(),/WATCHLIST|СОХРАНЁННЫЕ/,'Jackpot copy must not claim a watchlist restriction');
-      drawn.push(winner);
-      if(style === 'slots') assert.deepEqual(await dialog.locator('.rr-reel-final').evaluateAll(es=>es.map(e=>Number(e.dataset.filmId))),[winner,winner,winner]);
-    }
-  }
-  await setMode('surprise');
-  assert.equal(await dialog.getAttribute('data-style'),'projector','Each category remembers its own chosen look');
-  await setStyle('slots'); await setMode('unwatched');
-  assert.equal(await dialog.getAttribute('data-style'),'projector');
-  await setMode('surprise'); assert.equal(await dialog.getAttribute('data-style'),'slots');
-  // Geometry and distinct scenery across all four modes, two themes and mobile/desktop.
+  await centeredWinner();
   await dialog.getByRole('button', { name: 'Закрыть рулетку' }).click();
   fs.mkdirSync('/tmp/mm-roulette-screenshots', { recursive: true });
   for (const theme of ['Тёмная', 'Светлая']) {
@@ -218,22 +215,10 @@ try {
     await page
       .getByRole('button', { name: 'Крутить рулетку', exact: true })
       .click();
-    const looks = new Set();
     for (const mode of ['surprise', 'unwatched', 'watchlist', 'evening']) {
       await setMode(mode);
-      looks.add(
-        await dialog
-          .locator('.rr-theatre')
-          .evaluate((el) => getComputedStyle(el).backgroundImage),
-      );
       for (const width of [320, 390, 768, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
-        // Browser media-query/visual-viewport updates can trail the resize protocol response.
-        await page.waitForFunction(() => {
-          const el = document.querySelector('dialog.cinema-roulette');
-          const r = el.getBoundingClientRect();
-          return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1;
-        }, null, { timeout: 3000 });
+        await page.setViewportSize({ width, height: 1000 });
         assert(
           await dialog.evaluate((el) => {
             const r = el.getBoundingClientRect();
@@ -245,102 +230,100 @@ try {
               el.scrollWidth <= el.clientWidth + 1
             );
           }),
-          `${theme}/${mode}/${width} bounds`,
+          `${theme}/${mode}/${width}`,
         );
-        await dialog.locator('.rr-spin').click();
-        await dialog.locator('.rr-result').waitFor();
-        const winner = await dialog.locator('.rr-result').getAttribute('data-winner-id');
-        const machine = dialog.locator('.rr-machine');
-        assert.equal(await machine.getAttribute('data-displayed-winner'), winner);
-        assert.equal(await machine.getAttribute('data-machine'), {
-          surprise: 'wheel', unwatched: 'oracle', watchlist: 'slots', evening: 'projector',
-        }[mode]);
-        if (mode === 'surprise') {
-          const sector = dialog.locator('.rr-wheel-sector.is-selected');
-          assert.equal(await sector.getAttribute('data-film-id'), winner);
-          const delta = await dialog.locator('.rr-wheel-disc').evaluate((el) => {
-            const matrix = new DOMMatrix(getComputedStyle(el).transform);
-            const rotation = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
-            const selected = el.querySelector('.is-selected');
-            const centre = (Number(selected.dataset.index) + .5) * 360 / el.querySelectorAll('.rr-wheel-sector').length;
-            const angle = ((rotation + centre) % 360 + 360) % 360;
-            return Math.min(angle, 360 - angle);
-          });
-          assert(delta < .01, `${width}: wheel pointer matches winner: ${delta}`);
-        } else if (mode === 'watchlist') {
-          assert.deepEqual(await dialog.locator('.rr-reel-final').evaluateAll((els) => els.map((el) => el.dataset.filmId)), [winner, winner, winner]);
-          for (const reel of await dialog.locator('.rr-reel-window').all()) {
-            const delta = await reel.evaluate((el) => {
-              const a = el.querySelector('.rr-reel-final').getBoundingClientRect(), b = el.getBoundingClientRect();
-              return Math.abs(a.top + a.height / 2 - b.top - b.height / 2);
-            });
-            assert(delta < 1, `${width}: slot winner centered: ${delta}`);
-          }
-        } else if (mode === 'evening') {
-          assert.equal(await dialog.locator('.rr-projection-frame:last-child').getAttribute('data-film-id'), winner);
-          const delta = await dialog.locator('.rr-projector-picture').evaluate((el) => {
-            const a = el.querySelector('.rr-projection-frame:last-child').getBoundingClientRect(), b = el.getBoundingClientRect();
-            return Math.abs(a.top + a.height / 2 - b.top - b.height / 2);
-          });
-          assert(delta < 1.5, `${width}: projector winner aligned: ${delta}`);
-        } else {
-          assert.equal(await dialog.locator('.rr-oracle-vision').getAttribute('data-film-id'), winner);
-        }
+        await draw();
+        await centeredWinner();
+        assert.equal(
+          await dialog.locator('.poster-reel-card').count(),
+          13,
+          'Bounded image DOM',
+        );
       }
-      await page.setViewportSize({ width: 768, height: 1100 });
-      await dialog.screenshot({
-        path: `/tmp/mm-roulette-screenshots/${theme === 'Тёмная' ? 'dark' : 'light'}-${mode}.png`,
-      });
     }
-    assert.equal(looks.size, 4, 'Four distinct visual scenes');
+    await dialog.screenshot({
+      path: `/tmp/mm-roulette-screenshots/reel-${theme}.png`,
+    });
     await dialog.getByRole('button', { name: 'Закрыть рулетку' }).click();
   }
-  // Animation supports skip, resizing, Escape and closing even before its timer ends.
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page
-    .getByRole('button', { name: 'Крутить рулетку', exact: true })
+  // Scope directly: the large home experience is not a separate implementation.
+  const inline = page.locator('.cinematic-roulette').first();
+  await inline.locator('.rr-spin').click();
+  await inline.locator('.rr-result').waitFor();
+  const homeWinner = await inline
+    .locator('.rr-result')
+    .getAttribute('data-winner-id');
+  assert.equal(
+    await inline.locator('[data-reel-slot="0"]').getAttribute('data-film-id'),
+    homeWinner,
+  );
+  await inline
+    .getByRole('button', { name: 'Развернуть рулетку', exact: true })
     .click();
+  await dialog.waitFor();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const pause = dialog.getByRole('button', {
+    name: 'Приостановить движение',
+    exact: true,
+  });
+  await pause.click();
+  const centerBefore = await dialog
+    .locator('[data-reel-slot="0"]')
+    .getAttribute('style');
+  await page.waitForTimeout(200);
+  assert.equal(
+    await dialog.locator('[data-reel-slot="0"]').getAttribute('style'),
+    centerBefore,
+    'Pause freezes the actual reel',
+  );
+  await dialog
+    .getByRole('button', { name: 'Продолжить движение', exact: true })
+    .click();
+  const movingBefore = await dialog
+    .locator('[data-reel-slot="0"]')
+    .getAttribute('style');
+  await page.waitForTimeout(250);
+  assert.notEqual(
+    await dialog.locator('[data-reel-slot="0"]').getAttribute('style'),
+    movingBefore,
+    'Idle reel really moves',
+  );
   await dialog.locator('.rr-spin').click();
-  await dialog.locator('.rr-machine[data-phase=spinning]').waitFor();
+  await dialog.locator('.poster-reel-shell[data-phase=spinning]').waitFor();
+  assert.equal(await dialog.locator('.rr-spin').isDisabled(), true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await dialog.getByRole('button', { name: 'Пропустить анимацию' }).click();
+  await dialog
+    .getByRole('button', { name: 'Показать результат', exact: true })
+    .click();
   await dialog.locator('.rr-result').waitFor();
-  // Every physical model must finish naturally, not only via skip or reduced motion.
-  for (const mode of ['surprise', 'unwatched', 'watchlist', 'evening']) {
-    await setMode(mode);
-    await dialog.getByRole('button', { name: 'Запустить этот киномеханизм', exact: true }).click();
-    await dialog.locator('.rr-machine[data-phase=spinning]').waitFor();
-    assert.equal(await dialog.locator('.rr-spin').isDisabled(), true);
-    assert.equal(await dialog.locator('.rr-machine-trigger').isDisabled(), true);
-    await dialog.locator('.rr-result').waitFor({ timeout: 6000 });
-    assert.equal(await dialog.locator('.rr-machine').getAttribute('data-displayed-winner'), await dialog.locator('.rr-result').getAttribute('data-winner-id'));
-  }
-  // A visual change cancels the previous draw/timer but preserves the source.
+  await centeredWinner();
+  // Natural finish and mid-flight reduced motion both resolve the same selected poster.
   await dialog.locator('.rr-spin').click();
-  await dialog.locator('.rr-machine[data-phase=spinning]').waitFor();
-  await setStyle('slots');
-  assert.equal(await dialog.getAttribute('data-source'),'evening');
-  assert.equal(await dialog.locator('.rr-machine').getAttribute('data-phase'),'idle');
-  await page.waitForTimeout(4000);
-  assert.equal(await dialog.locator('.rr-result').count(),0,'The cancelled scene must not publish a stale result');
-  // Changing preference in-flight reveals the fixed winner without waiting for a timer.
+  await dialog.locator('.rr-result').waitFor({ timeout: 7500 });
+  await centeredWinner();
   await dialog.locator('.rr-spin').click();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await dialog.locator('.rr-result').waitFor({ timeout: 1000 });
+  await dialog.locator('.rr-result').waitFor({ timeout: 1200 });
+  await centeredWinner();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // A source change cancels the in-flight result and its timer.
+  await dialog.locator('.rr-spin').click();
+  await setMode('evening');
+  await page.waitForTimeout(5800);
+  assert.equal(await dialog.locator('.rr-result').count(), 0);
   for (let i = 0; i < 18; i++) {
     await page.keyboard.press('Tab');
     assert(
       await dialog.evaluate((el) => el.contains(document.activeElement)),
-      'Native dialog traps focus',
+      'Dialog focus stays contained',
     );
   }
   await dialog.locator('.rr-spin').click();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => document.body.style.overflow), '');
-  await page
-    .getByRole('button', { name: 'Крутить рулетку', exact: true })
+  await inline
+    .getByRole('button', { name: 'Развернуть рулетку', exact: true })
     .click();
   await dialog.locator('.rr-spin').click();
   await dialog.getByRole('button', { name: 'Закрыть рулетку' }).click();
@@ -360,27 +343,27 @@ try {
     .getByRole('button', { name: 'Крутить рулетку', exact: true })
     .click();
   const guestDialog = gp.locator('dialog.cinema-roulette');
-  await guestDialog.locator('.rr-styles button[data-style=slots]').click();
-  assert.equal(await guestDialog.locator('.rr-machine').getAttribute('data-machine'),'slots');
-  await guestDialog.locator('.rr-spin').click(); await guestDialog.locator('.rr-result').waitFor();
-  assert(!await guestDialog.innerText().then(t=>t.includes('Твоя личная подборка')),'A guest can use Jackpot with the full catalog');
+  await guestDialog.locator('.rr-spin').click();
+  await guestDialog.locator('.rr-result').waitFor();
   for (const mode of ['unwatched', 'watchlist']) {
-    await gp.locator(`.rr-modes button[data-mode=${mode}]`).click();
-    await gp.getByText('Твоя личная подборка', { exact: true }).waitFor();
-    assert.equal(await gp.locator('.rr-machine').getAttribute('data-machine'), mode === 'unwatched' ? 'oracle' : 'slots');
-    assert.equal(await gp.locator('.rr-spin').count(), 0);
-    for (const style of ['wheel','oracle','slots','projector']) {
-      await guestDialog.locator(`.rr-styles button[data-style=${style}]`).click();
-      assert.equal(await guestDialog.locator('.rr-machine').getAttribute('data-machine'),style);
-      assert.equal(await guestDialog.locator('.rr-spin').count(),0,'A look must never bypass personal-source authentication');
-      await gp.getByText('Твоя личная подборка', {exact:true}).waitFor();
-    }
+    await guestDialog.locator(`.rr-modes button[data-mode=${mode}]`).click();
+    await guestDialog
+      .getByText('Твоя личная подборка', { exact: true })
+      .waitFor();
+    assert.equal(
+      await guestDialog.locator('.rr-spin').count(),
+      0,
+      'Personal sources require auth',
+    );
   }
-  await gp.locator('dialog.cinema-roulette').getByRole('button', { name: 'Войти', exact: true }).click();
+  await gp
+    .locator('dialog.cinema-roulette')
+    .getByRole('button', { name: 'Войти', exact: true })
+    .click();
   await gp.getByRole('heading', { name: 'С возвращением!' }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed four-source/four-look roulette: 16 source/style combinations, per-source look memory, cross-look history and source/filter isolation, public guest jackpot, personal-source auth in every look; actual watched/watchlist data, runtime and exact filters, no repeats, real bookmarking, guest auth/empty states, four physical models × two themes × four widths, exact wheel/three-reel/projection winners, immediate and mid-spin reduced-motion, all four natural completions, skip/resize/Escape/close cleanup. Screenshots /tmp/mm-roulette-screenshots',
+    'PASS cinematic roulette: four actual source pools, runtime/genre/format filters, no repeats, real bookmarking, home and dialog share the same bounded reel, exact pointer/winner alignment, 2 themes ×4 widths ×4 sources, natural finish/skip/reduced-motion/in-flight source cancellation, Escape/close/focus cleanup and guest gates. Screenshots /tmp/mm-roulette-screenshots',
   );
 } finally {
   await browser.close();

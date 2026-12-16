@@ -18,6 +18,7 @@ import {
   filterCatalog,
   parseCatalogOptions,
   catalogGenreCounts,
+  catalogCategoryCounts,
   type CatalogOptions,
 } from '@/lib/catalog-filter';
 import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
@@ -31,7 +32,7 @@ import {
   CatalogViewNote,
   useCatalogView,
 } from './catalog-explorer';
-import CatalogDiscovery, { CatalogActiveFilters } from './catalog-discovery';
+import CatalogDiscovery, { CatalogActiveFilters, CatalogCategories } from './catalog-discovery';
 import FilmGrid from '../movie/film-grid';
 
 export default function CatalogPage({
@@ -124,6 +125,11 @@ export default function CatalogPage({
     [films, options, watchedIds],
   );
 
+  const categoryCounts = useMemo(
+    () => catalogCategoryCounts(films, options, watchedIds),
+    [films, options, watchedIds],
+  );
+
   return (
     <div className="catalog-workspace">
       <div className="catalog-editorial-head">
@@ -170,6 +176,12 @@ export default function CatalogPage({
           <ArrowRight size={16} />
         </button>
       </div>
+      <CatalogCategories
+        category={category}
+        counts={categoryCounts}
+        en={en}
+        onCategory={(value) => update('category', value)}
+      />
       <CatalogRoutes
         films={films}
         options={options}
@@ -378,12 +390,10 @@ export default function CatalogPage({
         >
           <CatalogDiscovery
             genre={genre}
-            category={category}
             counts={facets.counts}
             total={facets.total}
             en={en}
             onGenre={(value) => update('genre', value)}
-            onCategory={(value) => update('category', value)}
           />
           <div className="catalog-result-deck" id="catalog-results" tabIndex={-1}>
             <div className="catalog-deck-heading">
