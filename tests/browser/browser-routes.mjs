@@ -28,7 +28,20 @@ try{
  page.on('response',response=>{if(response.url().startsWith(base)&&response.status()>=500)failures.push(`${response.status()} ${response.url()}`)});
  const open=async path=>{const response=await page.goto(base+path);assert.equal(response.status(),200,path);await page.waitForTimeout(450);if(await page.locator('[data-material-cover]').count())await assertMaterialCovers(page)};
  const pages=['/','/welcome','/discover','/catalog','/world','/top','/profile','/watchlist','/favorites','/leaderboard','/achievements','/challenges','/games','/friends','/wrapped','/collab','/watchroom','/chat','/admin','/about-admin','/movie/1','/movie/2',`/user/${me.id}`,`/compare/${me.id}`,'/room/ABC123?movie=2'];
- for(const path of pages){await open(path);assert((await page.locator('main').innerText()).trim().length>0,'Empty route '+path)}
+ for(const path of pages){await open(path);assert((await page.locator('main').innerText()).trim().length>0,'Empty route '+path);
+  if(path==='/') {
+   // Prove the new ownership rule still rejects both double borders and a missing selection frame.
+   const reelCover=page.locator('.poster-reel [data-reel-slot="0"] [data-material-cover]').first();
+   await reelCover.evaluate(el=>el.style.border='2px solid currentColor');
+   await assert.rejects(()=>assertMaterialCovers(page),/wrong border ownership/);
+   await reelCover.evaluate(el=>el.style.removeProperty('border'));
+   const target=page.locator('.poster-reel-target').first();
+   await target.evaluate(el=>el.style.borderWidth='0px');
+   await assert.rejects(()=>assertMaterialCovers(page),/selection frame/);
+   await target.evaluate(el=>el.style.removeProperty('border-width'));
+   await assertMaterialCovers(page);
+  }
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);
  const cards=async()=>page.locator('.film-grid > .film-card h3').allTextContents();
  const find=predicate=>snapshot.films.filter(predicate).map(f=>f.title).sort();

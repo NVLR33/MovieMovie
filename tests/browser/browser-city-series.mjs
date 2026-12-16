@@ -399,7 +399,12 @@ try {
   assert.equal(await page.evaluate(() => window.geoCalls), 0);
   await page.route('**/api/location', route => route.fulfill({json:{city:'Каменск-Уральский',region:'Свердловская область',country:'Россия',source:'OpenStreetMap'}}));
   const panel = page.getByRole('dialog', {name:'Ваш город', exact:true});
-  const openCity = async () => {await page.locator('.header-city-button').click();await panel.waitFor();};
+  const openCity = async () => {
+    // After reload the SSR button is visible before its React click handler is hydrated.
+    await waitForAppReady(page);
+    await page.locator('.header-city-button').click();
+    await panel.waitFor();
+  };
   await openCity();
   await panel.getByLabel('Город', {exact:true}).fill('Москва');
   await panel.getByLabel(/Запомнить на этом устройстве/).uncheck();
