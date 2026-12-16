@@ -187,12 +187,15 @@ const poster=page.locator('.film-card .material-cover').first();
 // move the card away from the pointer while its halo is being measured.
 await poster.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
 await poster.hover();
-await page.waitForFunction(() => { const card = document.querySelector('.film-grid .film-card:hover'); return card && getComputedStyle(card).boxShadow.includes('24px'); });
 await assertMaterialCovers(page, '.film-grid');
 assert.equal(await page.locator('.tilt-poster,.poster-gloss').count(),0);
 assert.equal(await poster.evaluate(el=>el.style.getPropertyValue('--tilt-x')),'');
 assert(await poster.evaluate(el=>[el,el.querySelector('img')].every(node=>new DOMMatrix(getComputedStyle(node).transform).isIdentity)));
-assert((await poster.evaluate(el=>getComputedStyle(el.closest('.film-card')).boxShadow)).includes('24px'));
+// Geometry/visibility checks can let a scroll-triggered spotlight return transition
+// run. Re-enter the exact card, then assert its halo as a bounded visual condition.
+await page.mouse.move(0,0);
+await poster.hover();
+await page.waitForFunction(cover => getComputedStyle(cover.closest('.film-card')).boxShadow.includes('24px'), await poster.elementHandle());
 await page.emulateMedia({reducedMotion:'reduce'});assert(await poster.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)<=0.001));
 await page.mouse.move(0,0);await poster.dispatchEvent('pointermove',{pointerType:'touch',clientX:20,clientY:20});assert.equal(await poster.evaluate(el=>el.style.getPropertyValue('--tilt-x')),'');
 
