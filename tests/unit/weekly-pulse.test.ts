@@ -4,6 +4,7 @@ import {
   buildWeeklyPulse,
   rankWeeklyPulse,
   pulsePeriod,
+  pulseDiscoveries,
 } from '../../src/lib/weekly-pulse';
 const now = new Date('2026-11-22T12:00:00Z'),
   films = Array.from({ length: 12 }, (_, i) => ({
@@ -90,4 +91,28 @@ test('public result has only ten actual aggregate records and safe positive coun
 test('empty week stays empty, no fake top filled from all-time catalog', () => {
   assert.deepEqual(buildWeeklyPulse(films, [], now).entries, []);
   assert.deepEqual(buildWeeklyPulse([], [watch(1, 1)], now).entries, []);
+});
+
+test('warmup offers distinct honest rated, short and discovery choices without changing weekly counts', () => {
+  const choices = [
+    {id:1,rating:9,ratingCount:5,duration:150,category:'Фильм',views:100},
+    {id:2,rating:0,ratingCount:0,duration:85,category:'Мультфильм',views:50},
+    {id:3,rating:0,ratingCount:0,duration:40,category:'Сериал',views:0},
+  ];
+  const result = pulseDiscoveries(choices, new Set());
+  assert.deepEqual(result.map(r=>[r.film.id,r.reason]),[[1,'rated'],[2,'short'],[3,'discovery']]);
+  assert.deepEqual(buildWeeklyPulse(choices,[],now).entries,[]);
+  assert.equal(result.some(r=>'viewers' in r),false);
+  assert.equal(choices[0].id,1,'source is not reordered');
+});
+test('warmup prefers unseen choices within each eligible pool and handles a fully watched catalogue',()=>{
+  const choices=[1,2,3,4].map(id=>({id,rating:10-id,ratingCount:1,duration:90,category:'Фильм',views:id}));
+  assert.deepEqual(pulseDiscoveries(choices,new Set([1])).map(r=>r.film.id),[2,3,4]);
+  assert.equal(new Set(pulseDiscoveries(choices,new Set([1,2,3,4])).map(r=>r.film.id)).size,3);
+});
+test('warmup does not call unrated scores viewer ratings or episode durations short films',()=>{
+  const choices=[{id:1,rating:10,ratingCount:0,duration:20,category:'Сериал',views:null}];
+  assert.deepEqual(pulseDiscoveries(choices,new Set()).map(r=>r.reason),['discovery']);
+  assert.deepEqual(pulseDiscoveries([],new Set()),[]);
+  assert.equal(pulseDiscoveries([...choices,...choices],new Set()).length,1);
 });

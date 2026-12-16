@@ -180,6 +180,27 @@ try {
   );
   await load();
   await expectTitles(defs.map((d) => d[0]));
+  // Category tiles count the current search/filter context, not the active format.
+  assert.equal(await formats.getByRole('button').count(), 7);
+  for (const [category, label] of [['Все', 'Всё'], ['Фильм', 'Фильмы'], ['Сериал', 'Сериалы'], ['Мультфильм', 'Мультфильмы'], ['Мультсериал', 'Мультсериалы'], ['Аниме-сериал', 'Аниме-сериалы'], ['Аниме-фильм', 'Аниме-фильмы']]) {
+    const tile = formats.getByRole('button', { name: label, exact: true });
+    const expected = category === 'Все' ? defs : defs.filter(d => d[1] === category);
+    assert.equal(Number(await tile.locator('.catalog-category-count').innerText()), expected.length);
+    await tile.click();
+    await expectTitles(expected.map(d => d[0]));
+    assert.equal(await tile.getAttribute('aria-pressed'), 'true');
+    assert.equal(Number(await formats.locator('[data-category="Все"] .catalog-category-count').innerText()), defs.length);
+    if (category !== 'Все') {
+      await tile.focus();
+      await page.keyboard.press('Space');
+      await expectTitles(defs.map(d => d[0]));
+      assert.equal(await formats.getByRole('button', { name: 'Всё', exact: true }).getAttribute('aria-pressed'), 'true');
+    }
+  }
+  await page.getByRole('textbox', { name: 'Поиск в каталоге', exact: true }).fill('Плитка Аниме');
+  assert.equal(Number(await formats.locator('[data-category="Все"] .catalog-category-count').innerText()), 2);
+  assert.equal(Number(await formats.locator('[data-category="Фильм"] .catalog-category-count').innerText()), 0);
+  await page.getByRole('textbox', { name: 'Поиск в каталоге', exact: true }).fill('');
   assert.equal(await count('Все жанры'), 7);
   assert.equal(await count('Драма'), 2);
   assert.equal(await count('Комедия'), 1);
@@ -409,6 +430,11 @@ try {
         .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       `Discovery overflow ${width}`,
     );
+    assert(await formats.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Category overflow ${width}`);
+    for (const tile of await formats.getByRole('button').all()) {
+      const box = await tile.boundingBox();
+      assert(box && box.width >= 44 && box.height >= 44, `Category touch target ${width}`);
+    }
     await page
       .getByRole('button', { name: 'Все фильтры', exact: true })
       .click();
@@ -441,7 +467,9 @@ try {
     path: '/tmp/mm-catalog-screenshots/catalog-mobile.png',
     ...capture,
   });
+  await page.locator('.catalog-category-hub').screenshot({path: '/tmp/mm-catalog-screenshots/categories-mobile.png', ...capture});
   await chooseTheme(page, 'Светлая');
+  await page.locator('.catalog-category-hub').screenshot({path: '/tmp/mm-catalog-screenshots/categories-light-mobile.png', ...capture});
   await page.locator('.catalog-discovery').screenshot({
     path: '/tmp/mm-catalog-screenshots/catalog-light-mobile.png',
     ...capture,
@@ -649,7 +677,7 @@ try {
   await guest.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed production catalog discovery: exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, runtime/era/country/trailer routes, undo/share/reload, manual next title from matching results, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
+    'Passed production catalog discovery: category count tiles/toggle/keyboard/search/touch targets, exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, runtime/era/country/trailer routes, undo/share/reload, manual next title from matching results, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
   );
 } finally {
   if (ids.length) {

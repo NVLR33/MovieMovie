@@ -71,3 +71,55 @@ export function buildWeeklyPulse(
     now,
   );
 }
+
+export type PulseDiscoveryReason = 'rated' | 'short' | 'discovery';
+type DiscoveryFilm = PulseFilm & {
+  category: string;
+  duration: number;
+  views: number | null;
+};
+/** Honest catalogue suggestions, never synthetic weekly activity. Prefer unseen titles. */
+export function pulseDiscoveries<T extends DiscoveryFilm>(
+  films: readonly T[],
+  watched: ReadonlySet<number>,
+) {
+  const unique = [...new Map(films.map((film) => [film.id, film])).values()];
+  const chosen = new Set<number>();
+  const result: { film: T; reason: PulseDiscoveryReason }[] = [];
+  const choose = (pool: T[], reason: PulseDiscoveryReason) => {
+    const available = pool.filter((film) => !chosen.has(film.id));
+    const film =
+      available.find((film) => !watched.has(film.id)) ?? available[0];
+    if (film) {
+      chosen.add(film.id);
+      result.push({ film, reason });
+    }
+  };
+  choose(
+    unique
+      .filter(
+        (f) => f.ratingCount > 0 && Number.isFinite(f.rating) && f.rating > 0,
+      )
+      .sort(
+        (a, b) =>
+          b.rating - a.rating || b.ratingCount - a.ratingCount || a.id - b.id,
+      ),
+    'rated',
+  );
+  choose(
+    unique
+      .filter(
+        (f) =>
+          ['Фильм', 'Мультфильм', 'Аниме-фильм'].includes(f.category) &&
+          f.duration > 0 &&
+          f.duration <= 100,
+      )
+      .sort((a, b) => a.duration - b.duration || a.id - b.id),
+    'short',
+  );
+  const quiet = [...unique].sort(
+    (a, b) => (a.views ?? 0) - (b.views ?? 0) || a.id - b.id,
+  );
+  while (result.length < Math.min(3, unique.length)) choose(quiet, 'discovery');
+  return result;
+}

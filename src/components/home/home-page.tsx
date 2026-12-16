@@ -13,6 +13,8 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
+import { useMemo } from 'react';
+import { RouletteExperience } from '../catalog/cinema-roulette';
 import type { Film as FilmType } from '@/lib/data';
 import type { Data } from '../app/app-types';
 import CinemaHomeStage from '../shell/cinema-home-stage';
@@ -59,8 +61,11 @@ export default function HomePage({
   en: boolean;
   action: (payload: Record<string, unknown>, success?: string) => Promise<boolean>;
 }) {
+  const watchedIds = useMemo(() => new Set(data.watches.map(item => item.movieId)), [data.watches]);
+  const savedIds = useMemo(() => new Set(data.bookmarks.map(item => item.movieId)), [data.bookmarks]);
   return (
     <>
+      <RouletteExperience films={films} watchedIds={watchedIds} savedIds={savedIds} signedIn={!!data.user} en={en} open={id=>go('/movie/'+id)} auth={auth} bookmark={id=>action({action:'bookmark',movieId:id},en?'Saved for later':'Добавлено в желаемое')} expand={roulette}/>
       <CinemaHomeStage
         films={films}
         go={go}

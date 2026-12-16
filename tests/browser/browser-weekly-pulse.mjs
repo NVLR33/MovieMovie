@@ -293,15 +293,43 @@ try {
   await page.reload();
   await pulse
     .getByRole('heading', {
-      name: 'Неделя только набирает обороты',
+      name: 'Разогреваем Кинопульс',
       exact: true,
     })
     .waitFor();
-  assert.equal(await pulse.locator('.weekly-pulse-card').count(), 0);
+  assert.equal(await pulse.locator('.weekly-pulse-card').count(), 3);
+  assert.equal(await pulse.locator('.weekly-pulse-viewers, .weekly-pulse-place').count(), 0, 'No fake weekly counts or ranking');
+  assert.equal(await pulse.getByRole('list', {name:'Идеи из каталога'}).count(), 1);
+  assert((await pulse.locator('.weekly-pulse-method').innerText()).includes('не лидеры недели'));
+  for (const theme of ['Тёмная','Светлая']) {
+    await chooseTheme(page,theme);
+    for (const width of [320,390,768,1440]) {
+      await page.setViewportSize({width,height:1000});
+      assert(await pulse.evaluate(el=>el.scrollWidth<=el.clientWidth+1), `Warmup overflow ${theme}/${width}`);
+      await pulse.screenshot({path:`/tmp/mm-weekly-pulse-screenshots/warmup-${theme}-${width}.png`});
+    }
+  }
+  await context.unroute('**/api/data');
+  await context.route('**/api/data', async route=>{
+    const response=await route.fetch(), data=await response.json();
+    await route.fulfill({response,json:{...data,weeklyPulse:null}});
+  });
+  await page.reload();
+  await pulse.locator('.weekly-pulse-warmup').waitFor();
+  assert((await pulse.locator('.weekly-pulse-method').innerText()).includes('недоступны'));
+  assert.equal(await pulse.locator('.weekly-pulse-viewers').count(),0);
+  await context.unroute('**/api/data');
+  await context.route('**/api/data', async route=>{
+    const response=await route.fetch(), data=await response.json();
+    await route.fulfill({response,json:{...data,films:[],weeklyPulse:{...data.weeklyPulse,entries:[]}}});
+  });
+  await page.reload();
+  await pulse.locator('.weekly-pulse-empty').waitFor();
+  assert.equal(await pulse.locator('.weekly-pulse-card').count(),0);
   await guest.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed production weekly pulse: aggregate/private-data parity, rolling-window old/future exclusion, real top10/3+7 composition, optimistic save rollback/persistence, mark-watch persistence, public SSE chart update, guest gate, keyboard rail, 8 widths/dark/light, material link, small and empty snapshots. Screenshots /tmp/mm-weekly-pulse-screenshots',
+    'Passed production weekly pulse: aggregate/private-data parity, rolling-window old/future exclusion, real top10/3+7 composition, optimistic save rollback/persistence, mark-watch persistence, public SSE chart update, guest gate, keyboard rail, 8 widths/dark/light, material link, small snapshots, honest warmup fallback, missing weekly data and empty catalogue. Screenshots /tmp/mm-weekly-pulse-screenshots',
   );
 } finally {
   await browser.close();

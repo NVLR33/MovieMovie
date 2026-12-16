@@ -7,6 +7,7 @@ import {
   filterCatalog,
   parseCatalogOptions,
   catalogGenreCounts,
+  catalogCategoryCounts,
 } from '../../src/lib/catalog-filter';
 const defaults = parseCatalogOptions(new URLSearchParams());
 const films = [
@@ -342,4 +343,33 @@ test('every rating impression finds the same public tag without guessing from ed
     assert.equal(parseCatalogOptions(new URLSearchParams(catalogQuery(options))).emotion, emotion.id);
   }
   assert.equal(filterCatalog([...tagged, untagged], defaults, new Set()).length, 9);
+});
+
+test("category facets ignore selected category but retain search, genre and watch status", () => {
+  const all = catalogCategoryCounts(
+    films,
+    { ...defaults, category: "Сериал" },
+    new Set(),
+  );
+  assert.equal(all.get("Все"), films.length);
+  assert.equal(
+    all.get("Фильм"),
+    films.filter((f) => f.category === "Фильм").length,
+  );
+  const searched = catalogCategoryCounts(
+    films,
+    { ...defaults, query: "Alpha", category: "Сериал" },
+    new Set(),
+  );
+  assert.equal(searched.get("Фильм"), 1);
+  assert.equal(searched.get("Сериал") ?? 0, 0);
+  assert.equal(
+    catalogCategoryCounts(
+      films,
+      { ...defaults, genre: "Детектив", watchFilter: "unwatched" },
+      new Set([1]),
+    ).get("Все"),
+    0,
+  );
+  assert.equal(catalogCategoryCounts([], defaults, new Set()).get("Все"), 0);
 });

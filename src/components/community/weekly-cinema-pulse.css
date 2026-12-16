@@ -387,3 +387,39 @@
 :root[data-theme='light'] .weekly-pulse-place {
   color: #fff;
 }
+
+.weekly-pulse-warmup-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 22px 0;
+}
+.weekly-pulse-warmup-heading > svg {
+  flex: none;
+  color: var(--accent);
+  margin-top: 3px;
+}
+.weekly-pulse-warmup-heading h3 {
+  margin: 0 0 7px;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.weekly-pulse-warmup-heading p,
+.weekly-pulse-discovery-detail {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 0;
+}
+.weekly-pulse-reason {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.weekly-pulse-discovery-detail {
+  font-size: 11px;
+}
+.weekly-pulse-warmup > .outline-btn {
+  margin-top: 18px;
+}

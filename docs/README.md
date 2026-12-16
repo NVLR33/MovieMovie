@@ -79,7 +79,7 @@
 - [Cinema HUD — личный командный центр](cinema-hud.md)
 - [Discovery journeys: world atlas and local showtimes](cinema-journeys.md)
 - [Cinema spaces, next chapter: catalog and story pages](cinema-pages.md)
-- [Four cinema machines](cinema-roulette.md)
+- [Cinematic poster roulette](cinema-roulette.md)
 - [Контекстный каталог и микро-взаимодействия](contextual-cinema-ui.md)
 - [Cinema spaces: moviemovie experience redesign](frame-design.md)
 - [Уведомления и меню пользователя](header-account.md)

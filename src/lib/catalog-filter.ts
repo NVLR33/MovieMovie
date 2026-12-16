@@ -184,3 +184,20 @@ export function catalogQuery(options: CatalogOptions): string {
   }
   return params.toString();
 }
+
+/** Category counts ignore only the current category; all other constraints remain. */
+export function catalogCategoryCounts<T extends CatalogMaterial>(
+  films: readonly T[],
+  options: CatalogOptions,
+  watchedIds: ReadonlySet<number>,
+) {
+  const matches = filterCatalog(
+    films,
+    { ...options, category: "Все" },
+    watchedIds,
+  );
+  const counts = new Map<string, number>([["Все", matches.length]]);
+  for (const film of matches)
+    counts.set(film.category, (counts.get(film.category) ?? 0) + 1);
+  return counts;
+}

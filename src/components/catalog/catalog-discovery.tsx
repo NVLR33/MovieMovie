@@ -99,20 +99,16 @@ export function catalogCategoryLabel(value: string, en: boolean) {
 }
 export default function CatalogDiscovery({
   genre,
-  category,
   counts,
   total,
   en,
   onGenre,
-  onCategory,
 }: {
   genre: string;
-  category: string;
   counts: ReadonlyMap<string, number>;
   total: number;
   en: boolean;
   onGenre: (value: string) => void;
-  onCategory: (value: string) => void;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
@@ -253,33 +249,84 @@ export default function CatalogDiscovery({
           ? 'Counts include your other filters, but not the selected genre.'
           : 'Счётчики учитывают остальные фильтры, но не выбранный жанр.'}
       </p>
-      <div className="catalog-format-section">
-        <span className="catalog-control-label">
-          {en ? 'Format' : 'Что смотрим'}
-        </span>
-        <div
-          className="catalog-format-choices catalog-categories"
-          role="group"
-          aria-label={en ? 'Content type' : 'Тип материала'}
-        >
-          {formats.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={category === item.value}
-              onClick={() =>
-                onCategory(category === item.value ? 'Все' : item.value)
-              }
-            >
-              <item.icon size={15} aria-hidden="true" />
-              {en ? item.en : item.ru}
-            </button>
-          ))}
+    </section>
+  );
+}
+/** Category facets live above the workbench so every format is discoverable. */
+export function CatalogCategories({
+  category,
+  counts,
+  en,
+  onCategory,
+}: {
+  category: string;
+  counts: ReadonlyMap<string, number>;
+  en: boolean;
+  onCategory: (value: string) => void;
+}) {
+  const helpId = useId();
+  return (
+    <section
+      className="catalog-category-hub"
+      aria-label={en ? "Browse by content type" : "Категории материалов"}
+    >
+      <header>
+        <div>
+          <span className="eyebrow">
+            {en ? "CHOOSE YOUR FORMAT" : "ЧТО СМОТРИМ СЕГОДНЯ"}
+          </span>
+          <h2>{en ? "A whole world of stories" : "Целый мир историй"}</h2>
         </div>
+        <p id={helpId}>
+          {en
+            ? "Counts follow your search and other filters. Tap again to show all types."
+            : "Счётчики учитывают поиск и другие фильтры. Повторное нажатие — все категории."}
+        </p>
+      </header>
+      <div
+        className="catalog-category-tiles catalog-categories"
+        role="group"
+        aria-label={en ? "Content type" : "Тип материала"}
+        aria-describedby={helpId}
+      >
+        {formats.map((item, index) => (
+          <button
+            key={item.value}
+            type="button"
+            data-category={item.value}
+            aria-label={en ? item.en : item.ru}
+            aria-describedby={`${helpId}-${index}`}
+            aria-pressed={category === item.value}
+            onClick={() =>
+              onCategory(category === item.value ? "Все" : item.value)
+            }
+          >
+            <span className="catalog-category-symbol" aria-hidden="true">
+              <item.icon size={22} />
+              <span>{String(index).padStart(2, "0")}</span>
+            </span>
+            <span className="catalog-category-name">
+              {en ? item.en : item.ru}
+            </span>
+            <strong className="catalog-category-count" id={`${helpId}-${index}`}>
+              {(counts.get(item.value) ?? 0).toLocaleString(
+                en ? "en-US" : "ru-RU",
+              )}
+            </strong>
+            <span className="catalog-category-state" aria-hidden="true">
+              {category === item.value ? (
+                <Check size={15} />
+              ) : (
+                <ArrowRight size={15} />
+              )}
+            </span>
+          </button>
+        ))}
       </div>
     </section>
   );
 }
+
 export function CatalogActiveFilters({
   options,
   en,
