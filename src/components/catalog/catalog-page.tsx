@@ -176,12 +176,6 @@ export default function CatalogPage({
           <ArrowRight size={16} />
         </button>
       </div>
-      <CatalogCategories
-        category={category}
-        counts={categoryCounts}
-        en={en}
-        onCategory={(value) => update('category', value)}
-      />
       <CatalogRoutes
         films={films}
         options={options}
@@ -394,6 +388,12 @@ export default function CatalogPage({
             total={facets.total}
             en={en}
             onGenre={(value) => update('genre', value)}
+          />
+          <CatalogCategories
+            category={category}
+            counts={categoryCounts}
+            en={en}
+            onCategory={(value) => update('category', value)}
           />
           <div className="catalog-result-deck" id="catalog-results" tabIndex={-1}>
             <div className="catalog-deck-heading">
