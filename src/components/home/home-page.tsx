@@ -65,8 +65,20 @@ export default function HomePage({
   const savedIds = useMemo(() => new Set(data.bookmarks.map(item => item.movieId)), [data.bookmarks]);
   return (
     <>
-      <RouletteExperience films={films} watchedIds={watchedIds} savedIds={savedIds} signedIn={!!data.user} en={en} open={id=>go('/movie/'+id)} auth={auth} bookmark={id=>action({action:'bookmark',movieId:id},en?'Saved for later':'Добавлено в желаемое')} expand={roulette}/>
       <CinemaHomeStage
+        afterSpotlight={
+          <RouletteExperience
+            films={films}
+            watchedIds={watchedIds}
+            savedIds={savedIds}
+            signedIn={!!data.user}
+            en={en}
+            open={id => go('/movie/' + id)}
+            auth={auth}
+            bookmark={id => action({ action: 'bookmark', movieId: id }, en ? 'Saved for later' : 'Добавлено в желаемое')}
+            expand={roulette}
+          />
+        }
         films={films}
         go={go}
         roulette={roulette}

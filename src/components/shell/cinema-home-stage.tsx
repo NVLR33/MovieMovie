@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState, type MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -29,6 +29,7 @@ export default function CinemaHomeStage({
   peopleCount,
   watchedCount,
   savedIds,
+  afterSpotlight,
 }: {
   films: Film[];
   go: (url: string) => void;
@@ -38,6 +39,7 @@ export default function CinemaHomeStage({
   peopleCount: number;
   watchedCount: number | null;
   savedIds: number[];
+  afterSpotlight?: ReactNode;
 }) {
   const stories = useMemo(
     () =>
@@ -199,6 +201,8 @@ export default function CinemaHomeStage({
           </p>
         </section>
       )}
+      {afterSpotlight}
+
       <section
         className="cinema-launchpad"
         aria-label={en ? "Your next discovery" : "Твоё следующее открытие"}
