@@ -10,6 +10,10 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
+import {
+  COLLECTIBLE_FIGURINES,
+  type FigurineId,
+} from "@/lib/collectible-figurines";
 import type { FigurineController } from "@/lib/collectible-3d-scene";
 
 function motionAllowed() {
@@ -25,7 +29,15 @@ function subscribeMotion(callback: () => void) {
   return () => media.removeEventListener("change", callback);
 }
 /** Only the chosen viewer owns a canvas. Album/header remain lightweight 2D. */
-export default function CollectibleFigurine() {
+export default function CollectibleFigurine({
+  id = "golden-projector",
+}: {
+  id?: FigurineId;
+}) {
+  return <FigurineViewer key={id} id={id} />;
+}
+function FigurineViewer({ id }: { id: FigurineId }) {
+  const metadata = COLLECTIBLE_FIGURINES[id];
   const allowMotion = useSyncExternalStore(
     subscribeMotion,
     motionAllowed,
@@ -50,10 +62,10 @@ export default function CollectibleFigurine() {
       setMoving(false);
     };
     void import("@/lib/collectible-3d-scene")
-      .then(({ mountProjectorScene }) => {
+      .then(({ mountCollectibleScene }) => {
         if (!active || !host.current) return;
         try {
-          view = mountProjectorScene(host.current, fail);
+          view = mountCollectibleScene(host.current, fail, id);
           controller.current = view;
           setStatus("ready");
         } catch {
@@ -66,12 +78,12 @@ export default function CollectibleFigurine() {
       view?.dispose();
       controller.current = null;
     };
-  }, [attempt]);
+  }, [attempt, id]);
   return (
     <section
       className="cc-figure"
       data-state={status}
-      aria-label="3D-статуэтка проектора"
+      aria-label={metadata.label}
       aria-busy={status === "loading"}
     >
       <div className="cc-figure-badge">
@@ -81,7 +93,7 @@ export default function CollectibleFigurine() {
         className="cc-figure-viewport"
         ref={host}
         role="img"
-        aria-label="Полигональный кинопроектор: гранёные катушки, корпус, линза и подставка. Поворачивайте мышью, пальцем или кнопками ниже."
+        aria-label={`${metadata.description} Поворачивайте мышью, пальцем или кнопками ниже.`}
       />
       {status === "loading" && (
         <p className="cc-figure-notice" role="status">
@@ -92,8 +104,8 @@ export default function CollectibleFigurine() {
         <div className="cc-figure-fallback" role="status">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/collectibles/golden-projector.jpg"
-            alt="Иллюстрация золотого кинопроектора"
+            src={`/images/collectibles/${id}.jpg`}
+            alt={metadata.description}
           />
           <p>
             3D недоступно или графический контекст потерян. Иллюстрация и

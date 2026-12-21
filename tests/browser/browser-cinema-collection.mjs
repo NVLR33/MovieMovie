@@ -81,6 +81,34 @@ try {
   assert.equal(await gallery.locator(".cc-item").count(), 4);
   assert.equal(writes.length, 0, "browsing never grants rewards");
   assert.equal(await gallery.locator(".cc-locked").count(), 4);
+  assert.equal(await gallery.locator(".cc-3d-badge").count(), 4);
+  for (const spec of [
+    { name: "Место в первом ряду", key: "front-row" },
+    { name: "Хранитель историй", key: "projector" },
+    { name: "Неоновый след", key: "neon-coupe" },
+    { name: "За горизонтом", key: "orbital-relic" },
+  ]) {
+    await gallery
+      .locator(".cc-item")
+      .filter({
+        has: page.getByRole("heading", { name: spec.name, exact: true }),
+      })
+      .getByRole("button", { name: "Смотреть в 3D", exact: true })
+      .click();
+    const lockedFigure = page.getByRole("dialog", {
+      name: spec.name,
+      exact: true,
+    });
+    await lockedFigure.locator(`canvas[data-figure="${spec.key}"]`).waitFor();
+    await page.waitForFunction(
+      () => Number(document.querySelector("canvas")?.dataset.triangles) > 1000,
+    );
+    await page.keyboard.press("Escape");
+    await lockedFigure.waitFor({ state: "detached" });
+    assert.equal(writes.length, 0, "locked 3D preview never claims or equips");
+    assert.equal(await page.locator("canvas").count(), 0);
+  }
+
   await gallery
     .getByRole("button", { name: "Забрать доступные", exact: true })
     .click();
@@ -151,6 +179,21 @@ try {
       .getByRole("button", { name: /В шапке/ })
       .waitFor();
   }
+  const seatPreview = page.locator(
+    '.cc-header-items img[src="/images/collectibles/first-ticket-figurine.webp"]',
+  );
+  await seatPreview.scrollIntoViewIfNeeded();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(
+        '.cc-header-items img[src="/images/collectibles/first-ticket-figurine.webp"]',
+      )?.naturalWidth === 400,
+  );
+  assert.equal(
+    await page.locator("canvas").count(),
+    0,
+    "chair header is a static render",
+  );
   assert(
     await item(names[3])
       .getByRole("button", { name: "Витрина заполнена", exact: true })
@@ -179,6 +222,33 @@ try {
     .waitFor();
   await load();
   assert.equal(await page.locator(".cc-header-items > button").count(), 3);
+  const coupePreview = page.locator(
+    '.cc-header-items img[src="/images/collectibles/neon-pursuit-figurine.webp"]',
+  );
+  await coupePreview.scrollIntoViewIfNeeded();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(
+        '.cc-header-items img[src="/images/collectibles/neon-pursuit-figurine.webp"]',
+      )?.naturalWidth === 400,
+  );
+  assert.equal(await page.locator(".cc-header-figure").count(), 3);
+  const orbitalPreview = page.locator(
+    '.cc-header-items img[src="/images/collectibles/orbital-relic-figurine.webp"]',
+  );
+  await orbitalPreview.scrollIntoViewIfNeeded();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(
+        '.cc-header-items img[src="/images/collectibles/orbital-relic-figurine.webp"]',
+      )?.naturalWidth === 400,
+  );
+  assert.equal(
+    await page.locator("canvas").count(),
+    0,
+    "header stays engine-free",
+  );
+
   const guest = await browser.newContext(),
     publicResponse = await guest.request.get(
       base + `/api/collectibles?userId=${userId}`,

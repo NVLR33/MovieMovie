@@ -32,6 +32,7 @@ import {
   type CollectibleSnapshot,
   type CollectibleRarity,
 } from "@/lib/cinema-collectibles";
+import { figurineFor, hasFigurine } from "@/lib/collectible-figurines";
 import "./cinema-collection.css";
 
 const CollectibleFigurine = lazy(() => import("./collectible-figurine"));
@@ -91,7 +92,7 @@ export function CollectibleFace({
         </span>
         {locked ? <LockKeyhole size={15} /> : <Gem size={17} />}
       </span>
-      {card.id === "golden-projector" && (
+      {hasFigurine(card.id) && (
         <span className="cc-3d-badge">
           <Box size={14} aria-hidden="true" /> 3D
         </span>
@@ -123,9 +124,7 @@ function CollectibleDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     [back, setBack] = useState(false),
-    [view3d, setView3d] = useState(
-      initialView3d && card.id === "golden-projector",
-    );
+    [view3d, setView3d] = useState(initialView3d && hasFigurine(card.id));
   useEffect(() => {
     const el = ref.current,
       previous = document.activeElement as HTMLElement | null,
@@ -191,7 +190,7 @@ function CollectibleDialog({
         data-rarity={card.rarity}
       >
         <div className="cc-spotlight" />
-        {card.id === "golden-projector" && (
+        {hasFigurine(card.id) && (
           <div
             className="cc-view-modes"
             role="group"
@@ -215,7 +214,9 @@ function CollectibleDialog({
         )}
         {view3d ? (
           <Suspense fallback={<p role="status">Готовим 3D-статуэтку…</p>}>
-            <CollectibleFigurine />
+            {hasFigurine(card.id) && (
+              <CollectibleFigurine key={card.id} id={card.id} />
+            )}
           </Suspense>
         ) : (
           <>
@@ -346,14 +347,14 @@ export function CollectionHeader({
               aria-label={`Открыть предмет: ${card.name}`}
               onClick={() => setSelected(card)}
             >
-              {card.id === "golden-projector" ? (
+              {hasFigurine(card.id) ? (
                 <span
                   className="cc-header-figure"
                   data-collectible-preview="figurine"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/collectibles/golden-projector-figurine.webp"
+                    src={figurineFor(card.id)!.preview}
                     alt=""
                     loading="lazy"
                     draggable={false}
@@ -667,7 +668,7 @@ export default function CinemaCollection({ userId }: { userId: number }) {
                     <span>№ {card.number}</span>
                   </div>
                   <h3>{card.name}</h3>
-                  {card.id === "golden-projector" && (
+                  {hasFigurine(card.id) && (
                     <button
                       type="button"
                       className="cc-open-3d"

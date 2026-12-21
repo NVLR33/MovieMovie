@@ -1,6 +1,69 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createProjectorFigurine } from "./projector-figurine";
+import { createNeonCoupeFigurine } from "./neon-coupe-figurine";
+import { createOrbitalRelicFigurine } from "./orbital-relic-figurine";
+import { createFrontRowFigurine } from "./front-row-figurine";
+import {
+  COLLECTIBLE_FIGURINES,
+  type FigurineId,
+} from "./collectible-figurines";
+
+// Camera and light presets stay in the lazy scene, not the album metadata bundle.
+const STUDIOS = {
+  "golden-projector": {
+    camera: [3.9, 2.8, 5.1],
+    targetY: 1.05,
+    ambient: 2.4,
+    key: 0xffebd1,
+    keyPower: 5,
+    rim: 0x82cfff,
+    fill: 0xf0a6c8,
+    fillPower: 1.2,
+  },
+  "neon-pursuit": {
+    camera: [3.7, 2.6, 4.6],
+    targetY: 0.6,
+    ambient: 1.2,
+    key: 0xb8d9ff,
+    keyPower: 2.4,
+    rim: 0x82cfff,
+    fill: 0xff55bb,
+    fillPower: 2.4,
+  },
+  "orbital-relic": {
+    camera: [3.8, 2.7, 5.3],
+    targetY: 1.38,
+    ambient: 1.8,
+    key: 0xdbdeff,
+    keyPower: 3.5,
+    rim: 0xb49eff,
+    fill: 0x8f98dd,
+    fillPower: 2.2,
+  },
+  "first-ticket": {
+    camera: [3.4, 2.6, 4.9],
+    targetY: 1.05,
+    ambient: 1.8,
+    key: 0xffdbc1,
+    keyPower: 3,
+    rim: 0xffa677,
+    fill: 0xe97f9e,
+    fillPower: 1.4,
+  },
+} satisfies Record<
+  FigurineId,
+  {
+    camera: [number, number, number];
+    targetY: number;
+    ambient: number;
+    key: number;
+    keyPower: number;
+    rim: number;
+    fill: number;
+    fillPower: number;
+  }
+>;
 
 export type FigurineController = {
   rotate: (direction: number) => void;
@@ -11,9 +74,10 @@ export type FigurineController = {
   dispose: () => void;
 };
 /** Loaded only after an explicit 3D request. No global animation loop or network assets. */
-export function mountProjectorScene(
+export function mountCollectibleScene(
   host: HTMLElement,
   onFailure: () => void,
+  id: FigurineId = "golden-projector",
 ): FigurineController {
   if (
     typeof ResizeObserver === "undefined" ||
@@ -34,12 +98,13 @@ export function mountProjectorScene(
   const canvas = renderer.domElement;
   canvas.className = "cc-figure-canvas";
   canvas.setAttribute("aria-hidden", "true");
-  canvas.dataset.figure = "projector";
+  canvas.dataset.figure = COLLECTIBLE_FIGURINES[id].key;
   host.appendChild(canvas);
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(35, 1, 0.1, 40);
-  const origin = new THREE.Vector3(0, 1.05, 0),
-    initial = new THREE.Vector3(3.9, 2.8, 5.1);
+  const studio = STUDIOS[id];
+  const origin = new THREE.Vector3(0, studio.targetY, 0),
+    initial = new THREE.Vector3(...studio.camera);
   camera.position.copy(initial);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(origin);
@@ -50,11 +115,21 @@ export function mountProjectorScene(
   controls.minPolarAngle = 0.28;
   controls.maxPolarAngle = Math.PI * 0.53;
   controls.rotateSpeed = 0.65;
-  const figure = createProjectorFigurine();
+  const figure: {
+    root: THREE.Group;
+    reels?: THREE.Group[];
+    dispose: () => void;
+  } = {
+    "golden-projector": createProjectorFigurine,
+    "neon-pursuit": createNeonCoupeFigurine,
+    "orbital-relic": createOrbitalRelicFigurine,
+    "first-ticket": createFrontRowFigurine,
+  }[id]();
+  const reels = figure.reels ?? [];
   scene.add(figure.root);
-  const ambient = new THREE.HemisphereLight(0xd2e8ff, 0x313146, 2.4);
+  const ambient = new THREE.HemisphereLight(0xd2e8ff, 0x313146, studio.ambient);
   scene.add(ambient);
-  const key = new THREE.DirectionalLight(0xffebd1, 5);
+  const key = new THREE.DirectionalLight(studio.key, studio.keyPower);
   key.position.set(2.5, 5, 4);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -64,10 +139,10 @@ export function mountProjectorScene(
   key.shadow.camera.bottom = -3;
   key.shadow.normalBias = 0.035;
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x82cfff, 4);
+  const rim = new THREE.DirectionalLight(studio.rim, 4);
   rim.position.set(-3, 2, -3);
   scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xf0a6c8, 1.2);
+  const fill = new THREE.DirectionalLight(studio.fill, studio.fillPower);
   fill.position.set(-4, 1, 3);
   scene.add(fill);
   const floorMaterial = new THREE.ShadowMaterial({
@@ -102,7 +177,7 @@ export function mountProjectorScene(
     if (mayMove()) {
       const dt = last ? Math.min((now - last) / 1000, 0.06) : 0;
       figure.root.rotation.y += dt * 0.22;
-      for (const reel of figure.reels) reel.rotation.z -= dt * 0.5;
+      for (const reel of reels) reel.rotation.z -= dt * 0.5;
     }
     last = now;
     try {
@@ -182,15 +257,15 @@ export function mountProjectorScene(
     },
     reset() {
       figure.root.rotation.y = 0;
-      for (const reel of figure.reels) reel.rotation.z = 0;
+      for (const reel of reels) reel.rotation.z = 0;
       camera.position.copy(initial);
       controls.target.copy(origin);
       controls.update();
       request();
     },
     light(mode) {
-      key.color.set(mode === "warm" ? 0xffbc70 : 0xffebd1);
-      rim.color.set(mode === "warm" ? 0xfa9771 : 0x82cfff);
+      key.color.set(mode === "warm" ? 0xffbc70 : studio.key);
+      rim.color.set(mode === "warm" ? 0xfa9771 : studio.rim);
       request();
     },
     animate(enabled) {
