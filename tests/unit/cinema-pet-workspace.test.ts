@@ -18,7 +18,12 @@ test("studio goals use policy prices and expected levels, exclude owned items wi
     id: "projector:2",
     label: "Проектор · уровень 3",
     price: PET_UPGRADES.projector.prices[2],
-    purchase: { action: "upgrade", kind: "projector", expectedLevel: 2 },
+    purchase: {
+      action: "upgrade",
+      kind: "projector",
+      expectedLevel: 2,
+      expectedCost: 240,
+    },
   });
   assert.equal(goals[1].price, PET_UPGRADES.archive.prices[1]);
   assert(!goals.some((g) => g.id === "accessory:bowtie"));
@@ -36,7 +41,12 @@ test("completed collection and maximum upgrades yield no phantom goals", () => {
     petPurchaseGoals({
       projectorLevel: 5,
       archiveLevel: 3,
-      owned: PET_ITEMS.map((i) => i.id),
+      owned: [
+        ...PET_ITEMS.map((i) => i.id),
+        ...["lighting", "sound", "decor"].flatMap((kind) =>
+          [1, 2, 3, 4].map((level) => `room:${kind}:${level}`),
+        ),
+      ],
     }),
     [],
   );
@@ -49,6 +59,7 @@ test("care explains level locks, missing currency, completion and archive XP usi
     cared: [] as string[],
   };
   assert.deepEqual(petCareState(pet, "feed"), {
+    cost: 8,
     done: false,
     locked: false,
     missing: 0,
@@ -60,7 +71,7 @@ test("care explains level locks, missing currency, completion and archive XP usi
   assert.equal(petCareState({ ...pet, balance: 100 }, "train").ready, false);
   assert.equal(petCareState({ ...pet, cared: ["feed"] }, "feed").ready, false);
   assert.equal(
-    petCareState({ ...pet, experience: 80, balance: 20 }, "train").ready,
+    petCareState({ ...pet, experience: 80, balance: 40 }, "train").ready,
     true,
   );
   assert.equal(

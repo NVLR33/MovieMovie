@@ -75,6 +75,8 @@ export function PetEvolutionRoad({ pet }: { pet: PetSnapshot }) {
         aria-label="Предпросмотр формы питомца"
       >
         <CinemaPetArt
+          flavor={pet.flavor}
+          room={pet.room}
           experience={experience}
           branch={pet.branch}
           name={pet.name}

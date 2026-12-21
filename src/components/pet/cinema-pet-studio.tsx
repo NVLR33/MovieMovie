@@ -14,8 +14,12 @@ import {
   BookOpen,
   Shirt,
   Target,
+  LampDesk,
+  Volume2,
+  Palette,
 } from "lucide-react";
 import CinemaPetArt from "./cinema-pet-art";
+import PetFlavorEvolution from "./pet-flavor-evolution";
 import PetCompanion from "./pet-companion";
 import { PetEvolutionRoad, PetFittingRoom } from "./pet-customization";
 import { petMutationReaction, type PetInteraction } from "@/lib/pet-companion";
@@ -28,6 +32,10 @@ import {
   PET_ITEMS,
   PET_QUESTS,
   PET_UPGRADES,
+  PET_FLAVORS,
+  petUpgradeLevel,
+  petUpgradePrice,
+  type PetUpgrade,
   petProgress,
   petStageName,
   type PetSnapshot,
@@ -169,7 +177,7 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
       label: "Кинозал",
       icon: Film,
       title: "Место, куда хочется вернуться",
-      note: "Проектор создаёт попкорн, а киноархив помогает питомцу расти.",
+      note: "Проектор и архив для развития. Свет, звук и декорации — для своей неповторимой сцены.",
     },
     {
       id: "shop",
@@ -240,7 +248,7 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
               помоги ему стать Режиссёром легенд или Кино-монстром.
             </p>
             <ul>
-              <li>12 уровней и 12 форм, два финальных образа.</li>
+              <li>12 уровней, две ветки характера и шесть финальных вкусов.</li>
               <li>Домашний проектор накапливает попкорн до 24 часов.</li>
               <li>Питомец не голодает, не умирает и не теряет прогресс.</li>
             </ul>
@@ -277,7 +285,12 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
               />
               <div className="pet-nameplate">
                 <h3>{pet.name}</h3>
-                <p>{petStageName(pet.experience, pet.branch)}</p>
+                <p>
+                  {petStageName(pet.experience, pet.branch)}
+                  {pet.flavor
+                    ? ` · ${PET_FLAVORS.find((item) => item.id === pet.flavor)?.label}`
+                    : ""}
+                </p>
                 <span>
                   {pet.showInProfile ? (
                     <>
@@ -438,11 +451,13 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                   <h4>Побудьте вместе</h4>
                   <p className="pet-small-note">
                     Каждое действие — не чаще раза в день по UTC. Забота тратит
-                    попкорн и даёт только опыт питомцу.
+                    попкорн и даёт только опыт питомцу. Цена растёт на 40% от
+                    базовой за каждый уровень, опыт — на 6%. Текущий уровень:{" "}
+                    {progress.level}.
                   </p>
                   <div className="pet-action-grid">
                     {Object.entries(PET_CARE).map(([kind, policy]) => {
-                      const { done, locked, missing, ready, experience } =
+                      const { done, locked, missing, ready, experience, cost } =
                         petCareState(pet, kind as keyof typeof PET_CARE);
                       return (
                         <button
@@ -450,7 +465,13 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                           key={kind}
                           className={`pet-care-action ${done ? "is-done" : ""}`}
                           disabled={busy || !ready}
-                          onClick={() => void mutate({ action: "care", kind })}
+                          onClick={() =>
+                            void mutate({
+                              action: "care",
+                              kind,
+                              expectedCost: cost,
+                            })
+                          }
                         >
                           <span>
                             {kind === "feed"
@@ -467,12 +488,12 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                                 ? `С ${policy.level} уровня`
                                 : missing
                                   ? `Не хватает ${missing} 🍿`
-                                  : `${policy.cost} 🍿 · +${experience} опыта`}
+                                  : `${cost} 🍿 · +${experience} опыта`}
                           </small>
                           <small>{policy.description}</small>
                           {(done || locked || missing > 0) && (
                             <small>
-                              {policy.cost} 🍿 · +{experience} опыта
+                              {cost} 🍿 · +{experience} опыта
                             </small>
                           )}
                         </button>
@@ -552,22 +573,33 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
             {tab === "studio" && (
               <div className="pet-upgrade-grid">
                 {Object.entries(PET_UPGRADES).map(([kind, upgrade]) => {
-                  const level =
-                      kind === "projector"
-                        ? pet.projectorLevel
-                        : pet.archiveLevel,
-                    price = upgrade.prices[level];
+                  const level = petUpgradeLevel(pet, kind as PetUpgrade),
+                    price = petUpgradePrice(
+                      kind as PetUpgrade,
+                      level,
+                      pet.experience,
+                    );
                   return (
                     <article className="pet-upgrade" key={kind}>
                       <span>
                         {kind === "projector" ? (
                           <Film size={28} />
-                        ) : (
+                        ) : kind === "archive" ? (
                           <Clapperboard size={28} />
+                        ) : kind === "lighting" ? (
+                          <LampDesk size={28} />
+                        ) : kind === "sound" ? (
+                          <Volume2 size={28} />
+                        ) : (
+                          <Palette size={28} />
                         )}
                       </span>
                       <h3>{upgrade.label}</h3>
                       <p>{upgrade.description}</p>
+                      <small className="pet-upgrade-scaling">
+                        Цена растёт на 8% от базовой за каждый уровень питомца.
+                        Сейчас: +{8 * (progress.level - 1)}%.
+                      </small>
                       <b>
                         Уровень {level} / {upgrade.prices.length}
                       </b>
@@ -591,6 +623,7 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
                             action: "upgrade",
                             kind,
                             expectedLevel: level,
+                            expectedCost: price,
                           })
                         }
                       >
@@ -731,6 +764,14 @@ export default function CinemaPetStudio({ go }: { go: (url: string) => void }) {
             )}
           </div>
         </div>
+      )}
+      {pet?.adopted && (
+        <PetFlavorEvolution
+          pet={pet}
+          busy={busy}
+          error={error}
+          mutate={mutate}
+        />
       )}
       {pet && !pet.adopted && tab === "wallet" && (
         <PopcornWallet pet={pet} busy={busy} mutate={mutate} />

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import CinemaCollection, { CollectionHeader } from './cinema-collection';
 import { useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
@@ -14,6 +15,7 @@ import {
   Film,
   Flame,
   Gift,
+  Gem,
   Layers3,
   Pencil,
   Shield,
@@ -496,6 +498,7 @@ export default function Profile({
                 <span className="verified">✦</span>
               </h1>
               <p>{u.bio}</p>
+              <CollectionHeader key={u.id} userId={u.id} owner onOpen={() => setProfileSection('collection')} />
             </div>
             <div className="cover-side">
               <button
@@ -552,6 +555,7 @@ export default function Profile({
           ['pet', 'Кинопитомец и попкорн', Sparkles],
           ['card', 'Киновизитка', Clapperboard],
           ['titles', 'Титулы', Crown],
+          ['collection', 'Коллекция', Gem],
         ].map(([id, label, Icon]) => {
           const TabIcon = Icon as typeof BookOpen;
           return (
@@ -586,6 +590,7 @@ export default function Profile({
           go={go}
         />
       )}
+      {profileSection === 'collection' && <CinemaCollection key={u.id} userId={u.id} />}
       {profileSection === 'titles' && (
         <UserTitleStudio collection={data.titles} username={u.username} action={action} />
       )}

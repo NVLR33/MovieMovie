@@ -109,3 +109,25 @@
 .pet-desk-heading h3 { scroll-margin-top: 110px; }
 .pet-desk-heading h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 3px; }
 .pet-workspace-studio .pet-adoption .primary-btn { max-width: 100%; white-space: normal; line-height: 1.6; min-height: 44px; }
+
+/* Earned final flavours: native modal focus trap, static previews, no random rewards. */
+.pet-evolution-invite { margin-top: 24px; border: 1px solid var(--accent); border-radius: 18px; padding: 20px; background: var(--surface2); }
+.pet-evolution-invite p { margin: 10px 0 16px; color: var(--muted); font-size: 13px; }
+.pet-flavor-dialog { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); margin: auto; border: 1px solid var(--border-hi); border-radius: 24px; padding: clamp(16px, 3vw, 28px); background: var(--surface); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
+.pet-flavor-dialog::backdrop { background: #060911cf; backdrop-filter: blur(8px); }
+.pet-flavor-dialog > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.pet-flavor-dialog h2 { margin: 18px 0 10px; font-size: clamp(25px, 4vw, 38px); letter-spacing: -.04em; }
+.pet-flavor-dialog > p { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 68ch; }
+.pet-flavor-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.pet-flavor-choice { min-width: 0; text-align: left; padding: 10px 12px 16px; background: var(--surface2); border: 2px solid var(--border); border-radius: 18px; color: var(--text); }
+.pet-flavor-choice[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pet-flavor-choice .cinema-pet-art { width: 100%; height: auto; max-height: 174px; }
+.pet-flavor-choice strong, .pet-flavor-choice small { display: block; }
+.pet-flavor-choice small { color: var(--muted); line-height: 1.5; font-size: 11px; margin-top: 8px; }
+.pet-flavor-dialog footer { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.pet-flavor-dialog footer label { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.pet-flavor-dialog footer input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.pet-flavor-dialog footer small { color: var(--muted); font-size: 11px; }
+.pet-flavor-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media(max-width: 620px) { .pet-flavor-choices { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; } .pet-flavor-choice { padding: 6px 8px 12px; } .pet-flavor-choice .cinema-pet-art { max-height: 130px; } }
+.pet-upgrade-scaling { display: block; color: var(--muted); font-size: 11px; line-height: 1.5; margin-bottom: 12px; }

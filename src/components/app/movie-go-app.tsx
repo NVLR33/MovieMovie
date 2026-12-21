@@ -1,4 +1,5 @@
 'use client';
+import { CollectionHeader } from '../profile/cinema-collection';
 import Profile from '../profile/profile-page';
 import Gate from '../shared/auth-gate';
 import { titleFor } from '@/lib/profile-title';
@@ -1901,6 +1902,7 @@ function ViewUserProfile({ userId, data, go, action, openChat, auth }: { userId:
             </div>
             <h1 className={`profile-name name-fx-${p.nameEffect || 'none'} name-clr-${p.nameColor || 'default'}`}>{p.username}</h1>
             <p>{p.bio}</p>
+            <CollectionHeader key={p.id} userId={p.id}/>
           </div>
           <div className="cover-actions">
             {profile.friendship.status === 'accepted' ? (

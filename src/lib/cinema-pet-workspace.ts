@@ -1,5 +1,8 @@
 import {
-  PET_CARE,
+  petCarePolicy,
+  petUpgradeLevel,
+  petUpgradePrice,
+  type PetUpgrade,
   PET_ITEMS,
   PET_UPGRADES,
   petProgress,
@@ -7,13 +10,14 @@ import {
   type PetCare,
 } from "./cinema-pet";
 export function petPurchaseGoals(
-  pet: Pick<PetSnapshot, "projectorLevel" | "archiveLevel" | "owned">,
+  pet: Pick<PetSnapshot, "projectorLevel" | "archiveLevel" | "owned"> & {
+    experience?: number;
+  },
 ) {
   return [
     ...Object.entries(PET_UPGRADES).flatMap(([kind, upgrade]) => {
-      const level =
-          kind === "projector" ? pet.projectorLevel : pet.archiveLevel,
-        price = upgrade.prices[level];
+      const level = petUpgradeLevel(pet, kind as PetUpgrade),
+        price = petUpgradePrice(kind as PetUpgrade, level, pet.experience);
       return price === undefined
         ? []
         : [
@@ -25,6 +29,7 @@ export function petPurchaseGoals(
                 action: "upgrade",
                 kind,
                 expectedLevel: level,
+                expectedCost: price,
               } as Record<string, unknown>,
             },
           ];
@@ -42,15 +47,16 @@ export function petCareState(
   pet: Pick<PetSnapshot, "experience" | "archiveLevel" | "balance" | "cared">,
   kind: PetCare,
 ) {
-  const policy = PET_CARE[kind],
+  const policy = petCarePolicy(kind, pet.experience, pet.archiveLevel),
     done = pet.cared.includes(kind),
     locked = petProgress(pet.experience).level < policy.level,
     missing = Math.max(0, policy.cost - pet.balance);
   return {
+    cost: policy.cost,
     done,
     locked,
     missing,
     ready: !done && !locked && !missing,
-    experience: Math.floor(policy.xp * (1 + pet.archiveLevel / 10)),
+    experience: policy.xp,
   };
 }

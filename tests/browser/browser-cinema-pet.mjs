@@ -470,6 +470,7 @@ try {
     action: "upgrade",
     kind: "projector",
     expectedLevel: 0,
+    expectedCost: 60,
   });
   await section("Кошелёк");
   assert.match(

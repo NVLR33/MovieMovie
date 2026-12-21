@@ -19,7 +19,7 @@ assert(expectedMigrations.length > 0);
 async function migrationHistory(pg) {return (await pg.query('SELECT name, checksum FROM moviemovie_migrations.history ORDER BY name')).rows;}
 
 async function handlers() {
- const bundle = await build({ stdin: { contents: `export { POST as actionPost } from './src/app/api/action/route';export { GET as petGet, POST as petPost } from './src/app/api/pet/route';`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', plugins: [{ name: 'isolated-services', setup(builder) {
+ const bundle = await build({ stdin: { contents: `export {petCarePolicy, petUpgradePrice} from './src/lib/cinema-pet';export { POST as actionPost } from './src/app/api/action/route';export { GET as petGet, POST as petPost } from './src/app/api/pet/route';`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', plugins: [{ name: 'isolated-services', setup(builder) {
   builder.onResolve({ filter: /^@\/db$/ }, () => ({ path: 'db', namespace: 'test' }));
   builder.onResolve({ filter: /^@\/lib\/auth$/ }, () => ({ path: 'auth', namespace: 'test' }));
   builder.onLoad({ filter: /.*/, namespace: 'test' }, args => ({ contents: args.path === 'db' ? `export const db=globalThis.__db;` : `export const getUser=async()=>globalThis.__user;export const publicUser=u=>u;`, loader: 'js' }));
@@ -81,13 +81,14 @@ async function handlers() {
  for(let id=4;id<=5;id++)await activity('comment',id);
  pet=(await get()).pet;assert.equal(pet.economy.activity.watch,10);assert.equal(pet.economy.activity.review,5);
  const beforeMilestone=pet.balance;pet=await post({action:'milestone',id:'watch10',amount:999999});assert.equal(pet.balance,beforeMilestone+25);await post({action:'milestone',id:'watch10'},400);await post({action:'milestone',id:'review5'});
- await post({action:'care',kind:'feed'});
- pet=(await get()).pet;assert.equal(pet.economy.lifetime.earned-pet.economy.lifetime.spent,pet.balance);assert.equal(pet.economy.week.spent,8);
+ const carePrice=r.petCarePolicy('feed',pet.experience,pet.archiveLevel).cost;
+ await post({action:'care',kind:'feed',expectedCost:carePrice});
+ pet=(await get()).pet;assert.equal(pet.economy.lifetime.earned-pet.economy.lifetime.spent,pet.balance);assert.equal(pet.economy.week.spent,carePrice);
  // Full, cursor-paginated history excludes baseline and other users. Filtering happens in SQL.
  await pg.query("INSERT INTO mg_popcorn_ledger(user_id,source_key,kind,delta)VALUES(1,'watch:1000','baseline',0)");
  let cursor=null,ids=[];do{const page=await get('?history=1'+(cursor?'&cursor='+cursor:''));assert(page.entries.length<=20);for(const e of page.entries){assert.notEqual(e.kind,'baseline');assert(e.label);assert(!('sourceKey'in e));ids.push(e.id)}cursor=page.nextCursor;}while(cursor);
  assert(ids.length>20);assert.equal(new Set(ids).size,ids.length);assert.deepEqual(ids,[...ids].sort((a,b)=>b-a));
- const income=await get('?history=1&filter=income');assert(income.entries.every(e=>e.delta>0));const expense=await get('?history=1&filter=expense');assert.equal(expense.entries.length,1);assert.equal(expense.entries[0].delta,-8);
+ const income=await get('?history=1&filter=income');assert(income.entries.every(e=>e.delta>0));const expense=await get('?history=1&filter=expense');assert.equal(expense.entries.length,1);assert.equal(expense.entries[0].delta,-carePrice);
  assert(ids.length>(await get('?history=1&filter=income')).entries.length);assert((await get('?history=1')).entries.some(e=>e.label.includes('лимит')));
  await user(2);assert.equal((await get('?history=1')).entries.length,0);assert.equal((await get()).pet.economy.lifetime.earned,0);
  const publicData=await get('?userId=1&history=1');assert(!('economy'in publicData.pet));assert(!('productionCarry'in publicData.pet));assert(!('ledger'in publicData.pet));
@@ -96,8 +97,8 @@ async function handlers() {
  await pg.query('UPDATE mg_cinema_pets SET last_collected_at=$1,production_carry=0 WHERE user_id=1',[new Date(clock-45*60000)]);
  const beforeCollect=(await get()).pet.balance;pet=await post({action:'collect'});assert.equal(pet.balance,beforeCollect+1);assert.equal(pet.productionCarry,1800000);
  clock+=15*60000;pet=await post({action:'collect'});assert.equal(pet.balance,beforeCollect+2);assert.equal(pet.productionCarry,0);
- clock+=15*60000;const beforeUpgrade=pet.balance;pet=await post({action:'upgrade',kind:'projector',expectedLevel:0});assert.equal(pet.balance,beforeUpgrade-60);assert.equal(pet.productionCarry,1800000);
- clock+=10*60000;pet=await post({action:'collect'});assert.equal(pet.balance,beforeUpgrade-59);assert.equal(pet.productionCarry,0);
+ clock+=15*60000;const beforeUpgrade=pet.balance,upgradePrice=r.petUpgradePrice('projector',0,pet.experience);pet=await post({action:'upgrade',kind:'projector',expectedLevel:0,expectedCost:upgradePrice});assert.equal(pet.balance,beforeUpgrade-upgradePrice);assert.equal(pet.productionCarry,1800000);
+ clock+=10*60000;pet=await post({action:'collect'});assert.equal(pet.balance,beforeUpgrade-upgradePrice+1);assert.equal(pet.productionCarry,0);
  // Calendar rollover: old paid activity and claims cannot be submitted for the new week.
  clock=RealDate.parse('2026-11-23T00:00:00Z');pet=(await get()).pet;assert.equal(pet.economy.weeklyActivity.watch,0);assert.equal(pet.economy.claimedWeekly.length,0);assert.equal(pet.economy.week.earned,0);assert(pet.economy.claimedMilestones.includes('watch10'));
  await post({action:'weekly',id:'screenings',week:'2026-11-16'},400);await post({action:'milestone',id:'watch10'},400);

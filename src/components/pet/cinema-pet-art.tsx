@@ -1,10 +1,14 @@
-'use client';
+"use client";
 
-import { useId } from 'react';
-import { petProgress, petStageName, type PetBranch } from '@/lib/cinema-pet';
-import type { PetInteraction } from '@/lib/pet-companion';
+import { useId, type CSSProperties } from "react";
+import { petProgress, petStageName, type PetBranch } from "@/lib/cinema-pet";
+import { PET_FLAVORS, type PetFlavor, type PetRoom } from "@/lib/cinema-pet";
+import { PetFlavorDetails, PetRoomDetails } from "./pet-flavor-details";
+import type { PetInteraction } from "@/lib/pet-companion";
 
 type Props = {
+  flavor?: PetFlavor | null;
+  room?: PetRoom;
   experience: number;
   branch: PetBranch;
   accessory?: string;
@@ -16,34 +20,49 @@ type Props = {
 /** Layered vector character: twelve earned silhouettes, equipment and bounded reaction poses. */
 export default function CinemaPetArt({
   experience,
+  flavor,
+  room,
   branch,
-  accessory = 'none',
-  name = 'Поппи',
-  reaction = 'idle',
+  accessory = "none",
+  name = "Поппи",
+  reaction = "idle",
   animated = false,
   scene = false,
 }: Props) {
-  const id = useId().replace(/:/g, '');
+  const id = useId().replace(/:/g, "");
   const { stage, level } = petProgress(experience);
+  const chosenFlavor =
+    level === 12 ? PET_FLAVORS.find((item) => item.id === flavor) : undefined;
   const puffy = level >= 3,
-    monster = branch === 'monster' && level >= 10;
-  const asleep = reaction === 'doze',
-    delighted = reaction === 'love' || reaction === 'celebrate';
+    monster = branch === "monster" && level >= 10;
+  const asleep = reaction === "doze",
+    delighted = reaction === "love" || reaction === "celebrate";
   const grad = (value: string) => `url(#pet-${value}-${id})`;
   const puff =
     level === 3
-      ? 'M111 148c-23-8-23-35-6-44-6-25 15-39 34-30 11-24 39-22 48 0 25-11 45 7 39 29 22 14 16 40-4 45 1 22-24 33-40 19-15 19-44 16-52-2-19 10-30-5-19-17z'
-      : 'M100 143c-24-4-24-37-5-44-12-28 18-45 36-33 8-32 45-33 57-4 30-18 58 7 46 32 29 13 24 47 0 53 5 29-27 46-47 29-20 24-58 17-64-6-17 10-35-6-23-27z';
+      ? "M111 148c-23-8-23-35-6-44-6-25 15-39 34-30 11-24 39-22 48 0 25-11 45 7 39 29 22 14 16 40-4 45 1 22-24 33-40 19-15 19-44 16-52-2-19 10-30-5-19-17z"
+      : "M100 143c-24-4-24-37-5-44-12-28 18-45 36-33 8-32 45-33 57-4 30-18 58 7 46 32 29 13 24 47 0 53 5 29-27 46-47 29-20 24-58 17-64-6-17 10-35-6-23-27z";
   return (
     <svg
       viewBox="0 0 320 280"
-      className={`cinema-pet-art pet-art-stage-${stage} ${animated ? 'pet-art-animated' : 'pet-art-still'}`}
+      className={`cinema-pet-art pet-art-stage-${stage} ${animated ? "pet-art-animated" : "pet-art-still"}`}
+      style={
+        chosenFlavor
+          ? ({
+              "--pet-fur-light": chosenFlavor.light,
+              "--pet-fur-mid": chosenFlavor.mid,
+              "--pet-fur-dark": chosenFlavor.dark,
+              "--pet-accent": chosenFlavor.accent,
+            } as CSSProperties)
+          : undefined
+      }
+      data-flavor={chosenFlavor?.id ?? "classic"}
       data-form={level}
       data-branch={branch}
       data-reaction={reaction}
       data-accessory={accessory}
       role="img"
-      aria-label={`${name} — ${petStageName(experience, branch)}, уровень ${level}`}
+      aria-label={`${name} — ${petStageName(experience, branch)}, уровень ${level}${chosenFlavor ? `, ${chosenFlavor.label}` : ""}`}
     >
       <defs>
         <radialGradient id={`pet-glow-${id}`}>
@@ -79,7 +98,7 @@ export default function CinemaPetArt({
           <stop offset="1" stopColor="#090a18" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <ellipse cx="160" cy="145" rx="146" ry="122" fill={grad('glow')} />
+      <ellipse cx="160" cy="145" rx="146" ry="122" fill={grad("glow")} />
       {scene && (
         <g
           className="pet-room-detail"
@@ -106,13 +125,14 @@ export default function CinemaPetArt({
           <path d="m266 132 3 7 7 3-7 3-3 7-3-7-7-3 7-3z" />
         </g>
       )}
+      {scene && <PetRoomDetails room={room} />}
       <ellipse
         className="pet-ground-shadow"
         cx="160"
         cy="248"
         rx="84"
         ry="16"
-        fill={grad('shadow')}
+        fill={grad("shadow")}
       />
       {level >= 9 && (
         <g
@@ -136,7 +156,7 @@ export default function CinemaPetArt({
         </g>
       )}
       <g className="pet-float">
-        {level === 12 && branch === 'director' && (
+        {level === 12 && branch === "director" && (
           <g
             className="pet-director-chair"
             fill="#252032"
@@ -153,8 +173,8 @@ export default function CinemaPetArt({
             className="pet-tail"
             d={
               level >= 11
-                ? 'M204 214c39 25 67-4 55-29-3 21-20 20-25 9 0 19-15 16-27 7'
-                : 'M202 215q40 23 45-12-15 15-31-3'
+                ? "M204 214c39 25 67-4 55-29-3 21-20 20-25 9 0 19-15 16-27 7"
+                : "M202 215q40 23 45-12-15 15-31-3"
             }
             fill="var(--pet-accent, #b79aff)"
             stroke="#fff0c4"
@@ -182,7 +202,7 @@ export default function CinemaPetArt({
         )}
         {level >= 3 && (
           <g
-            fill={grad('kernel')}
+            fill={grad("kernel")}
             stroke="#d59c5c"
             strokeWidth="2"
             strokeLinecap="round"
@@ -219,7 +239,7 @@ export default function CinemaPetArt({
           <g>
             <path
               d="M111 164h98l-13 63q-35 17-72 0z"
-              fill={grad('bucket')}
+              fill={grad("bucket")}
               stroke="#f0e4ff"
               strokeOpacity=".5"
               strokeWidth="2"
@@ -281,7 +301,7 @@ export default function CinemaPetArt({
           </g>
         )}
         {monster && (
-          <g fill={grad('kernel')} stroke="#f9dfaa" strokeWidth="2">
+          <g fill={grad("kernel")} stroke="#f9dfaa" strokeWidth="2">
             <path d="m109 86-12-31 31 20m64 0 27-24-6 39" />
             {level >= 11 && (
               <path d="m97 126-19 10 18 9-16 14 19 3m127-36 18 10-17 9 14 14-17 4" />
@@ -292,7 +312,7 @@ export default function CinemaPetArt({
           <path
             className="pet-body"
             d={puff}
-            fill={grad('kernel')}
+            fill={grad("kernel")}
             stroke="#fbe9c7"
             strokeWidth="2.5"
           />
@@ -301,7 +321,7 @@ export default function CinemaPetArt({
             <path
               className="pet-body"
               d="M115 165c-9-35 9-83 43-87 36-4 61 39 49 81-8 31-30 55-50 52-22-2-35-23-42-46z"
-              fill={grad('kernel')}
+              fill={grad("kernel")}
               stroke="#f9dfaa"
               strokeWidth="2.5"
             />
@@ -364,6 +384,40 @@ export default function CinemaPetArt({
           strokeLinecap="round"
           fill="none"
         />
+        {level >= 4 && (
+          <g className="pet-kernel-texture" fill="none" strokeLinecap="round">
+            <path
+              d="M107 104q-8 17 4 21m13-49q-9 13 2 19m16-23q17-16 29-3m20 12q20-8 25 10M104 145q0 15 13 18m95-22q9 9-2 19m-76 9q17 13 28 2m18 4q15 7 24-3"
+              stroke="var(--pet-fur-dark, #bd884d)"
+              strokeOpacity=".3"
+              strokeWidth="3"
+            />
+            <path
+              d="M101 105q-4 9 1 14m24-44q-5 6-1 12m20-18q10-7 18-3m35 15q12-2 14 6M113 157l4 3m72 10 9-2"
+              stroke="var(--pet-fur-light, #fff9df)"
+              strokeOpacity=".8"
+              strokeWidth="3"
+            />
+            {[
+              [108, 133],
+              [127, 96],
+              [192, 98],
+              [214, 115],
+              [138, 163],
+              [178, 172],
+            ].map(([x, y], i) => (
+              <g
+                key={i}
+                stroke="var(--pet-fur-dark, #bc884d)"
+                strokeOpacity=".28"
+                strokeWidth="1"
+              >
+                <path d={`m${x} ${y} 2 1m2 3 1 0`} />
+              </g>
+            ))}
+          </g>
+        )}
+        {chosenFlavor && <PetFlavorDetails flavor={chosenFlavor.id} />}
         <g
           className="pet-brows"
           fill="none"
@@ -384,15 +438,15 @@ export default function CinemaPetArt({
               <path
                 d={
                   asleep
-                    ? 'M132 129q8 7 15 0m26 0q8 7 15 0'
-                    : 'M132 130q8-12 15 0m26 0q8-12 15 0'
+                    ? "M132 129q8 7 15 0m26 0q8 7 15 0"
+                    : "M132 130q8-12 15 0m26 0q8-12 15 0"
                 }
               />
             </g>
           ) : (
             <g className="pet-gaze">
               <ellipse cx="139" cy="128" rx="6.5" ry="9.5" />
-              {reaction === 'wave' ? (
+              {reaction === "wave" ? (
                 <path
                   d="M174 129q8-7 15 0"
                   fill="none"
@@ -405,9 +459,9 @@ export default function CinemaPetArt({
               )}
               <g fill="#fff">
                 <circle cx="141" cy="125" r="2.4" />
-                {reaction !== 'wave' && <circle cx="183" cy="125" r="2.4" />}
+                {reaction !== "wave" && <circle cx="183" cy="125" r="2.4" />}
                 <circle cx="137" cy="132" r="1" />
-                {reaction !== 'wave' && <circle cx="179" cy="132" r="1" />}
+                {reaction !== "wave" && <circle cx="179" cy="132" r="1" />}
               </g>
             </g>
           )}
@@ -415,7 +469,7 @@ export default function CinemaPetArt({
         <g
           className="pet-blush"
           fill="#eb9291"
-          opacity={delighted ? '.75' : '.4'}
+          opacity={delighted ? ".75" : ".4"}
         >
           <ellipse cx="121" cy="145" rx="11" ry="6" />
           <ellipse cx="199" cy="145" rx="11" ry="6" />
@@ -429,7 +483,7 @@ export default function CinemaPetArt({
         />
         {asleep ? (
           <ellipse cx="160" cy="153" rx="4" ry="5" fill="#694439" />
-        ) : reaction === 'snack' ? (
+        ) : reaction === "snack" ? (
           <path
             className="pet-chew"
             d="M152 152q8 10 16 0"
@@ -443,10 +497,10 @@ export default function CinemaPetArt({
             <path
               d={
                 monster || delighted
-                  ? 'M147 149q13 24 27 0z'
-                  : 'M149 151q12 12 24-1'
+                  ? "M147 149q13 24 27 0z"
+                  : "M149 151q12 12 24-1"
               }
-              fill={monster || delighted ? '#713d4b' : 'none'}
+              fill={monster || delighted ? "#713d4b" : "none"}
               stroke="#63482e"
               strokeWidth="2.5"
               strokeLinecap="round"
@@ -459,7 +513,7 @@ export default function CinemaPetArt({
             )}
           </g>
         )}
-        {branch === 'director' && level >= 10 && (
+        {branch === "director" && level >= 10 && (
           <g className="pet-director-badge" transform="translate(107 166)">
             <circle r={level >= 11 ? 11 : 8} fill="#f4cf80" stroke="#fff1bd" />
             <path d="m-3-4 7 4-7 4z" fill="#654d69" />
@@ -468,7 +522,7 @@ export default function CinemaPetArt({
             )}
           </g>
         )}
-        {accessory === 'bowtie' && (
+        {accessory === "bowtie" && (
           <g fill="#ee7da8" stroke="#ffe2ef" strokeWidth="1.5">
             <path d="m156 175-18-9v22l18-7m8-6 18-9v22l-18-7" />
             <circle cx="160" cy="178" r="6" />
@@ -479,7 +533,7 @@ export default function CinemaPetArt({
             />
           </g>
         )}
-        {accessory === 'scarf' && (
+        {accessory === "scarf" && (
           <g
             className="pet-scarf"
             fill="#d66f80"
@@ -491,7 +545,7 @@ export default function CinemaPetArt({
             <path d="m183 199 10-2m-9 8 11-2" strokeWidth="3" />
           </g>
         )}
-        {accessory === 'glasses' && (
+        {accessory === "glasses" && (
           <g stroke="#292239" strokeWidth="4">
             <rect
               x="123"
@@ -520,7 +574,7 @@ export default function CinemaPetArt({
             />
           </g>
         )}
-        {accessory === 'headphones' && (
+        {accessory === "headphones" && (
           <g fill="#41364f" stroke="#cfb1f0" strokeWidth="2">
             <path
               d="M103 124V99q5-55 57-55t57 55v25"
@@ -536,8 +590,8 @@ export default function CinemaPetArt({
             />
           </g>
         )}
-        {(accessory === 'cap' ||
-          (level === 12 && branch === 'director' && accessory === 'none')) && (
+        {(accessory === "cap" ||
+          (level === 12 && branch === "director" && accessory === "none")) && (
           <g>
             <ellipse cx="162" cy="62" rx="47" ry="20" fill="#31283b" />
             <path d="M118 67q45 17 88-1" stroke="#b79aff" strokeWidth="7" />
@@ -551,7 +605,7 @@ export default function CinemaPetArt({
             />
           </g>
         )}
-        {accessory === 'crown' && (
+        {accessory === "crown" && (
           <g>
             <path
               d="m126 66-6-30 22 12 18-24 17 24 23-13-7 31z"
@@ -566,7 +620,7 @@ export default function CinemaPetArt({
             </g>
           </g>
         )}
-        {accessory === 'flower' && (
+        {accessory === "flower" && (
           <g transform="translate(215 88)">
             <path
               d="M0 0q15 5 15 20"
@@ -590,7 +644,7 @@ export default function CinemaPetArt({
             <circle r="6" fill="#f9df87" />
           </g>
         )}
-        {accessory === 'wizard' && (
+        {accessory === "wizard" && (
           <g fill="#5d5091" stroke="#d0b9f3" strokeWidth="2">
             <path d="m119 69 30-53 34 49z" />
             <ellipse cx="159" cy="68" rx="54" ry="10" />
@@ -601,21 +655,21 @@ export default function CinemaPetArt({
             />
           </g>
         )}
-        {accessory === 'detective' && (
+        {accessory === "detective" && (
           <g fill="#a77f5d" stroke="#f0cd9e" strokeWidth="2">
             <path d="m128 65 5-30 23 7 21-6 16 28z" />
             <ellipse cx="161" cy="67" rx="55" ry="9" />
             <path d="M132 56h58" stroke="#4e3f39" strokeWidth="9" />
           </g>
         )}
-        {accessory === 'astronaut' && (
+        {accessory === "astronaut" && (
           <g>
             <ellipse
               cx="160"
               cy="119"
               rx="87"
               ry="94"
-              fill={grad('glass')}
+              fill={grad("glass")}
               stroke="#e5edf8"
               strokeWidth="4"
             />
@@ -636,7 +690,7 @@ export default function CinemaPetArt({
             <circle cx="160" cy="204" r="4" fill="#7be5bf" />
           </g>
         )}
-        {level === 12 && branch === 'director' && (
+        {level === 12 && branch === "director" && (
           <g transform="translate(219 173) rotate(-14)">
             <rect
               width="40"
@@ -653,13 +707,13 @@ export default function CinemaPetArt({
             <path d="M7 17h26m-26 6h17" stroke="#dcc9ff" strokeOpacity=".4" />
           </g>
         )}
-        {reaction !== 'idle' && (
+        {reaction !== "idle" && (
           <g
             className="pet-reaction-marks"
             fill="var(--pet-second, #f0c674)"
             strokeLinecap="round"
           >
-            {reaction === 'love' ? (
+            {reaction === "love" ? (
               <g fill="#f4a4ba">
                 <path d="M70 91c-17-10-8-24 0-15 10-9 18 5 0 15zm178 57c-18-12-8-24 0-15 10-9 18 5 0 15z" />
                 <path d="M223 46c-14-9-7-20 0-13 8-7 15 5 0 13z" />
@@ -673,7 +727,7 @@ export default function CinemaPetArt({
                   z
                 </text>
               </g>
-            ) : reaction === 'snack' ? (
+            ) : reaction === "snack" ? (
               <g fill="#f7d68b">
                 <circle cx="145" cy="166" r="3" />
                 <circle cx="178" cy="170" r="2" />

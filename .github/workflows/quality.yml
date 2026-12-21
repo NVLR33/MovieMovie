@@ -32,6 +32,10 @@ jobs:
       - name: Wallet and migration manifest
         shell: bash
         run: npm run test:wallet 2>&1 | tee "$RUNNER_TEMP/audit-wallet.log"
+      - name: Cinema collectible awards and public showcase
+        run: npm run test:collection
+      - name: Pet progression, room purchases and final evolution
+        run: npm run test:pet:progression
       - name: Realtime and storage
         shell: bash
         run: npm run test:live 2>&1 | tee "$RUNNER_TEMP/audit-live.log"
@@ -134,6 +138,9 @@ jobs:
           run_suite test:play:browser
           run_suite test:journeys:browser
           run_suite test:pet:browser
+          run_suite test:pet:progression:browser
+          run_suite test:collection:browser
+          run_suite test:collection:3d:browser
           run_suite test:year:browser
           run_suite test:year-posters:browser
           run_suite test:birthdays:browser
