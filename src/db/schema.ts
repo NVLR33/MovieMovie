@@ -477,3 +477,12 @@ export const cinemaAssistantDrafts = pgTable('mg_cinema_assistant_drafts', {
   action: text('action').notNull(), payload: jsonb('payload'), status: text('status').notNull().default('pending'),
   createdAt: timestamp('created_at').notNull().default(sql`timezone('UTC',now())`), expiresAt: timestamp('expires_at').notNull(),
 }, t=>[index('mg_cinema_assistant_owner_date').on(t.userId,t.createdAt), index('mg_cinema_assistant_expiry').on(t.expiresAt)]).enableRLS();
+
+// Permanent, server-awarded collection; only explicitly equipped items are public.
+export const cinemaCollectibles = pgTable('mg_cinema_collectibles', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  collectibleId: text('collectible_id').notNull(),
+  earnedAt: timestamp('earned_at').notNull().defaultNow(),
+  slot: integer('slot'),
+}, t => [uniqueIndex('mg_collectible_owner_item').on(t.userId, t.collectibleId), uniqueIndex('mg_collectible_owner_slot').on(t.userId, t.slot), check('mg_collectible_slot_range', sql`${t.slot} IS NULL OR ${t.slot} BETWEEN 1 AND 3`)]).enableRLS();

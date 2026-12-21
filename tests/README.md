@@ -77,3 +77,17 @@ npm run build
 «Моё кино», администраторскую синтетическую медиатеку и тематический матч;
 SDK и синтетические frame-images подменяются на сетевой границе.
 [Настройка и ограничения](../docs/telegram-social.md).
+
+
+## Коллекция и первая 3D-статуэтка
+
+- `npm run test:collection`: actual API/services + disposable migrated PGlite,
+  выдача по серверному дневнику, слоты/ownership/публичная минимизация и приватность.
+- `npm run test:collection:browser`: production UI с marker-guarded фикстурой,
+  шапка/раскрытие/перестановка/сохранение, 5 тем × 4 ширины, явное открытие 3D.
+- `npm run test:collection:3d:browser`: отдельный браузерный harness без БД,
+  настоящий WebGL, геометрия/управление/idle/reduced-motion/fallback/teardown.
+  Также проверяет ручной Rutube-probe на **подменённом** iframe без доступа к
+  реальному провайдеру. `COLLECTION_3D_SCREENSHOTS=1` сохраняет `/tmp/mm-figurine`.
+- Модель и политика очистки диагностических событий покрыты `npm test`.
+- [Условия наград, миграция и границы телеметрии](../docs/cinema-collectibles.md).

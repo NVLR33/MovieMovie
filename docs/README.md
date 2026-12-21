@@ -40,6 +40,8 @@
 
 ## Профиль и личное кино
 
+- [Коллекция киноартефактов и первая 3D-статуэтка](cinema-collectibles.md)
+
 - [Личный кинопаспорт](cinema-passport.md)
 - [My cinema year](cinema-year.md)
 - [Киногод: дизайн карточек и экспорт в сторис](yearbook.md)

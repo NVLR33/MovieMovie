@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ExternalLink, MonitorPlay, X } from 'lucide-react';
+import RutubePlaybackProbe from './rutube-playback-probe';
 import { playbackSource, type PlaybackSource } from '@/lib/playback-source';
 
 function PlayerDialog({
@@ -14,6 +15,7 @@ function PlayerDialog({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -114,6 +116,7 @@ function PlayerDialog({
             />
           ) : (
             <iframe
+              ref={frame}
               key={source.url}
               title={`Видео: ${title}`}
               src={source.url}
@@ -126,6 +129,7 @@ function PlayerDialog({
           )}
         </div>
       )}
+      {source.provider === 'Rutube' && <RutubePlaybackProbe frame={frame} />}
       <footer>
         <p>
           Если видите ошибку или пустой плеер, откройте видео у источника.

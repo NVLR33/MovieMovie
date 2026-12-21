@@ -1,0 +1,192 @@
+"use client";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Lightbulb,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
+import type { FigurineController } from "@/lib/collectible-3d-scene";
+
+function motionAllowed() {
+  return (
+    !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+    !(navigator as Navigator & { connection?: { saveData?: boolean } })
+      .connection?.saveData
+  );
+}
+function subscribeMotion(callback: () => void) {
+  const media = matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+/** Only the chosen viewer owns a canvas. Album/header remain lightweight 2D. */
+export default function CollectibleFigurine() {
+  const allowMotion = useSyncExternalStore(
+    subscribeMotion,
+    motionAllowed,
+    () => false,
+  );
+  const host = useRef<HTMLDivElement>(null),
+    controller = useRef<FigurineController | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+      "loading",
+    ),
+    [attempt, setAttempt] = useState(0),
+    [moving, setMoving] = useState(false),
+    [warm, setWarm] = useState(false);
+  useEffect(() => {
+    let active = true,
+      view: FigurineController | undefined;
+    const fail = () => {
+      if (!active) return;
+      view?.dispose();
+      controller.current = null;
+      setStatus("error");
+      setMoving(false);
+    };
+    void import("@/lib/collectible-3d-scene")
+      .then(({ mountProjectorScene }) => {
+        if (!active || !host.current) return;
+        try {
+          view = mountProjectorScene(host.current, fail);
+          controller.current = view;
+          setStatus("ready");
+        } catch {
+          fail();
+        }
+      })
+      .catch(fail);
+    return () => {
+      active = false;
+      view?.dispose();
+      controller.current = null;
+    };
+  }, [attempt]);
+  return (
+    <section
+      className="cc-figure"
+      data-state={status}
+      aria-label="3D-статуэтка проектора"
+      aria-busy={status === "loading"}
+    >
+      <div className="cc-figure-badge">
+        АТЕЛЬЕ MM <span>ОБЪЁМНАЯ МИНИАТЮРА</span>
+      </div>
+      <div
+        className="cc-figure-viewport"
+        ref={host}
+        role="img"
+        aria-label="Мультяшный кинопроектор: объёмные катушки, корпус, линза и подставка. Поворачивайте мышью, пальцем или кнопками ниже."
+      />
+      {status === "loading" && (
+        <p className="cc-figure-notice" role="status">
+          Готовим миниатюру…
+        </p>
+      )}
+      {status === "error" && (
+        <div className="cc-figure-fallback" role="status">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/collectibles/golden-projector.jpg"
+            alt="Иллюстрация золотого кинопроектора"
+          />
+          <p>
+            3D недоступно или графический контекст потерян. Иллюстрация и
+            коллекция по-прежнему доступны.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setStatus("loading");
+              setMoving(false);
+              setWarm(false);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Повторить 3D
+          </button>
+        </div>
+      )}
+      <div
+        className="cc-figure-controls"
+        role="group"
+        aria-label="Управление статуэткой"
+      >
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          aria-label="Повернуть статуэтку влево"
+          onClick={() => controller.current?.rotate(-1)}
+        >
+          <ArrowLeft size={17} />
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          aria-label="Повернуть статуэтку вправо"
+          onClick={() => controller.current?.rotate(1)}
+        >
+          <ArrowRight size={17} />
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          aria-label="Приблизить статуэтку"
+          onClick={() => controller.current?.zoom(true)}
+        >
+          <Plus size={17} />
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          aria-label="Отдалить статуэтку"
+          onClick={() => controller.current?.zoom(false)}
+        >
+          <Minus size={17} />
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          aria-label="Вернуть исходный ракурс"
+          onClick={() => controller.current?.reset()}
+        >
+          <RotateCcw size={17} />
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          aria-pressed={warm}
+          aria-label="Тёплое освещение статуэтки"
+          onClick={() => {
+            setWarm((value) => !value);
+            controller.current?.light(warm ? "studio" : "warm");
+          }}
+        >
+          <Lightbulb size={17} />
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready" || !allowMotion}
+          className="cc-figure-motion"
+          aria-pressed={moving && allowMotion}
+          aria-label="Автовращение статуэтки"
+          onClick={() => {
+            setMoving((value) => !value);
+            controller.current?.animate(!moving);
+          }}
+        >
+          {moving ? <Pause size={17} /> : <Play size={17} />}
+        </button>
+      </div>
+      <p className="cc-figure-hint">
+        Вращай пальцем или мышью · кнопки работают с клавиатуры. Автовращение
+        учитывает снижение движения и экономию трафика.
+      </p>
+    </section>
+  );
+}

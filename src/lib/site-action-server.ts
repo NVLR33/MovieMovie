@@ -1,3 +1,4 @@
+import { awardCinemaCollectibles } from './cinema-collectibles-server';
 import {
   clearNotifications,
   visibleNotification,
@@ -177,6 +178,7 @@ export async function executeSiteAction(
             if (watchedFilm?.category === "Фильм")
               await recordFirstViewer(tx, user.id, movieId);
             await tx.insert(watches).values({ userId: user.id, movieId });
+            await awardCinemaCollectibles(tx, user.id);
             await awardPetActivity(tx, user.id, "watch", movieId);
             unlockedTrophies.push(
               ...(await recordTrophyWatch(

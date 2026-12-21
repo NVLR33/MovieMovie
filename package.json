@@ -73,6 +73,11 @@
     "test:together:browser": "node tests/browser/browser-cinema-together.mjs",
     "test:play:browser": "node tests/browser/browser-cinema-play.mjs",
     "test:journeys:browser": "node tests/browser/browser-cinema-journeys.mjs",
+    "test:collection": "node tests/integration/cinema-collectibles.mjs",
+    "test:collection:3d:browser": "node tests/browser/browser-collectible-3d.mjs",
+    "test:collection:browser": "node tests/browser/browser-cinema-collection.mjs",
+    "test:pet:progression": "node tests/integration/pet-progression.mjs",
+    "test:pet:progression:browser": "node tests/browser/browser-pet-progression.mjs",
     "test:pet:browser": "node tests/browser/browser-cinema-pet.mjs",
     "test:year-artwork:browser": "node tests/browser/browser-yearbook-artwork.mjs",
     "test:year:browser": "node tests/browser/browser-cinema-year.mjs",
@@ -123,7 +128,8 @@
     "pg": "8.20.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "react-icons": "^5.5.0"
+    "react-icons": "^5.5.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
@@ -134,6 +140,7 @@
     "@types/pg": "8.18.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "@types/three": "0.187.0",
     "@types/topojson-client": "^3.1.5",
     "drizzle-kit": "0.31.10",
     "esbuild": "0.25.12",

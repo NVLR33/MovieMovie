@@ -36,6 +36,7 @@ export function popcornRequirementsMet(counts: PopcornCounts, requirements: Part
 const EVENT_NAMES: Record<string, string> = {
   watch: 'Первый просмотр', rate: 'Первая оценка', review: 'Отдельный отзыв', catalog: 'Предложение принято в каталог',
   premiere: 'День премьеры moviemovie', birthday: 'Подарок ко дню рождения', adopt: 'Знакомство с питомцем', collect: 'Домашний проектор', feed: 'Угощение', play: 'Игра с питомцем', train: 'Мастер-класс',
+  evolution: 'Финальный вкус', upgrade_lighting: 'Световая мастерская', upgrade_sound: 'Звуковая студия', upgrade_decor: 'Мастерская декораций',
   quest: 'Миссия дня', purchase: 'Покупка оформления', upgrade_projector: 'Улучшение проектора', upgrade_archive: 'Улучшение киноархива',
 };
 export function popcornEntryLabel(kind: string, sourceKey: string, delta: number) {

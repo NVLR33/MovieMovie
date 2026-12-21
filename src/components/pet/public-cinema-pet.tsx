@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CinemaPetArt from "./cinema-pet-art";
-import { petStageName, type PetPublic } from "@/lib/cinema-pet";
+import { PET_FLAVORS, petStageName, type PetPublic } from "@/lib/cinema-pet";
 
 export default function PublicCinemaPet({ userId }: { userId: number }) {
   const [pet, setPet] = useState<{ userId: number; data: PetPublic } | null>(
@@ -34,7 +34,7 @@ export default function PublicCinemaPet({ userId }: { userId: number }) {
         <span className="eyebrow">КИНОСПУТНИК</span>
         <h3>{p.name}</h3>
         <p>
-          {petStageName(p.experience, p.branch)} · уровень {p.level}
+          {petStageName(p.experience, p.branch)} · уровень {p.level}{p.flavor ? ` · ${PET_FLAVORS.find(item => item.id === p.flavor)?.label}` : ""}
         </p>
         <small>
           Личный питомец киномана. Баланс и история действий приватны.

@@ -127,3 +127,19 @@ test('new cosmetics use the existing server allowlist and all ten accessories ha
     assert(svg.length > bare.length);
   }
 });
+
+test('final flavors have distinct topping/costume geometry, remain level-gated, and room details are earned', () => {
+  const flavors = ['caramel', 'salt', 'cheese', 'chocolate', 'berry', 'rainbow'] as const;
+  const renders = flavors.map(flavor => renderToStaticMarkup(createElement(CinemaPetArt, { experience:3500,branch:'director',flavor,scene:true,room:{lighting:4,sound:4,decor:4} })));
+  for (let i=0;i<flavors.length;i++) {
+    assert(renders[i].includes(`data-flavor-details="${flavors[i]}"`));
+    assert(renders[i].includes('data-room="4-4-4"'));
+    assert(renders[i].includes('pet-kernel-texture'));
+    const early=renderToStaticMarkup(createElement(CinemaPetArt,{experience:950,branch:'monster',flavor:flavors[i]}));
+    assert(!early.includes('data-flavor-details='),'cannot preview an earned flavor on a lower-level real form');
+    assert(early.includes('data-flavor="classic"'));
+  }
+  assert.equal(new Set(renders).size,6);
+  const base=renderToStaticMarkup(createElement(CinemaPetArt,{experience:3500,branch:'director',scene:true}));
+  assert(!base.includes('data-room-lighting='));
+});

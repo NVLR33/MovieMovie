@@ -1377,6 +1377,45 @@ END
 $apply_migration$;
 
 
+-- ========== 20261122-zzzzzzzzzzzzzzzzzzzzzz-cinema-collectibles.sql ==========
+DO $apply_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzzzzz-cinema-collectibles.sql' AND checksum <> 'd522e6a7aa113a9b8086ac9958fcdd6601432d4684ae6912b71ce6f4e9d4e6bd') THEN
+    RAISE EXCEPTION 'Applied migration checksum mismatch: 20261122-zzzzzzzzzzzzzzzzzzzzzz-cinema-collectibles.sql';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM moviemovie_migrations.history WHERE name = '20261122-zzzzzzzzzzzzzzzzzzzzzz-cinema-collectibles.sql') THEN
+    EXECUTE $file_d522e6a7aa113a9b$
+-- Original collectible artifacts. No changes to existing watches, XP or balances.
+CREATE TABLE IF NOT EXISTS mg_cinema_collectibles (
+  id serial PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES mg_users(id) ON DELETE CASCADE,
+  collectible_id text NOT NULL,
+  earned_at timestamp NOT NULL DEFAULT now(),
+  slot integer,
+  CONSTRAINT mg_collectible_slot_range CHECK (slot IS NULL OR slot BETWEEN 1 AND 3)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_collectible_owner_item ON mg_cinema_collectibles(user_id, collectible_id);
+CREATE UNIQUE INDEX IF NOT EXISTS mg_collectible_owner_slot ON mg_cinema_collectibles(user_id, slot);
+ALTER TABLE mg_cinema_collectibles ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mg_cinema_collectibles FROM PUBLIC;
+REVOKE ALL ON SEQUENCE mg_cinema_collectibles_id_seq FROM PUBLIC;
+DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=r) THEN
+      EXECUTE format('REVOKE ALL ON TABLE mg_cinema_collectibles FROM %I',r);
+      EXECUTE format('REVOKE ALL ON SEQUENCE mg_cinema_collectibles_id_seq FROM %I',r);
+    END IF;
+  END LOOP;
+END $$;
+
+$file_d522e6a7aa113a9b$;
+    INSERT INTO moviemovie_migrations.history(name, checksum)
+    VALUES ('20261122-zzzzzzzzzzzzzzzzzzzzzz-cinema-collectibles.sql', 'd522e6a7aa113a9b8086ac9958fcdd6601432d4684ae6912b71ce6f4e9d4e6bd');
+  END IF;
+END
+$apply_migration$;
+
+
 -- Fail closed on incompatible legacy schema before committing any migration.
 DO $verify_schema$
 DECLARE failed text;
@@ -1397,6 +1436,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_challenge_progress', false),
   ('mg_challenges', false),
   ('mg_cinema_assistant_drafts', true),
+  ('mg_cinema_collectibles', true),
   ('mg_cinema_pets', true),
   ('mg_collab_items', false),
   ('mg_collab_lists', false),
@@ -1514,6 +1554,11 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_cinema_assistant_drafts', 'status', 'text', true, true),
   ('mg_cinema_assistant_drafts', 'created_at', 'timestamp without time zone', true, true),
   ('mg_cinema_assistant_drafts', 'expires_at', 'timestamp without time zone', true, false),
+  ('mg_cinema_collectibles', 'id', 'integer', true, true),
+  ('mg_cinema_collectibles', 'user_id', 'integer', true, false),
+  ('mg_cinema_collectibles', 'collectible_id', 'text', true, false),
+  ('mg_cinema_collectibles', 'earned_at', 'timestamp without time zone', true, true),
+  ('mg_cinema_collectibles', 'slot', 'integer', false, false),
   ('mg_cinema_pets', 'user_id', 'integer', true, false),
   ('mg_cinema_pets', 'name', 'text', true, true),
   ('mg_cinema_pets', 'balance', 'integer', true, true),
@@ -1877,6 +1922,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_bookmarks', 'mg_bookmark_unique', 'user_id,movie_id', true),
   ('mg_cinema_assistant_drafts', 'mg_cinema_assistant_owner_date', 'user_id,created_at', false),
   ('mg_cinema_assistant_drafts', 'mg_cinema_assistant_expiry', 'expires_at', false),
+  ('mg_cinema_collectibles', 'mg_collectible_owner_item', 'user_id,collectible_id', true),
+  ('mg_cinema_collectibles', 'mg_collectible_owner_slot', 'user_id,slot', true),
   ('mg_comments', 'mg_comment_movie_date', 'movie_id,created_at', false),
   ('mg_episode_ratings', 'mg_episode_rating_unique', 'user_id,episode_id', true),
   ('mg_favorites', 'mg_favorite_unique', 'user_id,movie_id', true),
@@ -1951,6 +1998,8 @@ WITH expected_tables(table_name, rls) AS (VALUES
   ('mg_cinema_assistant_drafts', 'p', 'id', '', '', ''),
   ('mg_cinema_assistant_drafts', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_cinema_assistant_drafts', 'f', 'movie_id', 'mg_movies', 'id', 'c'),
+  ('mg_cinema_collectibles', 'p', 'id', '', '', ''),
+  ('mg_cinema_collectibles', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_cinema_pets', 'p', 'user_id', '', '', ''),
   ('mg_cinema_pets', 'f', 'user_id', 'mg_users', 'id', 'c'),
   ('mg_collab_items', 'p', 'id', '', '', ''),
@@ -2079,6 +2128,7 @@ WITH expected_tables(table_name, rls) AS (VALUES
 ), expected_checks(table_name, check_name) AS (VALUES
   ('mg_birthday_profiles', 'mg_birthday_date_valid'),
   ('mg_birthday_profiles', 'mg_birthday_visibility_valid'),
+  ('mg_cinema_collectibles', 'mg_collectible_slot_range'),
   ('mg_cinema_pets', 'mg_pet_balance_valid'),
   ('mg_cinema_pets', 'mg_pet_experience_valid'),
   ('mg_cinema_pets', 'mg_pet_projector_valid'),
