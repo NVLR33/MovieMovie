@@ -15,7 +15,7 @@ const deps = createRequire(
   executable = deps("@sparticuz/chromium").default;
 const { outputFiles } = await build({
   stdin: {
-    contents: `import {createRoot} from 'react-dom/client';import {useState} from 'react';import CollectibleFigurine from './src/components/profile/collectible-figurine';import MaterialPlayer from './src/components/movie/material-player';import CinemaCollection from './src/components/profile/cinema-collection';function Fixture(){const [open,setOpen]=useState(false);return <><button onClick={()=>setOpen(!open)}>{open?'Close figure':'Open figure'}</button>{open&&<div className="figure-fixture"><CollectibleFigurine/></div>}<MaterialPlayer title="Private test title" url="https://rutube.ru/video/0123456789abcdef0123456789abcdef/?p=privateSignedKey"/><CinemaCollection userId={1}/></>;}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import {createRoot} from 'react-dom/client';import {useState} from 'react';import CollectibleFigurine from './src/components/profile/collectible-figurine';import MaterialPlayer from './src/components/movie/material-player';import CinemaCollection from './src/components/profile/cinema-collection';function Fixture(){const [open,setOpen]=useState(false);const [id,setId]=useState("golden-projector");return <><button onClick={()=>{setId("golden-projector");setOpen(!open)}}>{open?'Close figure':'Open figure'}</button><button onClick={()=>{setId("neon-pursuit");setOpen(true)}}>Open coupe</button><button onClick={()=>{setId("orbital-relic");setOpen(true)}}>Open relic</button><button onClick={()=>{setId("first-ticket");setOpen(true)}}>Open seat</button>{open&&<div className="figure-fixture"><CollectibleFigurine key={id} id={id}/></div>}<MaterialPlayer title="Private test title" url="https://rutube.ru/video/0123456789abcdef0123456789abcdef/?p=privateSignedKey"/><CinemaCollection userId={1}/></>;}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -355,18 +355,65 @@ try {
     .click();
   await fallback.getByText(/3D недоступно/).waitFor();
   assert.equal(await fallback.locator("canvas").count(), 0);
+  await fallback
+    .getByRole("button", { name: "Open coupe", exact: true })
+    .click();
+  await fallback
+    .getByRole("region", { name: "3D-статуэтка неонового купе", exact: true })
+    .getByText(/3D недоступно/)
+    .waitFor();
+  assert.equal(
+    await fallback.locator(".cc-figure-fallback img").getAttribute("src"),
+    "/images/collectibles/neon-pursuit.jpg",
+  );
+  assert.equal(await fallback.locator("canvas").count(), 0);
+  await fallback
+    .getByRole("button", { name: "Open relic", exact: true })
+    .click();
+  await fallback
+    .getByRole("region", {
+      name: "3D-статуэтка орбитального артефакта",
+      exact: true,
+    })
+    .getByText(/3D недоступно/)
+    .waitFor();
+  assert.equal(
+    await fallback.locator(".cc-figure-fallback img").getAttribute("src"),
+    "/images/collectibles/orbital-relic.jpg",
+  );
+  assert.equal(await fallback.locator("canvas").count(), 0);
+  await fallback
+    .getByRole("button", { name: "Open seat", exact: true })
+    .click();
+  await fallback
+    .getByRole("region", { name: "3D-статуэтка кресла с билетом", exact: true })
+    .getByText(/3D недоступно/)
+    .waitFor();
+  assert.equal(
+    await fallback.locator(".cc-figure-fallback img").getAttribute("src"),
+    "/images/collectibles/first-ticket.jpg",
+  );
+  assert.equal(await fallback.locator("canvas").count(), 0);
   await fallback.close();
   // Gallery discoverability, including locked previews and keyboard focus restoration.
   const gallery = page.getByRole("region", {
     name: "Коллекция киноартефактов",
   });
   await gallery.locator(".cc-item").first().waitFor();
-  assert.equal(await gallery.locator(".cc-3d-badge").count(), 1);
+  assert.equal(await gallery.locator(".cc-3d-badge").count(), 4);
   assert.equal(await gallery.locator("canvas").count(), 0);
-  const open3d = gallery.getByRole("button", {
-    name: "Смотреть в 3D",
-    exact: true,
-  });
+  const open3d = gallery
+    .locator(".cc-item")
+    .filter({
+      has: page.getByRole("heading", {
+        name: "Хранитель историй",
+        exact: true,
+      }),
+    })
+    .getByRole("button", {
+      name: "Смотреть в 3D",
+      exact: true,
+    });
   assert.equal(await open3d.count(), 1);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -403,9 +450,198 @@ try {
   );
   assert.equal(await page.locator(".cc-figure-canvas").count(), 0);
   await page.keyboard.press("Escape");
+  // Each additional real mesh owns its scene and never inherits another item's state.
+  assert.equal(
+    await gallery
+      .getByRole("button", { name: "Смотреть в 3D", exact: true })
+      .count(),
+    4,
+  );
+  for (const spec of [
+    {
+      name: "Неоновый след",
+      id: "neon-pursuit",
+      key: "neon-coupe",
+      label: "3D-статуэтка неонового купе",
+    },
+    {
+      name: "За горизонтом",
+      id: "orbital-relic",
+      key: "orbital-relic",
+      label: "3D-статуэтка орбитального артефакта",
+    },
+    {
+      name: "Место в первом ряду",
+      id: "first-ticket",
+      key: "front-row",
+      label: "3D-статуэтка кресла с билетом",
+    },
+  ]) {
+    const itemCTA = gallery
+      .locator(".cc-item")
+      .filter({
+        has: page.getByRole("heading", { name: spec.name, exact: true }),
+      })
+      .getByRole("button", { name: "Смотреть в 3D", exact: true });
+    for (const width of [1440, 760, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await itemCTA.focus();
+      await page.keyboard.press("Enter");
+      const itemDialog = page.getByRole("dialog", {
+        name: spec.name,
+        exact: true,
+      });
+      const itemFigure = itemDialog.getByRole("region", {
+        name: spec.label,
+        exact: true,
+      });
+      const itemCanvas = itemFigure.locator("canvas");
+      await itemCanvas.waitFor();
+      assert.equal(await itemCanvas.getAttribute("data-figure"), spec.key);
+      await page.waitForFunction(
+        () =>
+          Number(document.querySelector("canvas")?.dataset.triangles) > 1000,
+      );
+      assert.equal(await page.locator("canvas").count(), 1);
+      const yaw = await itemCanvas.getAttribute("data-yaw");
+      await itemFigure
+        .getByRole("button", {
+          name: "Повернуть статуэтку вправо",
+          exact: true,
+        })
+        .click();
+      await page.waitForFunction(
+        (old) => document.querySelector("canvas")?.dataset.yaw !== old,
+        yaw,
+      );
+      const camera = await itemCanvas.getAttribute("data-camera");
+      await itemFigure
+        .getByRole("button", { name: "Приблизить статуэтку", exact: true })
+        .click();
+      await page.waitForFunction(
+        (old) => document.querySelector("canvas")?.dataset.camera !== old,
+        camera,
+      );
+      await itemFigure
+        .getByRole("button", { name: "Вернуть исходный ракурс", exact: true })
+        .click();
+      assert(
+        await itemFigure
+          .getByRole("button", { name: "Автовращение статуэтки", exact: true })
+          .isDisabled(),
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      if (width === 1440) {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        const motion = itemFigure.getByRole("button", {
+          name: "Автовращение статуэтки",
+          exact: true,
+        });
+        await page.waitForFunction(
+          () => !document.querySelector(".cc-figure-motion")?.disabled,
+        );
+        const beforeSpin = await itemCanvas.getAttribute("data-yaw");
+        await motion.click();
+        await page.waitForFunction(
+          (old) => document.querySelector("canvas")?.dataset.yaw !== old,
+          beforeSpin,
+        );
+        await motion.click();
+        await itemFigure
+          .getByRole("button", {
+            name: "Тёплое освещение статуэтки",
+            exact: true,
+          })
+          .click();
+        assert.equal(
+          await itemFigure
+            .getByRole("button", {
+              name: "Тёплое освещение статуэтки",
+              exact: true,
+            })
+            .getAttribute("aria-pressed"),
+          "true",
+        );
+        await itemFigure
+          .getByRole("button", {
+            name: "Тёплое освещение статуэтки",
+            exact: true,
+          })
+          .click();
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await itemFigure
+          .getByRole("button", { name: "Вернуть исходный ракурс", exact: true })
+          .click();
+        await page.waitForTimeout(150);
+        const idle = await itemCanvas.getAttribute("data-frames");
+        await page.waitForTimeout(250);
+        assert.equal(
+          await itemCanvas.getAttribute("data-frames"),
+          idle,
+          `${spec.id} pauses rendering when idle`,
+        );
+      }
+      if (width === 1440 && process.env.COLLECTION_3D_SCREENSHOTS === "1") {
+        await itemFigure.screenshot({
+          path: `/tmp/mm-figurine/${spec.key}.png`,
+          animations: "disabled",
+        });
+        const clear = await page.addStyleTag({
+          content:
+            "html,body,.cc-dialog,.cc-detail-stage,.cc-figure,.cc-figure-viewport {background:transparent!important}",
+        });
+        await itemCanvas.screenshot({
+          path: `/tmp/mm-figurine/${spec.key}-transparent.png`,
+          omitBackground: true,
+          animations: "disabled",
+        });
+        await clear.evaluate((el) => el.remove());
+      }
+      await itemDialog
+        .getByRole("button", { name: "Карточка", exact: true })
+        .click();
+      assert.equal(await page.locator("canvas").count(), 0);
+      await itemDialog
+        .getByRole("button", { name: "3D-статуэтка", exact: true })
+        .click();
+      await itemCanvas.waitFor();
+      if (width === 390) {
+        await itemCanvas.evaluate((el) =>
+          el
+            .getContext("webgl2")
+            .getExtension("WEBGL_lose_context")
+            .loseContext(),
+        );
+        await itemFigure.getByText(/3D недоступно/).waitFor();
+        assert.equal(
+          await itemFigure
+            .locator(".cc-figure-fallback img")
+            .getAttribute("src"),
+          `/images/collectibles/${spec.id}.jpg`,
+        );
+        await itemFigure
+          .getByRole("button", { name: "Повторить 3D", exact: true })
+          .click();
+        await itemCanvas.waitFor();
+      }
+      await page.keyboard.press("Escape");
+      await itemDialog.waitFor({ state: "detached" });
+      assert(await itemCTA.evaluate((el) => el === document.activeElement));
+      assert.equal(await page.locator("canvas").count(), 0);
+    }
+  }
+  assert.equal(
+    remote.filter((url) => !url.startsWith("https://rutube.ru/play/embed/"))
+      .length,
+    0,
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS 3D discovery: projector-only badge/CTA, locked preview, direct keyboard entry on desktop/mobile, card default preserved, focus restored and scene disposed.",
+    "PASS 3D discovery: four figurine badges/CTAs, locked previews, independent scenes, coupe/relic/seat orbit/zoom/reset, reduced-motion, mobile/desktop keyboard entry, correct unavailable fallback, focus and disposal.",
   );
   console.log(
     "PASS actual 3D/probe harness: lazy real WebGL meshes, no external assets, orbit/buttons/zoom/light/animation, reduced-motion, four widths, context loss/retry/unmount and unavailable fallback; opt-in Rutube origin+frame-bound sanitized export with no commands/storage/API writes. Provider was MOCKED, not live playback verification.",
