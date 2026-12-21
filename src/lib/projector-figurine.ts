@@ -1,18 +1,22 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-/** Original real mesh sculpture: no remote models, textures, fonts or image planes. */
+/** Original faceted mesh sculpture: no remote models, textures, fonts or image planes. */
 export function createProjectorFigurine() {
   const root = new THREE.Group();
-  root.name = "moviemovie-vinyl-projector";
+  root.name = "moviemovie-low-poly-projector";
   const reels: THREE.Group[] = [];
-  const material = (color: number, metalness = 0.05, roughness = 0.36) =>
-    new THREE.MeshStandardMaterial({ color, metalness, roughness });
-  const amber = material(0xefb24c, 0.24, 0.3),
+  const material = (color: number, metalness = 0.05, roughness = 0.48) =>
+    new THREE.MeshStandardMaterial({
+      color,
+      metalness,
+      roughness,
+      flatShading: true,
+    });
+  const amber = material(0xdca247, 0.28, 0.46),
     cream = material(0xffe5aa),
     navy = material(0x213447, 0.15, 0.4),
     dark = material(0x0d1721, 0.2, 0.36),
-    gold = material(0xf8d478, 0.65, 0.25),
+    gold = material(0xf8d478, 0.52, 0.38),
     silver = material(0x91b2ba, 0.65, 0.24),
     pink = material(0xf17d69),
     lens = new THREE.MeshStandardMaterial({
@@ -20,7 +24,8 @@ export function createProjectorFigurine() {
       emissive: 0x247e9a,
       emissiveIntensity: 0.5,
       metalness: 0.5,
-      roughness: 0.15,
+      roughness: 0.25,
+      flatShading: true,
     });
   function mesh(
     geometry: THREE.BufferGeometry,
@@ -44,12 +49,34 @@ export function createProjectorFigurine() {
     radius = 0.06,
     parent: THREE.Object3D = root,
   ) {
-    return mesh(
-      new RoundedBoxGeometry(...size, 3, radius),
-      mat,
-      position,
-      parent,
-    );
+    // One planar chamfer, not a subdivided rounded surface. Small fittings
+    // are simple boxes; larger pieces retain readable light-catching edges.
+    const [width, height, depth] = size;
+    const bevel = Math.min(radius, Math.min(...size) / 3);
+    let geometry: THREE.BufferGeometry;
+    if (radius < 0.03) {
+      geometry = new THREE.BoxGeometry(...size);
+    } else {
+      const x = width / 2 - bevel,
+        y = height / 2 - bevel;
+      const face = new THREE.Shape();
+      face.moveTo(-x, -y);
+      face.lineTo(x, -y);
+      face.lineTo(x, y);
+      face.lineTo(-x, y);
+      face.closePath();
+      geometry = new THREE.ExtrudeGeometry(face, {
+        depth: depth - bevel * 2,
+        steps: 1,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 1,
+        curveSegments: 1,
+      });
+      geometry.translate(0, 0, -depth / 2 + bevel);
+    }
+    return mesh(geometry, mat, position, parent);
   }
   function cylinder(
     radius: number,
@@ -59,7 +86,7 @@ export function createProjectorFigurine() {
     parent: THREE.Object3D = root,
   ) {
     return mesh(
-      new THREE.CylinderGeometry(radius, radius, height, 40),
+      new THREE.CylinderGeometry(radius, radius, height, 12),
       mat,
       position,
       parent,
@@ -90,14 +117,9 @@ export function createProjectorFigurine() {
     root.add(reel);
     reels.push(reel);
     for (const z of [-0.09, 0.09]) {
-      mesh(
-        new THREE.TorusGeometry(0.385, 0.045, 10, 56),
-        gold,
-        [0, 0, z],
-        reel,
-      );
-      for (let i = 0; i < 5; i++) {
-        const angle = (i * Math.PI * 2) / 5,
+      mesh(new THREE.TorusGeometry(0.385, 0.045, 4, 12), gold, [0, 0, z], reel);
+      for (let i = 0; i < 4; i++) {
+        const angle = (i * Math.PI * 2) / 4,
           spoke = box(
             [0.09, 0.28, 0.035],
             [Math.sin(angle) * 0.2, Math.cos(angle) * 0.2, z],
@@ -112,12 +134,12 @@ export function createProjectorFigurine() {
     hub.rotation.x = Math.PI / 2;
     const cap = cylinder(0.045, 0.03, [0, 0, 0.145], silver, reel);
     cap.rotation.x = Math.PI / 2;
-    mesh(new THREE.TorusGeometry(0.32, 0.028, 8, 56), dark, [0, 0, 0], reel);
+    mesh(new THREE.TorusGeometry(0.32, 0.028, 4, 12), dark, [0, 0, 0], reel);
   }
   // Raised enamel seal and tactile controls on the operator side.
   const badge = cylinder(0.15, 0.045, [-0.27, 1.24, 0.415], navy);
   badge.rotation.x = Math.PI / 2;
-  mesh(new THREE.TorusGeometry(0.12, 0.015, 8, 32), gold, [-0.27, 1.24, 0.443]);
+  mesh(new THREE.TorusGeometry(0.12, 0.015, 4, 12), gold, [-0.27, 1.24, 0.443]);
   const triangle = mesh(
     new THREE.ConeGeometry(0.07, 0.12, 3),
     cream,
@@ -134,8 +156,8 @@ export function createProjectorFigurine() {
     const knob = cylinder(0.065, 0.07, [x, 0.89, 0.43], mat);
     knob.rotation.x = Math.PI / 2;
   }
-  for (let i = 0; i < 5; i++)
-    box([0.035, 0.33, 0.018], [-0.33 + i * 0.15, 1.15, -0.401], silver, 0.008);
+  for (let i = 0; i < 3; i++)
+    box([0.05, 0.33, 0.025], [-0.28 + i * 0.28, 1.15, -0.401], silver, 0.008);
   // Lens faces +X. Nested cylinders and rings form a real hollow-looking barrel.
   for (const [x, radius, length, mat] of [
     [0.74, 0.25, 0.2, navy],
@@ -149,7 +171,7 @@ export function createProjectorFigurine() {
   glass.rotation.z = Math.PI / 2;
   glass.name = "glass-lens";
   const lensRing = mesh(
-    new THREE.TorusGeometry(0.167, 0.018, 10, 48),
+    new THREE.TorusGeometry(0.167, 0.018, 4, 12),
     gold,
     [1.11, 1.2, 0],
   );
@@ -181,9 +203,9 @@ export function createProjectorFigurine() {
       clapper,
     );
   root.userData = {
-    version: 1,
+    version: 2,
     original: true,
-    kind: "procedural-vinyl",
+    kind: "procedural-low-poly",
     collectibleId: "golden-projector",
   };
   let disposed = false;

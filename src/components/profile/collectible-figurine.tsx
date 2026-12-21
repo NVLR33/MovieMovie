@@ -75,13 +75,13 @@ export default function CollectibleFigurine() {
       aria-busy={status === "loading"}
     >
       <div className="cc-figure-badge">
-        АТЕЛЬЕ MM <span>ОБЪЁМНАЯ МИНИАТЮРА</span>
+        АТЕЛЬЕ MM <span>ПОЛИГОНАЛЬНАЯ МИНИАТЮРА</span>
       </div>
       <div
         className="cc-figure-viewport"
         ref={host}
         role="img"
-        aria-label="Мультяшный кинопроектор: объёмные катушки, корпус, линза и подставка. Поворачивайте мышью, пальцем или кнопками ниже."
+        aria-label="Полигональный кинопроектор: гранёные катушки, корпус, линза и подставка. Поворачивайте мышью, пальцем или кнопками ниже."
       />
       {status === "loading" && (
         <p className="cc-figure-notice" role="status">
