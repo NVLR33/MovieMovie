@@ -208,3 +208,17 @@ for (const exit of [0, 7])
       );
     else assert(!result.stdout.includes('::error'));
   });
+
+
+test('CI production browser suites use the URL of the server they start', () => {
+  const step = workflow.slice(
+    workflow.indexOf('      - name: Exercise production HTTP routes'),
+    workflow.indexOf('      - uses: actions/upload-artifact', workflow.indexOf('      - name: Exercise production HTTP routes')),
+  );
+  const base = step.match(/^          AUDIT_BASE_URL: (http:\/\/127\.0\.0\.1:\d+)$/m)?.[1];
+  assert(base, 'explicit shared URL overrides standalone browser defaults');
+  const port = step.match(/npm start -- --hostname 0\.0\.0\.0 --port (\d+)/)?.[1];
+  assert.equal(new URL(base).port, port);
+  assert(step.includes('run_suite test:pet:progression:browser'));
+  assert(step.includes('run_suite test:collection:browser'));
+});

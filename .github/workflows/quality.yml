@@ -65,6 +65,9 @@ jobs:
         shell: bash
         env:
           AWS_EXECUTION_ENV: AWS_Lambda_nodejs22.x
+          # All production browser suites must target the server started below,
+          # including suites whose standalone developer default uses port 3130.
+          AUDIT_BASE_URL: http://127.0.0.1:3000
           # The PGlite socket fixture shares one backend; concurrent pg sessions
           # can invalidate each other's unnamed prepared statements (26000).
           # Serialize only this emulator's app pool, not production PostgreSQL.

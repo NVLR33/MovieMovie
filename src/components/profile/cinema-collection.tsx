@@ -15,6 +15,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Box,
   Gem,
   LockKeyhole,
   RotateCcw,
@@ -90,6 +91,11 @@ export function CollectibleFace({
         </span>
         {locked ? <LockKeyhole size={15} /> : <Gem size={17} />}
       </span>
+      {card.id === "golden-projector" && (
+        <span className="cc-3d-badge">
+          <Box size={14} aria-hidden="true" /> 3D
+        </span>
+      )}
       <span className="cc-card-title">
         <small>{card.kind}</small>
         <strong>{card.name}</strong>
@@ -107,15 +113,19 @@ function CollectibleDialog({
   award,
   close,
   publicDisplay = false,
+  initialView3d = false,
 }: {
   card: CinemaCollectible;
   award?: CollectibleAward;
   close: () => void;
   publicDisplay?: boolean;
+  initialView3d?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     [back, setBack] = useState(false),
-    [view3d, setView3d] = useState(false);
+    [view3d, setView3d] = useState(
+      initialView3d && card.id === "golden-projector",
+    );
   useEffect(() => {
     const el = ref.current,
       previous = document.activeElement as HTMLElement | null,
@@ -383,6 +393,7 @@ export default function CinemaCollection({ userId }: { userId: number }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<CinemaCollectible | null>(null),
+    [openIn3d, setOpenIn3d] = useState(false),
     [filter, setFilter] = useState<"all" | CollectibleRarity>("all"),
     [ownedOnly, setOwnedOnly] = useState(false),
     [reveals, setReveals] = useState<CollectibleAward[]>([]),
@@ -642,7 +653,10 @@ export default function CinemaCollection({ userId }: { userId: number }) {
                     aria-label={`Рассмотреть: ${card.name}`}
                     onPointerMove={tilt}
                     onPointerLeave={resetTilt}
-                    onClick={() => setSelected(card)}
+                    onClick={() => {
+                      setOpenIn3d(false);
+                      setSelected(card);
+                    }}
                   >
                     <CollectibleFace card={card} locked={!award} />
                   </button>
@@ -653,6 +667,18 @@ export default function CinemaCollection({ userId }: { userId: number }) {
                     <span>№ {card.number}</span>
                   </div>
                   <h3>{card.name}</h3>
+                  {card.id === "golden-projector" && (
+                    <button
+                      type="button"
+                      className="cc-open-3d"
+                      onClick={() => {
+                        setOpenIn3d(true);
+                        setSelected(card);
+                      }}
+                    >
+                      <Box size={17} aria-hidden="true" /> Смотреть в 3D
+                    </button>
+                  )}
                   <p>{card.requirement}</p>
                   {award ? (
                     <button
@@ -722,6 +748,7 @@ export default function CinemaCollection({ userId }: { userId: number }) {
       {selected && (
         <CollectibleDialog
           card={selected}
+          initialView3d={openIn3d}
           award={awards.find((a) => a.id === selected.id)}
           close={() => setSelected(null)}
         />

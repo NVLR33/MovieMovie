@@ -50,3 +50,12 @@
 @media(max-width:600px) { .cc-detail-stage-3d { padding:55px 10px 20px; }.cc-figure-viewport { height:300px; }.cc-figure-controls button { width:34px;height:36px; } }
 .cc-header-figure { display:flex;align-items:center;justify-content:center;aspect-ratio:2/3;width:100%; }
 .cc-header-figure img { display:block;width:100%;height:auto;filter:drop-shadow(0 5px 5px #0006); }
+
+/* Only the projector has a real 3D model. Keep its entry visible before opening. */
+.cc-3d-badge { position:absolute;top:19%;right:8%;display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid #efcc8180;border-radius:6px;background:#16110be8;color:#ffe4a4;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.05em; }
+.cc-open-3d { display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;padding:9px 8px;margin:10px 0;border:1px solid #b28b43;border-radius:8px;background:linear-gradient(120deg,#b28b4325,#b28b430c);color:var(--text);font-size:12px;font-weight:700; }
+.cc-open-3d:hover { border-color:#efcc81;background:#b28b4330; }
+.cc-open-3d:focus-visible { outline:2px solid var(--accent);outline-offset:4px; }
+.cc-header-items .cc-3d-badge { display:none; }
+@media(max-width:600px) { .cc-3d-badge { font-size:10px;padding:4px 6px;gap:3px; }.cc-open-3d { font-size:11px; } }
+@media(forced-colors:active) { .cc-3d-badge,.cc-open-3d { background:Canvas;color:CanvasText;border:1px solid CanvasText; } }

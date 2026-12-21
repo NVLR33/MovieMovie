@@ -68,7 +68,16 @@ try{
  for(const metric of ['rating','views','favorites']){await open(`/top?metric=${metric}&limit=100`);assert.equal(await page.locator('.material-metrics button[aria-pressed=true]').count(),1)}
  await open('/top');for(const label of ['Все','Фильм','Сериал','Мультфильм','Мультсериал','Аниме-сериал','Аниме-фильм']){const button=page.locator('.material-categories').getByRole('button',{name:label,exact:true});await button.click();await page.locator('.material-categories').getByRole('button',{name:label,exact:true,pressed:true}).waitFor();assert.equal(await button.getAttribute('aria-pressed'),'true')}
  await open('/leaderboard');assert.equal(await page.locator('.leader-controls,.leader-filters').count(),0);assert.equal(await page.locator('.leaderboard-rank-list .rank-row').count(),Math.min(100,snapshot.leaderboard.length));assert.deepEqual(await page.locator('.leaderboard-rank-list .rank-row').evaluateAll(rows=>rows.map(row=>Number(row.dataset.rank))),Array.from({length:Math.min(100,snapshot.leaderboard.length)},(_,i)=>i+1))
- await open('/world');await page.getByLabel('Выбранная страна',{exact:true}).selectOption('RU');assert.equal(await page.locator('.world-film').count(),1);await page.getByRole('button',{name:'Мои открытия',exact:true}).click();assert.equal(await page.locator('.world-film').count(),1);await page.getByRole('button',{name:'Карта каталога',exact:true}).click();await page.getByLabel('Выбранная страна',{exact:true}).selectOption('');await page.getByLabel('Ещё не смотрел',{exact:true}).check();assert.equal(await page.locator('.world-film').count(),snapshot.films.length-1);
+ await open('/world');
+ // Address the current atlas controls, not another/transitioning map section.
+ const atlas=page.getByRole('region',{name:'Исследовать киноатлас',exact:true});
+ const country=atlas.getByRole('combobox',{name:'Выбранная страна',exact:true});
+ await country.waitFor();
+ assert.equal(await country.count(),1,'one country picker in the active atlas');
+ await country.selectOption('RU');assert.equal(await page.locator('.world-film').count(),1);
+ await atlas.getByRole('button',{name:'Мои открытия',exact:true}).click();assert.equal(await page.locator('.world-film').count(),1);
+ await atlas.getByRole('button',{name:'Карта каталога',exact:true}).click();
+ await country.selectOption('');await atlas.getByLabel('Ещё не смотрел',{exact:true}).check();assert.equal(await page.locator('.world-film').count(),snapshot.films.length-1);
  await open('/movie/1');await page.getByRole('button',{name:/(?:Открыть|Написать) комментарий|Открыть комментарии/}).click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('dialog').count(),0);
  // Only this final game needs four distinct source titles; keep earlier catalog/map fixtures unchanged.
  for(let i=0;i<2;i++)gameFixtureIds.push((await db.query("insert into mg_movies(title,description,category,genre,year,duration,poster)values($1,$2,'Фильм','Драма',2005,100,'/brand/moviemovie-logo.png')returning id",['Route practice '+i+' '+Date.now(),'A unique route story '+i])).rows[0].id);

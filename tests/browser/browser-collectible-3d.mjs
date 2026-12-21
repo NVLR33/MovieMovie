@@ -15,7 +15,7 @@ const deps = createRequire(
   executable = deps("@sparticuz/chromium").default;
 const { outputFiles } = await build({
   stdin: {
-    contents: `import {createRoot} from 'react-dom/client';import {useState} from 'react';import CollectibleFigurine from './src/components/profile/collectible-figurine';import MaterialPlayer from './src/components/movie/material-player';function Fixture(){const [open,setOpen]=useState(false);return <><button onClick={()=>setOpen(!open)}>{open?'Close figure':'Open figure'}</button>{open&&<div className="figure-fixture"><CollectibleFigurine/></div>}<MaterialPlayer title="Private test title" url="https://rutube.ru/video/0123456789abcdef0123456789abcdef/?p=privateSignedKey"/></>;}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import {createRoot} from 'react-dom/client';import {useState} from 'react';import CollectibleFigurine from './src/components/profile/collectible-figurine';import MaterialPlayer from './src/components/movie/material-player';import CinemaCollection from './src/components/profile/cinema-collection';function Fixture(){const [open,setOpen]=useState(false);return <><button onClick={()=>setOpen(!open)}>{open?'Close figure':'Open figure'}</button>{open&&<div className="figure-fixture"><CollectibleFigurine/></div>}<MaterialPlayer title="Private test title" url="https://rutube.ru/video/0123456789abcdef0123456789abcdef/?p=privateSignedKey"/><CinemaCollection userId={1}/></>;}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -40,9 +40,26 @@ const server = createServer(async (req, res) => {
     res.end(files.get(req.url));
     return;
   }
-  if (req.url === "/images/collectibles/golden-projector.jpg") {
+  if (req.url === "/api/collectibles") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(
+      JSON.stringify({
+        awards: [],
+        progress: Object.fromEntries(
+          [
+            "first-ticket",
+            "neon-pursuit",
+            "orbital-relic",
+            "golden-projector",
+          ].map((id) => [id, { current: 0, target: 20, eligible: false }]),
+        ),
+      }),
+    );
+    return;
+  }
+  if (/^\/images\/collectibles\/[a-z-]+\.jpg$/.test(req.url)) {
     res.writeHead(200, { "Content-Type": "image/jpeg" });
-    res.end(await readFile("public/images/collectibles/golden-projector.jpg"));
+    res.end(await readFile("public" + req.url));
     return;
   }
   res.writeHead(200, { "Content-Type": "text/html" });
@@ -74,7 +91,17 @@ try {
     remote = [],
     requested = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("request", (r) => requested.push(r.url()));
+  page.on("request", (r) => {
+    requested.push(r.url());
+    if (r.url().includes("/api/")) {
+      assert.equal(new URL(r.url()).pathname, "/api/collectibles");
+      assert.equal(
+        r.method(),
+        "GET",
+        "preview never writes awards or viewing history",
+      );
+    }
+  });
   await context.route("**/*", async (route) => {
     const url = route.request().url();
     if (url.startsWith(base)) return route.continue();
@@ -283,7 +310,11 @@ try {
   assert.equal(report.events.length, 3);
   assert(!reportText.includes("private"));
   assert(!reportText.includes("0123456789abcdef"));
-  assert(!requested.some((url) => url.includes("/api/")));
+  assert.equal(
+    requested.filter((url) => url.includes("/api/")).length,
+    1,
+    "only the initial gallery read; probe never calls an API",
+  );
   assert.deepEqual(
     await provider().evaluate(() => window.received),
     [],
@@ -325,6 +356,57 @@ try {
   await fallback.getByText(/3D недоступно/).waitFor();
   assert.equal(await fallback.locator("canvas").count(), 0);
   await fallback.close();
+  // Gallery discoverability, including locked previews and keyboard focus restoration.
+  const gallery = page.getByRole("region", {
+    name: "Коллекция киноартефактов",
+  });
+  await gallery.locator(".cc-item").first().waitFor();
+  assert.equal(await gallery.locator(".cc-3d-badge").count(), 1);
+  assert.equal(await gallery.locator("canvas").count(), 0);
+  const open3d = gallery.getByRole("button", {
+    name: "Смотреть в 3D",
+    exact: true,
+  });
+  assert.equal(await open3d.count(), 1);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await open3d.focus();
+    await page.keyboard.press("Enter");
+    const figureDialog = page.getByRole("dialog", {
+      name: "Хранитель историй",
+    });
+    await figureDialog.waitFor();
+    assert.equal(
+      await figureDialog
+        .getByRole("button", { name: "3D-статуэтка", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await figureDialog.locator(".cc-figure-canvas").waitFor();
+    await page.keyboard.press("Escape");
+    await figureDialog.waitFor({ state: "detached" });
+    assert(await open3d.evaluate((el) => el === document.activeElement));
+    assert.equal(await page.locator(".cc-figure-canvas").count(), 0);
+  }
+  await gallery
+    .getByRole("button", {
+      name: "Рассмотреть: Хранитель историй",
+      exact: true,
+    })
+    .click();
+  assert.equal(
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Карточка", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.equal(await page.locator(".cc-figure-canvas").count(), 0);
+  await page.keyboard.press("Escape");
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS 3D discovery: projector-only badge/CTA, locked preview, direct keyboard entry on desktop/mobile, card default preserved, focus restored and scene disposed.",
+  );
   console.log(
     "PASS actual 3D/probe harness: lazy real WebGL meshes, no external assets, orbit/buttons/zoom/light/animation, reduced-motion, four widths, context loss/retry/unmount and unavailable fallback; opt-in Rutube origin+frame-bound sanitized export with no commands/storage/API writes. Provider was MOCKED, not live playback verification.",
   );
