@@ -78,10 +78,10 @@ try {
     await gallery.locator(".cc-grid").waitFor();
   };
   await load();
-  assert.equal(await gallery.locator(".cc-item").count(), 4);
+  assert.equal(await gallery.locator(".cc-item").count(), 10);
   assert.equal(writes.length, 0, "browsing never grants rewards");
-  assert.equal(await gallery.locator(".cc-locked").count(), 4);
-  assert.equal(await gallery.locator(".cc-3d-badge").count(), 4);
+  assert.equal(await gallery.locator(".cc-locked").count(), 10);
+  assert.equal(await gallery.locator(".cc-3d-badge").count(), 10);
   for (const spec of [
     { name: "Место в первом ряду", key: "front-row" },
     { name: "Хранитель историй", key: "projector" },
@@ -147,7 +147,7 @@ try {
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.waitFor();
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     await dialog
       .getByRole("button", { name: "История предмета", exact: true })
       .click();
@@ -160,7 +160,26 @@ try {
       .click();
   }
   await dialog.waitFor({ state: "detached" });
-  assert.equal(await gallery.locator(".cc-locked").count(), 0);
+  assert.equal(await gallery.locator(".cc-locked").count(), 5);
+  assert.equal(
+    await gallery.locator('.cc-face[data-art-style="low-poly"]').count(),
+    10,
+  );
+  await gallery.locator(".cc-grid").scrollIntoViewIfNeeded();
+  for (const image of await gallery.locator(".cc-face > img").all())
+    await image.scrollIntoViewIfNeeded();
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".cc-grid .cc-face > img")].length === 10 &&
+      [...document.querySelectorAll(".cc-grid .cc-face > img")].every(
+        (img) =>
+          img.complete &&
+          img.naturalWidth === 800 &&
+          img.naturalHeight === 1200 &&
+          img.getAttribute("src")?.endsWith("-card-low-poly.webp"),
+      ),
+  );
+
   const names = [
     "Место в первом ряду",
     "Неоновый след",
@@ -423,7 +442,7 @@ try {
     .getByRole("group", { name: "Редкость предметов", exact: true })
     .getByRole("button", { name: "Эпическая", exact: true })
     .click();
-  assert.equal(await gallery.locator(".cc-item").count(), 1);
+  assert.equal(await gallery.locator(".cc-item").count(), 2);
   await gallery
     .getByRole("group", { name: "Редкость предметов", exact: true })
     .getByRole("button", { name: "Все", exact: true })
@@ -451,7 +470,7 @@ try {
   assert.deepEqual(errors, []);
   await guest.close();
   console.log(
-    "PASS collection production browser: empty/locked/no browsing writes, authoritative claim and four reward reveals, card backs, 1–3 slots/cap/reorder/remove/reload/header, public minimal snapshot, save failure/retry, 5 themes ×4 widths, modal keyboard/Escape/focus, rarity filtering, no page errors. Isolated fixture only.",
+    "PASS collection production browser: empty/locked/no browsing writes, authoritative claim and five reward reveals; ten designs, card backs, 1–3 slots/cap/reorder/remove/reload/header, public minimal snapshot, save failure/retry, 5 themes ×4 widths, modal keyboard/Escape/focus, rarity filtering, no page errors. Isolated fixture only.",
   );
 } finally {
   await browser.close();

@@ -8,9 +8,9 @@ import {
 } from "../../src/lib/cinema-collectibles";
 const rows = (n: number, genre = "Фантастика", category = "Фильм") =>
   Array.from({ length: n }, (_, i) => ({ movieId: i + 1, genre, category }));
-test("collection starts locked, four distinct original works and readable rarity materials", () => {
+test("collection starts locked, ten distinct original works and readable rarity materials", () => {
   const state = collectibleProgress([]);
-  assert.equal(new Set(CINEMA_COLLECTIBLES.map((c) => c.id)).size, 4);
+  assert.equal(new Set(CINEMA_COLLECTIBLES.map((c) => c.id)).size, 10);
   assert.equal(new Set(CINEMA_COLLECTIBLES.map((c) => c.rarity)).size, 4);
   assert.equal(
     new Set(Object.values(COLLECTIBLE_RARITIES).map((r) => r.material)).size,
@@ -76,4 +76,47 @@ test("header allows zero to three explicit, unique, known items in caller order"
     CINEMA_COLLECTIBLES.map((c) => c.id),
   ])
     assert.throws(() => validateCollectibleSlots(value));
+});
+
+test("six additional designs use exact diary genres, count milestones and category variety", () => {
+  assert.equal(collectibleProgress(rows(4))["last-take"].eligible, false);
+  assert.equal(collectibleProgress(rows(5))["last-take"].eligible, true);
+  for (const [id, genre, target] of [
+    ["midnight-screen", "Ужасы", 3],
+    ["star-courier", "Приключения", 5],
+    ["quiet-harbor", "Драма", 5],
+    ["sky-castle", "Фэнтези", 5],
+  ] as const) {
+    assert.equal(
+      collectibleProgress(rows(target - 1, genre))[id].eligible,
+      false,
+    );
+    const input = rows(target, ` ${genre.toLocaleLowerCase("ru")} , Комедия `);
+    assert.equal(collectibleProgress(input)[id].eligible, true);
+    assert.equal(collectibleProgress([...input, ...input])[id].current, target);
+    assert.equal(
+      collectibleProgress(rows(target, `Не ${genre}`))[id].eligible,
+      false,
+    );
+  }
+  const diverse = rows(50).map((row, i) => ({
+    ...row,
+    category: ["Фильм", "Сериал", "Мультфильм", "Аниме-сериал", "Аниме-фильм"][
+      i % 5
+    ],
+  }));
+  assert.equal(collectibleProgress(diverse)["above-credits"].eligible, true);
+  assert.equal(
+    collectibleProgress(diverse.slice(0, 49))["above-credits"].eligible,
+    false,
+  );
+  assert.equal(collectibleProgress(rows(100))["above-credits"].eligible, false);
+  assert.deepEqual(
+    validateCollectibleSlots([
+      "midnight-screen",
+      "sky-castle",
+      "above-credits",
+    ]),
+    ["midnight-screen", "sky-castle", "above-credits"],
+  );
 });

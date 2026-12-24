@@ -81,7 +81,7 @@ test("neon coupe is a detailed but bounded solid low-poly sculpture", () => {
   assert.equal(releasedMaterial, materials.size);
 });
 
-test("all four real figurines have lightweight metadata and transparent previews", async () => {
+test("all ten real figurines have lightweight metadata and transparent previews", async () => {
   assert.deepEqual(
     Object.keys(COLLECTIBLE_FIGURINES).sort(),
     CINEMA_COLLECTIBLES.map((card) => card.id).sort(),
