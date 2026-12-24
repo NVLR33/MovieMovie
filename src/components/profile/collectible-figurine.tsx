@@ -14,6 +14,7 @@ import {
   COLLECTIBLE_FIGURINES,
   type FigurineId,
 } from "@/lib/collectible-figurines";
+import { collectibleById } from "@/lib/cinema-collectibles";
 import type { FigurineController } from "@/lib/collectible-3d-scene";
 
 function motionAllowed() {
@@ -103,10 +104,7 @@ function FigurineViewer({ id }: { id: FigurineId }) {
       {status === "error" && (
         <div className="cc-figure-fallback" role="status">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`/images/collectibles/${id}.jpg`}
-            alt={metadata.description}
-          />
+          <img src={collectibleById(id)!.artwork} alt={metadata.description} />
           <p>
             3D недоступно или графический контекст потерян. Иллюстрация и
             коллекция по-прежнему доступны.

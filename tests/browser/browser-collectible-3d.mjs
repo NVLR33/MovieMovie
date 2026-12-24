@@ -57,8 +57,8 @@ const server = createServer(async (req, res) => {
     );
     return;
   }
-  if (/^\/images\/collectibles\/[a-z-]+\.jpg$/.test(req.url)) {
-    res.writeHead(200, { "Content-Type": "image/jpeg" });
+  if (/^\/images\/collectibles\/[a-z-]+\.webp$/.test(req.url)) {
+    res.writeHead(200, { "Content-Type": "image/webp" });
     res.end(await readFile("public" + req.url));
     return;
   }
@@ -364,7 +364,7 @@ try {
     .waitFor();
   assert.equal(
     await fallback.locator(".cc-figure-fallback img").getAttribute("src"),
-    "/images/collectibles/neon-pursuit.jpg",
+    "/images/collectibles/neon-pursuit-card-low-poly.webp",
   );
   assert.equal(await fallback.locator("canvas").count(), 0);
   await fallback
@@ -379,7 +379,7 @@ try {
     .waitFor();
   assert.equal(
     await fallback.locator(".cc-figure-fallback img").getAttribute("src"),
-    "/images/collectibles/orbital-relic.jpg",
+    "/images/collectibles/orbital-relic-card-low-poly.webp",
   );
   assert.equal(await fallback.locator("canvas").count(), 0);
   await fallback
@@ -391,7 +391,7 @@ try {
     .waitFor();
   assert.equal(
     await fallback.locator(".cc-figure-fallback img").getAttribute("src"),
-    "/images/collectibles/first-ticket.jpg",
+    "/images/collectibles/first-ticket-card-low-poly.webp",
   );
   assert.equal(await fallback.locator("canvas").count(), 0);
   await fallback.close();
@@ -621,7 +621,7 @@ try {
           await itemFigure
             .locator(".cc-figure-fallback img")
             .getAttribute("src"),
-          `/images/collectibles/${spec.id}.jpg`,
+          `/images/collectibles/${spec.id}-card-low-poly.webp`,
         );
         await itemFigure
           .getByRole("button", { name: "Повторить 3D", exact: true })

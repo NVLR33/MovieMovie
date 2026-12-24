@@ -161,6 +161,23 @@ try {
   }
   await dialog.waitFor({ state: "detached" });
   assert.equal(await gallery.locator(".cc-locked").count(), 0);
+  assert.equal(
+    await gallery.locator('.cc-face[data-art-style="low-poly"]').count(),
+    4,
+  );
+  await gallery.locator(".cc-grid").scrollIntoViewIfNeeded();
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".cc-grid .cc-face > img")].length === 4 &&
+      [...document.querySelectorAll(".cc-grid .cc-face > img")].every(
+        (img) =>
+          img.complete &&
+          img.naturalWidth === 800 &&
+          img.naturalHeight === 1200 &&
+          img.getAttribute("src")?.endsWith("-card-low-poly.webp"),
+      ),
+  );
+
   const names = [
     "Место в первом ряду",
     "Неоновый след",

@@ -18,6 +18,7 @@ export type CollectibleRarity = keyof typeof COLLECTIBLE_RARITIES;
 export const CINEMA_COLLECTIBLES = [
   {
     id: "first-ticket",
+    artwork: "/images/collectibles/first-ticket-card-low-poly.webp",
     number: "001",
     name: "Место в первом ряду",
     rarity: "common",
@@ -32,6 +33,7 @@ export const CINEMA_COLLECTIBLES = [
   },
   {
     id: "neon-pursuit",
+    artwork: "/images/collectibles/neon-pursuit-card-low-poly.webp",
     number: "002",
     name: "Неоновый след",
     rarity: "rare",
@@ -46,6 +48,7 @@ export const CINEMA_COLLECTIBLES = [
   },
   {
     id: "orbital-relic",
+    artwork: "/images/collectibles/orbital-relic-card-low-poly.webp",
     number: "003",
     name: "За горизонтом",
     rarity: "epic",
@@ -61,6 +64,7 @@ export const CINEMA_COLLECTIBLES = [
   },
   {
     id: "golden-projector",
+    artwork: "/images/collectibles/golden-projector-card-low-poly.webp",
     number: "004",
     name: "Хранитель историй",
     rarity: "legendary",

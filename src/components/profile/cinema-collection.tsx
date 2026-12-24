@@ -66,6 +66,7 @@ export function CollectibleFace({
 }) {
   return (
     <span
+      data-art-style="low-poly"
       className={`cc-face cc-${card.rarity} ${locked ? "cc-locked" : ""}`}
       style={
         {
@@ -75,12 +76,7 @@ export function CollectibleFace({
     >
       {/* Original, locally hosted art. No catalogue posters or third-party requests. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/images/collectibles/${card.id}.jpg`}
-        alt=""
-        loading="lazy"
-        draggable={false}
-      />
+      <img src={card.artwork} alt="" loading="lazy" draggable={false} />
       <span className="cc-vignette" />
       <span className="cc-foil" />
       <span className="cc-engraving" />

@@ -59,3 +59,8 @@
 .cc-header-items .cc-3d-badge { display:none; }
 @media(max-width:600px) { .cc-3d-badge { font-size:10px;padding:4px 6px;gap:3px; }.cc-open-3d { font-size:11px; } }
 @media(forced-colors:active) { .cc-3d-badge,.cc-open-3d { background:Canvas;color:CanvasText;border:1px solid CanvasText; } }
+
+/* Angular collectible covers share the figurines' faceted visual language. */
+.cc-face[data-art-style="low-poly"] { border-radius:5px; }
+.cc-face[data-art-style="low-poly"] .cc-engraving { border-radius:2px; }
+.cc-face[data-art-style="low-poly"].cc-legendary .cc-foil { background:linear-gradient(125deg,transparent 0 28%,#f7df8b30 28% 44%,transparent 44% 68%,#ffeabb24 68% 79%,transparent 79%);opacity:.28; }
