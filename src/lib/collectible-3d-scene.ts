@@ -4,6 +4,7 @@ import { createProjectorFigurine } from "./projector-figurine";
 import { createNeonCoupeFigurine } from "./neon-coupe-figurine";
 import { createOrbitalRelicFigurine } from "./orbital-relic-figurine";
 import { createFrontRowFigurine } from "./front-row-figurine";
+import { createExpansionFigurine } from "./collection-expansion-figurines";
 import {
   COLLECTIBLE_FIGURINES,
   type FigurineId,
@@ -49,6 +50,66 @@ const STUDIOS = {
     keyPower: 3,
     rim: 0xffa677,
     fill: 0xe97f9e,
+    fillPower: 1.4,
+  },
+  "last-take": {
+    camera: [3.6, 2.7, 5.0],
+    targetY: 0.95,
+    ambient: 1.8,
+    key: 0xffd9ad,
+    keyPower: 3,
+    rim: 0xd19075,
+    fill: 0xc6a6dd,
+    fillPower: 1.4,
+  },
+  "midnight-screen": {
+    camera: [3.5, 2.6, 5.0],
+    targetY: 1.1,
+    ambient: 1.8,
+    key: 0xaed8e8,
+    keyPower: 3,
+    rim: 0xc49def,
+    fill: 0xc6a6dd,
+    fillPower: 1.4,
+  },
+  "star-courier": {
+    camera: [3.6, 2.7, 5.2],
+    targetY: 1.28,
+    ambient: 1.8,
+    key: 0xffead0,
+    keyPower: 3,
+    rim: 0x86cfff,
+    fill: 0xc6a6dd,
+    fillPower: 1.4,
+  },
+  "quiet-harbor": {
+    camera: [3.8, 2.8, 5.3],
+    targetY: 1.25,
+    ambient: 1.8,
+    key: 0xffe5be,
+    keyPower: 3,
+    rim: 0x7ecbd4,
+    fill: 0xc6a6dd,
+    fillPower: 1.4,
+  },
+  "sky-castle": {
+    camera: [3.9, 2.8, 5.3],
+    targetY: 1.2,
+    ambient: 1.8,
+    key: 0xd9dcff,
+    keyPower: 3,
+    rim: 0xba8fea,
+    fill: 0xc6a6dd,
+    fillPower: 1.4,
+  },
+  "above-credits": {
+    camera: [3.7, 2.7, 5.3],
+    targetY: 1.3,
+    ambient: 1.8,
+    key: 0xffddaa,
+    keyPower: 3,
+    rim: 0x91c5d5,
+    fill: 0xc6a6dd,
     fillPower: 1.4,
   },
 } satisfies Record<
@@ -124,6 +185,12 @@ export function mountCollectibleScene(
     "neon-pursuit": createNeonCoupeFigurine,
     "orbital-relic": createOrbitalRelicFigurine,
     "first-ticket": createFrontRowFigurine,
+    "last-take": () => createExpansionFigurine("last-take"),
+    "midnight-screen": () => createExpansionFigurine("midnight-screen"),
+    "star-courier": () => createExpansionFigurine("star-courier"),
+    "quiet-harbor": () => createExpansionFigurine("quiet-harbor"),
+    "sky-castle": () => createExpansionFigurine("sky-castle"),
+    "above-credits": () => createExpansionFigurine("above-credits"),
   }[id]();
   const reels = figure.reels ?? [];
   scene.add(figure.root);

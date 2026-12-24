@@ -497,7 +497,10 @@ export default function CinemaCollection({ userId }: { userId: number }) {
         <div className="cc-album-count">
           <b>
             {String(awards.length).padStart(2, "0")}
-            <span> / 04</span>
+            <span>
+              {" "}
+              / {String(CINEMA_COLLECTIBLES.length).padStart(2, "0")}
+            </span>
           </b>
           <small>ПРЕДМЕТОВ В АЛЬБОМЕ</small>
         </div>
@@ -505,9 +508,10 @@ export default function CinemaCollection({ userId }: { userId: number }) {
       <div className="cc-intro">
         <Sparkles size={22} />
         <p>
-          <b>Первая коллекция — «Следы кино».</b> Четыре авторских артефакта за
-          отметки в кинодневнике. Без случайных выпадений и повторов. Проверка
-          не добавляет просмотры и не списывает попкорн.
+          <b>Первая коллекция — «Следы кино».</b> {CINEMA_COLLECTIBLES.length}{" "}
+          авторских артефактов за отметки в кинодневнике. Без случайных
+          выпадений и повторов. Проверка не добавляет просмотры и не списывает
+          попкорн.
         </p>
         <button
           className="outline-btn"

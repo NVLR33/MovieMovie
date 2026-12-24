@@ -82,6 +82,10 @@ try {
     );
     await q("insert into mg_watches(user_id,movie_id) values(1,$1)", [i]);
   }
+  await assert.rejects(
+    () => mutate({ action: "equip", ids: ["sky-castle"] }),
+    /Сначала/,
+  );
   const before = (await q("select xp from mg_users where id=1"))[0].xp;
   await Promise.all([
     mutate({
@@ -92,7 +96,7 @@ try {
     }),
     mutate({ action: "claim" }),
   ]);
-  assert.equal((await get()).awards.length, 4);
+  assert.equal((await get()).awards.length, 5);
   assert.equal((await api.getCinemaCollectibles(2)).awards.length, 0);
   const dates = (await get()).awards.map((a) => a.earnedAt);
   await mutate({ action: "claim" });
@@ -142,11 +146,42 @@ try {
   await mutate({ action: "claim" });
   assert.equal(
     (await get()).awards.length,
-    4,
+    5,
     "earned collection is permanent",
   );
   await mutate({ action: "equip", ids: [] });
   assert.deepEqual(await api.getPublicCollectibles(1), []);
+  // All six additions use authoritative diary rows and the existing permanent table.
+  for (let i = 21; i <= 70; i++) {
+    await q(
+      "insert into mg_movies(id,title,description,category,genre,year,duration,poster) values($1,$2,'fixture',$3,'Ужасы, Приключения, Драма, Фэнтези',2026,100,'')",
+      [
+        i,
+        `Expansion ${i}`,
+        ["Фильм", "Сериал", "Мультфильм", "Аниме-сериал", "Аниме-фильм"][i % 5],
+      ],
+    );
+    await q("insert into mg_watches(user_id,movie_id) values(2,$1)", [i]);
+  }
+  await Promise.all([
+    api.mutateCinemaCollectibles(2, { action: "claim" }),
+    api.mutateCinemaCollectibles(2, { action: "claim" }),
+  ]);
+  const expansionAwards = (await api.getCinemaCollectibles(2)).awards;
+  assert.equal(expansionAwards.length, 8); // all except the thriller and sci-fi awards
+  assert.equal(new Set(expansionAwards.map((item) => item.id)).size, 8);
+  await api.mutateCinemaCollectibles(2, {
+    action: "equip",
+    ids: ["midnight-screen", "sky-castle", "above-credits"],
+  });
+  assert.deepEqual(
+    (await api.getPublicCollectibles(2)).map((item) => item.id),
+    ["midnight-screen", "sky-castle", "above-credits"],
+  );
+  await q("delete from mg_watches where user_id=2");
+  await api.mutateCinemaCollectibles(2, { action: "claim" });
+  assert.equal((await api.getCinemaCollectibles(2)).awards.length, 8);
+  await api.mutateCinemaCollectibles(2, { action: "equip", ids: [] });
   // Real API authentication, cache boundaries, origin and malformed input.
   const request = (path = "", body, headers = {}) =>
     new api.NextRequest("http://localhost/api/collectibles" + path, {

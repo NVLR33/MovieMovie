@@ -7,7 +7,7 @@ import { CINEMA_COLLECTIBLES } from "../../src/lib/cinema-collectibles";
 test("all collectible covers have distinct, bounded low-poly artwork separate from header renders", async () => {
   assert.equal(
     new Set(CINEMA_COLLECTIBLES.map((card) => card.artwork)).size,
-    4,
+    10,
   );
   for (const card of CINEMA_COLLECTIBLES) {
     assert.equal(
