@@ -864,3 +864,95 @@
     color: LinkText;
   }
 }
+
+/* Shelf controls: explicit labels and state, no new page composition. */
+.personal-library-search-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.personal-library-query {
+  padding-block: 4px;
+}
+.personal-library-query > svg {
+  flex-shrink: 0;
+}
+.personal-library-query input {
+  min-height: 44px;
+}
+.personal-library-query button {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.personal-library-query button:hover {
+  color: var(--text);
+  background: var(--surface2);
+}
+.personal-library-query:focus-within,
+.personal-library-query[data-active="true"],
+.personal-library-controls select[data-active="true"] {
+  border-color: var(--accent);
+}
+.personal-library-controls select[data-active="true"] {
+  border-inline-start-width: 3px;
+}
+.personal-library-controls select:focus-visible,
+.personal-library-query button:focus-visible,
+.personal-library-results button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.personal-library-results {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.personal-library-results p {
+  flex: 1 1 180px;
+}
+.personal-library-filter-state {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.personal-library-filter-state[data-active="true"] {
+  color: var(--text);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.personal-library-results button {
+  min-height: 44px;
+}
+.personal-library-desk:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+@media (forced-colors: active) {
+  .personal-library-controls select[data-active="true"],
+  .personal-library-filter-state[data-active="true"] {
+    border-color: Highlight;
+  }
+  .personal-library-query:focus-within,
+  .personal-library-query[data-active="true"] {
+    border-color: Highlight;
+  }
+}
+
+/* One focus ring around the complete search control, not a second square inside. */
+.personal-library .personal-library-query:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.cinema-design .personal-library .personal-library-query input:focus-visible,
+.personal-library .personal-library-query input:focus {
+  outline: none;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .personal-library .personal-library-query:focus-within { outline-color: Highlight; }
+}

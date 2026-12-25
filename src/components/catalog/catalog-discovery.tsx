@@ -41,26 +41,26 @@ import { CATALOG_RUNTIME, CATALOG_ERAS } from '@/lib/catalog-lenses';
 
 const genreIcons: Record<string, typeof Tag> = {
   'Все жанры': Layers3,
-  'Драма': Drama,
-  'Комедия': Laugh,
-  'Боевик': Swords,
-  'Триллер': Fingerprint,
-  'Приключения': Compass,
-  'Фантастика': Orbit,
-  'Фэнтези': WandSparkles,
-  'Детектив': Fingerprint,
-  'Ужасы': Ghost,
-  'Мелодрама': Heart,
-  'Семейный': House,
-  'Исторический': Landmark,
-  'Биография': BookOpen,
-  'Документальный': Video,
-  'Криминал': Shield,
-  'Военный': Flag,
-  'Музыка': Music,
-  'Мюзикл': MicVocal,
-  'Спорт': Trophy,
-  'Вестерн': Mountain,
+  Драма: Drama,
+  Комедия: Laugh,
+  Боевик: Swords,
+  Триллер: Fingerprint,
+  Приключения: Compass,
+  Фантастика: Orbit,
+  Фэнтези: WandSparkles,
+  Детектив: Fingerprint,
+  Ужасы: Ghost,
+  Мелодрама: Heart,
+  Семейный: House,
+  Исторический: Landmark,
+  Биография: BookOpen,
+  Документальный: Video,
+  Криминал: Shield,
+  Военный: Flag,
+  Музыка: Music,
+  Мюзикл: MicVocal,
+  Спорт: Trophy,
+  Вестерн: Mountain,
 };
 const formats = [
   { value: 'Все', ru: 'Всё', en: 'Everything', icon: Layers3 },
@@ -122,14 +122,19 @@ export default function CatalogDiscovery({
     const measure = () => {
       const style = getComputedStyle(element);
       const gap = parseFloat(style.columnGap) || 10;
-      const inset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const inset =
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
       const width = element.clientWidth - inset;
       // Fit whole cards into the actual canvas, not the browser viewport.
       const columns = Math.max(1, Math.floor((width + gap) / (96 + gap)));
-      element.style.setProperty('--genre-card-width', `${Math.max(0, (width - gap * (columns - 1)) / columns)}px`);
+      element.style.setProperty(
+        '--genre-card-width',
+        `${Math.max(0, (width - gap * (columns - 1)) / columns)}px`,
+      );
       setEdges({
         start: element.scrollLeft <= 2,
-        end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 2,
+        end:
+          element.scrollLeft + element.clientWidth >= element.scrollWidth - 2,
       });
     };
     measure();
@@ -213,7 +218,9 @@ export default function CatalogDiscovery({
       >
         {choices.map((item, index) => {
           const active = item.value.toLocaleLowerCase() === current;
-          const Icon = Object.hasOwn(genreIcons, item.value) ? genreIcons[item.value] : Tag;
+          const Icon = Object.hasOwn(genreIcons, item.value)
+            ? genreIcons[item.value]
+            : Tag;
           const count =
             item.value === 'Все жанры'
               ? total
@@ -276,25 +283,25 @@ export function CatalogCategories({
   return (
     <section
       className="catalog-category-hub"
-      aria-label={en ? "Browse by content type" : "Категории материалов"}
+      aria-label={en ? 'Browse by content type' : 'Категории материалов'}
     >
       <header>
         <div>
           <span className="eyebrow">
-            {en ? "CHOOSE YOUR FORMAT" : "ЧТО СМОТРИМ СЕГОДНЯ"}
+            {en ? 'CHOOSE YOUR FORMAT' : 'ЧТО СМОТРИМ СЕГОДНЯ'}
           </span>
-          <h2>{en ? "A whole world of stories" : "Целый мир историй"}</h2>
+          <h2>{en ? 'A whole world of stories' : 'Целый мир историй'}</h2>
         </div>
         <p id={helpId}>
           {en
-            ? "Counts follow your search and other filters. Tap again to show all types."
-            : "Счётчики учитывают поиск и другие фильтры. Повторное нажатие — все категории."}
+            ? 'Counts follow your search and other filters. Tap again to show all types.'
+            : 'Счётчики учитывают поиск и другие фильтры. Повторное нажатие — все категории.'}
         </p>
       </header>
       <div
         className="catalog-category-tiles catalog-categories"
         role="group"
-        aria-label={en ? "Content type" : "Тип материала"}
+        aria-label={en ? 'Content type' : 'Тип материала'}
         aria-describedby={helpId}
       >
         {formats.map((item, index) => (
@@ -306,19 +313,22 @@ export function CatalogCategories({
             aria-describedby={`${helpId}-${index}`}
             aria-pressed={category === item.value}
             onClick={() =>
-              onCategory(category === item.value ? "Все" : item.value)
+              onCategory(category === item.value ? 'Все' : item.value)
             }
           >
             <span className="catalog-category-symbol" aria-hidden="true">
               <item.icon size={22} />
-              <span>{String(index).padStart(2, "0")}</span>
+              <span>{String(index).padStart(2, '0')}</span>
             </span>
             <span className="catalog-category-name">
               {en ? item.en : item.ru}
             </span>
-            <strong className="catalog-category-count" id={`${helpId}-${index}`}>
+            <strong
+              className="catalog-category-count"
+              id={`${helpId}-${index}`}
+            >
               {(counts.get(item.value) ?? 0).toLocaleString(
-                en ? "en-US" : "ru-RU",
+                en ? 'en-US' : 'ru-RU',
               )}
             </strong>
             <span className="catalog-category-state" aria-hidden="true">
@@ -376,7 +386,13 @@ export function CatalogActiveFilters({
         ] ?? options.mood,
     });
   if (options.emotion !== 'all')
-    filters.push({ key: 'emotion', label: en ? 'Viewer mood' : 'Настроение зрителей', value: VIEWING_EMOTIONS.find(item => item.id === options.emotion)?.label ?? options.emotion });
+    filters.push({
+      key: 'emotion',
+      label: en ? 'Viewer mood' : 'Настроение зрителей',
+      value:
+        VIEWING_EMOTIONS.find((item) => item.id === options.emotion)?.label ??
+        options.emotion,
+    });
   if (options.studio !== 'Все студии')
     filters.push({
       key: 'studio',
@@ -413,31 +429,81 @@ export function CatalogActiveFilters({
             ? 'Unwatched'
             : 'Непросмотренные',
     });
-  if (options.runtime !== 'all') filters.push({key:'runtime', label:en ? 'Runtime' : 'Длительность', value:CATALOG_RUNTIME.find(item=>item.id===options.runtime)?.[en?'en':'ru'] || options.runtime});
-  if (options.era !== 'all') filters.push({key:'era', label:en ? 'Era' : 'Эпоха', value:CATALOG_ERAS.find(item=>item.id===options.era)?.[en?'en':'ru'] || options.era});
-  if (options.country !== 'all') filters.push({key:'country', label:en ? 'Country' : 'Страна', value:options.country});
-  if (options.trailer !== 'all') filters.push({key:'trailer', label:en ? 'Trailer' : 'Трейлер', value:en ? 'Available' : 'Есть трейлер'});
+  if (options.runtime !== 'all')
+    filters.push({
+      key: 'runtime',
+      label: en ? 'Runtime' : 'Длительность',
+      value:
+        CATALOG_RUNTIME.find((item) => item.id === options.runtime)?.[
+          en ? 'en' : 'ru'
+        ] || options.runtime,
+    });
+  if (options.era !== 'all')
+    filters.push({
+      key: 'era',
+      label: en ? 'Era' : 'Эпоха',
+      value:
+        CATALOG_ERAS.find((item) => item.id === options.era)?.[
+          en ? 'en' : 'ru'
+        ] || options.era,
+    });
+  if (options.country !== 'all')
+    filters.push({
+      key: 'country',
+      label: en ? 'Country' : 'Страна',
+      value: options.country,
+    });
+  if (options.trailer !== 'all')
+    filters.push({
+      key: 'trailer',
+      label: en ? 'Trailer' : 'Трейлер',
+      value: en ? 'Available' : 'Есть трейлер',
+    });
   if (options.sort !== 'popular')
     filters.push({
       key: 'sort',
       label: en ? 'Sort' : 'Порядок',
       value:
-        options.sort === 'title' ? (en ? 'By title' : 'По названию') : options.sort === 'duration' ? (en ? 'Shorter features first' : 'Сначала короткий полный метр') : options.sort === 'rating'
+        options.sort === 'title'
           ? en
-            ? 'By rating'
-            : 'По рейтингу'
-          : options.sort === 'new'
+            ? 'By title'
+            : 'По названию'
+          : options.sort === 'duration'
             ? en
-              ? 'Newest first'
-              : 'Сначала новые'
-            : en
-              ? 'Oldest first'
-              : 'Сначала старые',
+              ? 'Shorter features first'
+              : 'Сначала короткий полный метр'
+            : options.sort === 'rating'
+              ? en
+                ? 'By rating'
+                : 'По рейтингу'
+              : options.sort === 'new'
+                ? en
+                  ? 'Newest first'
+                  : 'Сначала новые'
+                : en
+                  ? 'Oldest first'
+                  : 'Сначала старые',
     });
+  const group = useRef<HTMLDivElement>(null);
+  const focusAfterRemoval = useRef<number | null>(null);
+  const selectedKeys = filters.map((item) => item.key).join('|');
+  useEffect(() => {
+    const index = focusAfterRemoval.current;
+    if (index === null) return;
+    focusAfterRemoval.current = null;
+    const chips = group.current?.querySelectorAll<HTMLButtonElement>(
+      '.catalog-active-chips button',
+    );
+    const target = chips?.length
+      ? chips[Math.min(index, chips.length - 1)]
+      : document.getElementById('catalog-results');
+    target?.focus({ preventScroll: true });
+  }, [selectedKeys]);
   if (!filters.length) return null;
   return (
     <div
       className="catalog-active-filters"
+      ref={group}
       role="group"
       aria-label={en ? 'Active filters' : 'Выбранные фильтры'}
     >
@@ -445,13 +511,16 @@ export function CatalogActiveFilters({
         {en ? 'Selected' : 'Выбрано'} · {filters.length}
       </span>
       <div className="catalog-active-chips">
-        {filters.map((item) => (
+        {filters.map((item, index) => (
           <button
             key={item.key}
             type="button"
             title={item.value}
             aria-label={`${en ? 'Remove filter' : 'Снять фильтр'}: ${item.label} — ${item.value}`}
-            onClick={() => onRemove(item.key)}
+            onClick={() => {
+              focusAfterRemoval.current = index;
+              onRemove(item.key);
+            }}
           >
             <span>
               <small>{item.label}</small>
@@ -461,7 +530,14 @@ export function CatalogActiveFilters({
           </button>
         ))}
       </div>
-      <button type="button" className="catalog-reset-all" onClick={onReset}>
+      <button
+        type="button"
+        className="catalog-reset-all"
+        onClick={() => {
+          focusAfterRemoval.current = 0;
+          onReset();
+        }}
+      >
         {en ? 'Clear filters' : 'Сбросить фильтры'}
       </button>
     </div>

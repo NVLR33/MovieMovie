@@ -7,7 +7,7 @@ This pass continues the new homepage direction **inside two destinations**, not 
 The catalog is now a selection console beside a results canvas, rather than a stack of full-width filter strips:
 
 - Editorial introduction and a contrasting rankings destination.
-- Contextual **selection console**: query, moods, all precise filters, selected-filter chips and reset. This is not a restored permanent site-navigation sidebar. It becomes a compact stacked console at 900px and below.
+- Contextual **selection console**: query, moods and all precise filters. Selected-filter chips and reset now sit directly beside results (see `catalog-discovery.md`). This is not a restored permanent site-navigation sidebar. It becomes a compact stacked console at 900px and below.
 - Genre rail and format controls belong to the results canvas; their contextual counts and all existing intersection rules are unchanged.
 - A results deck groups the live count, visible sort selector, three persisted material views, a manual entry into the filtered selection and the actual grid.
 - The manual entry cycles through exactly the currently filtered/sorted result array. It resets when options change, disables cycling for a single result, disappears for empty results and never substitutes unrelated recommendations. Poster preview is disabled here. Ordinary title activation uses quick view; modified-click/new-tab navigation remains native.

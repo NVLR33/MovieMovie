@@ -224,3 +224,79 @@
   .movie-detail-page .detail-header-facts dl { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px 24px; }
   .movie-detail-page .detail-header-facts .detail-credit-cast { grid-column: span 2; }
 }
+
+/* Keep playback, manual diary state and personal lists distinct without a new hero. */
+.cinema-experience .movie-detail-page .detail-ticket .detail-actions {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.movie-detail-page .detail-viewing-actions,
+.movie-detail-page .detail-diary-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.movie-detail-page .detail-action-caption {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.movie-detail-page .detail-diary-actions {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.movie-detail-page .detail-action-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.cinema-experience .movie-detail-page .detail-ticket .detail-diary-actions > button,
+.cinema-experience .movie-detail-page .detail-ticket .detail-trailer-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.movie-detail-page .detail-library-caption {
+  margin-top: 14px;
+}
+.cinema-experience .movie-detail-page .detail-ticket .detail-library-actions {
+  margin-top: 8px;
+}
+.movie-detail-page .detail-ticket-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.movie-detail-page .detail-ticket-status svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.movie-detail-page .detail-rating-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-block: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.movie-detail-page .detail-rating-entry span { flex: 1; min-width: 0; }
+.movie-detail-page .detail-rating-entry svg { flex-shrink: 0; color: var(--accent); }
+.movie-detail-page .detail-rating-entry:hover { color: var(--accent); }
+.movie-detail-page .detail-rating-entry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}

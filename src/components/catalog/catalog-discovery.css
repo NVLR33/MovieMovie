@@ -84,7 +84,7 @@
     background 0.18s ease;
 }
 .catalog-genre-tile::before {
-  content: '';
+  content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -125,22 +125,22 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.catalog-genre-tile[aria-pressed='true'] {
+.catalog-genre-tile[aria-pressed="true"] {
   color: var(--text);
   border-color: var(--accent);
   background: var(--accent-glow);
 }
-.catalog-genre-tile[aria-pressed='true']::before {
+.catalog-genre-tile[aria-pressed="true"]::before {
   opacity: 1;
 }
-.catalog-genre-tile[aria-pressed='true'] .catalog-genre-icon {
+.catalog-genre-tile[aria-pressed="true"] .catalog-genre-icon {
   color: var(--accent);
 }
-.catalog-genre-tile[aria-pressed='true'] .catalog-genre-check {
+.catalog-genre-tile[aria-pressed="true"] .catalog-genre-check {
   color: var(--bg);
   background: var(--accent);
 }
-.catalog-genre-tile.is-empty:not([aria-pressed='true']) {
+.catalog-genre-tile.is-empty:not([aria-pressed="true"]) {
   color: var(--subtle);
 }
 .catalog-genre-count-note {
@@ -185,12 +185,12 @@
 .catalog-format-choices button svg {
   flex: none;
 }
-.catalog-format-choices button[aria-pressed='true'] {
+.catalog-format-choices button[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--text);
   background: var(--accent-glow);
 }
-.catalog-all-filters[aria-expanded='true'] {
+.catalog-all-filters[aria-expanded="true"] {
   color: var(--accent);
   border-color: var(--accent);
   background: var(--accent-glow);
@@ -251,12 +251,18 @@
   min-height: 46px;
   padding: 10px 12px;
   border: 1px solid var(--border-hi);
-  border-radius: 10px;
+  border-radius: 6px;
   color: var(--text);
   background: var(--surface2);
   font: inherit;
   font-size: 12px;
   text-overflow: ellipsis;
+}
+.catalog-filter-fields select[data-filter-active="true"],
+.catalog-sort select[data-filter-active="true"] {
+  border-color: var(--accent);
+  border-inline-start-width: 3px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
 }
 .catalog-active-filters {
   display: flex;
@@ -266,7 +272,7 @@
   padding: 16px;
   margin: 0 0 18px;
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: 8px;
   background: var(--surface);
   min-width: 0;
 }
@@ -288,12 +294,13 @@
   min-width: 0;
   min-height: 44px;
   border: 1px solid var(--border-hi);
-  border-radius: 9px;
-  background: var(--accent-glow);
+  border-radius: 5px;
+  background: var(--bg);
   padding: 7px 10px;
   font-size: 11px;
   color: var(--text);
   text-align: left;
+  justify-content: space-between;
 }
 .catalog-active-chips button > span {
   min-width: 0;
@@ -308,12 +315,21 @@
 .catalog-active-chips button svg {
   flex: none;
 }
+.catalog-active-chips button:hover {
+  border-color: var(--accent);
+}
 .catalog-reset-all {
   min-height: 44px;
-  color: var(--accent);
+  padding: 8px 12px;
+  border: 1px solid var(--border-hi);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--surface2);
   font-size: 11px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  font-weight: 600;
+}
+.catalog-reset-all:hover {
+  border-color: var(--accent);
 }
 .catalog-results-toolbar {
   display: flex;
@@ -435,8 +451,8 @@
     width: 100%;
     justify-content: space-between;
   }
-  .catalog-sort select {
-    width: min(210px, 75%);
+  .catalog-canvas .catalog-sort select {
+    width: 100%;
   }
   .catalog-active-filters {
     padding: 12px;
@@ -465,8 +481,8 @@
   }
 }
 @media (forced-colors: active) {
-  .catalog-genre-tile[aria-pressed='true'],
-  .catalog-format-choices button[aria-pressed='true'] {
+  .catalog-genre-tile[aria-pressed="true"],
+  .catalog-format-choices button[aria-pressed="true"] {
     outline: 2px solid Highlight;
     outline-offset: -4px;
   }
@@ -630,5 +646,21 @@
   }
   .catalog-category-tiles > button:hover {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .catalog-filter-fields select[data-filter-active="true"],
+  .catalog-sort select[data-filter-active="true"],
+  .catalog-all-filters[data-filter-active="true"] {
+    border-color: Highlight;
+  }
+  .catalog-filter-count {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .catalog-console .catalog-moods button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
   }
 }

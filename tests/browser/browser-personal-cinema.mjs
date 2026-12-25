@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { Client } from 'pg';
 import { assertMaterialCovers } from '../support/material-cover-contract.mjs';
+import { browserAudit, waitForAppReady } from '../support/browser-audit-support.mjs';
 const deps = createRequire(
   process.env.UI_TEST_DEPS
     ? resolve(process.env.UI_TEST_DEPS, 'package.json')
@@ -36,6 +37,7 @@ const ids = [],
   users = [],
   shots = '/tmp/mm-personal-screenshots';
 await mkdir(shots, { recursive: true });
+let audit;
 try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
@@ -122,6 +124,8 @@ try {
   const page = await context.newPage(),
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  audit = await browserAudit(page, 'personal-cinema');
+  audit.stage('shelf search and keyboard controls');
   const load = async (path) => {
     await page.goto(base + path);
     await page.waitForFunction(
@@ -155,16 +159,30 @@ try {
     name: 'Поиск в коллекции',
     exact: true,
   });
+  assert.equal(await query.getAttribute('id'), await page.locator('.personal-library-search-label').getAttribute('for'));
+  assert(await page.locator('.personal-library-search-label').isVisible());
+  assert.match(await page.locator('.personal-library-results [role="status"]').innerText(), /Найдено 4 из 4 на полке/);
   await query.fill('Гамма');
   await count(1);
   assert.match(
     await page.locator('.personal-evening h2').innerText(),
     /^Гамма/,
   );
+  assert.equal(await page.locator('.personal-library-filter-state').innerText(), 'Условий: 1');
+  const clearSearch = page.getByRole('button', { name: 'Очистить поиск в коллекции', exact: true });
+  await clearSearch.focus();
+  await page.keyboard.press('Enter');
+  await count(4);
+  assert(await query.evaluate(el => el === document.activeElement), 'Clear returns keyboard focus to search');
+  assert.equal(await page.locator('.personal-library-filter-state').innerText(), 'Без фильтров');
+  await query.fill('Гамма');
+  await count(1);
   await page
     .getByRole('combobox', { name: 'Формат коллекции', exact: true })
     .selectOption('Фильм');
   await count(0);
+  assert.equal(await page.locator('.personal-library-filter-state').innerText(), 'Условий: 2');
+  assert.equal(await page.getByRole('combobox', { name: 'Формат коллекции', exact: true }).getAttribute('data-active'), 'true');
   assert.equal(await page.locator('.personal-evening-cover').count(), 0);
   assert.equal(
     await page.locator('.personal-evening-empty a[href="/catalog"]').count(),
@@ -175,6 +193,15 @@ try {
     .getByRole('button', { name: 'Показать всю коллекцию', exact: true })
     .click();
   await count(4);
+  assert(await page.locator('.personal-library-desk').evaluate(el => el === document.activeElement), 'Empty-state reset retains a stable focus target');
+  const sortOrder = page.getByRole('combobox', { name: 'Порядок коллекции', exact: true });
+  await sortOrder.selectOption('title');
+  assert.equal(await page.locator('.personal-library-filter-state').innerText(), 'Без фильтров', 'Sort is not a matching condition');
+  const resetControls = page.locator('.personal-library-results').getByRole('button', { name: 'Сбросить фильтры', exact: true });
+  await resetControls.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await sortOrder.inputValue(), 'collection');
+  assert(await page.locator('.personal-library-desk').evaluate(el => el === document.activeElement), 'Sort-only reset does not strand focus');
   await page
     .getByRole('combobox', { name: 'Оценка в коллекции', exact: true })
     .selectOption('rated');
@@ -357,6 +384,12 @@ try {
         (t) => (document.documentElement.dataset.theme = t),
         theme,
       );
+      audit.stage(`composition ${theme} ${path}`);
+      if (path !== '/profile') {
+        await page.getByRole('textbox', { name: 'Поиск в коллекции', exact: true }).fill('Драма');
+        await page.getByRole('combobox', { name: 'Формат коллекции', exact: true }).selectOption('Фильм');
+        assert.equal(await page.locator('.personal-library-filter-state').innerText(), 'Условий: 2');
+      }
       for (const width of [320, 390, 600, 760, 800, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 1000 });
         await page.waitForTimeout(100);
@@ -406,6 +439,14 @@ try {
             9,
           );
         } else {
+          assert(await page.locator('.personal-library-tools').evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${theme}/${width} search tools overflow`);
+          const clearBox = await page.getByRole('button', { name: 'Очистить поиск в коллекции', exact: true }).boundingBox();
+          assert(clearBox.width >= 44 && clearBox.height >= 44, 'Clear is a full touch target');
+          const activeFormat = page.getByRole('combobox', { name: 'Формат коллекции', exact: true });
+          assert.equal(await activeFormat.evaluate(el => getComputedStyle(el).borderInlineStartWidth), '3px');
+          await page.getByRole('textbox', { name: 'Поиск в коллекции', exact: true }).focus();
+          assert.equal(await page.locator('.personal-library-query').evaluate(el => getComputedStyle(el).outlineWidth), '2px', 'Search focus surrounds the whole control');
+          assert.equal(await page.getByRole('textbox', { name: 'Поиск в коллекции', exact: true }).evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'No nested focus ring');
           for (const field of await page
             .locator('.personal-library-controls select')
             .all()) {
@@ -421,6 +462,7 @@ try {
           path === '/profile' ? '.profile-live-grid' : '.personal-library',
         );
         if (['dark', 'light'].includes(theme) && [390, 1440].includes(width)) {
+          if (path !== '/profile') await page.locator('.personal-library-tools').screenshot({ path: `${shots}/controls-${path.slice(1)}-${theme}-${width}.png` });
           await page.evaluate(() => scrollTo(0, 0));
           await page.screenshot({
             path: `${shots}/${path.slice(1)}-${theme}-${width}.png`,
@@ -475,7 +517,10 @@ try {
   const emptyPage = await peer.newPage();
   for (const path of ['/watchlist', '/favorites']) {
     await emptyPage.goto(base + path);
+    await waitForAppReady(emptyPage);
     await emptyPage.locator('.personal-library-desk .empty-state').waitFor();
+    assert((await emptyPage.locator('.personal-library-desk .empty-state p').innerText()).includes(path === '/watchlist' ? 'bookmark' : 'heart'));
+    assert.equal(await emptyPage.locator('.personal-library-filter-state').innerText(), 'No filters');
     assert.equal(
       await emptyPage.locator('.film-card,.personal-evening-cover').count(),
       0,
@@ -519,11 +564,15 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'PASS personal cinema: owned shelves/query/format/watch/my-rating/sorts/empty reset; filtered manual spotlight; quick-view state/focus and removed-trigger fallback; real ownership-safe removal + failed-action rollback; saved profile text/subspaces; five themes × eight widths × three pages; no automatic watches; all five owned cover skins; actual empty shelves/English; guest gates.',
+    'PASS personal cinema: visible search label, active condition count/select markers, keyboard clear/reset and sort-only reset, shelf-specific empty instructions; owned shelves/query/format/watch/my-rating/sorts/empty reset; filtered manual spotlight; quick-view state/focus and removed-trigger fallback; real ownership-safe removal + failed-action rollback; saved profile text/subspaces; five themes × eight widths × three pages; no automatic watches; all five owned cover skins; actual empty shelves/English; guest gates.',
   );
+  await audit.finish();
   await guest.close();
   await peer.close();
   await context.close();
+} catch (error) {
+  await audit?.finish(error);
+  throw error;
 } finally {
   for (const table of [
     'mg_bookmarks',

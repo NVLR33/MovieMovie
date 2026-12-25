@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { Client } from "pg";
+import { waitForAppReady } from "../support/browser-audit-support.mjs";
 const deps = createRequire(
   process.env.UI_TEST_DEPS
     ? resolve(process.env.UI_TEST_DEPS, "package.json")
@@ -79,6 +80,7 @@ try {
   await mkdir("/tmp/mm-detail-screenshots", { recursive: true });
   const open = async (id) => {
     await page.goto(`${base}/movie/${id}`);
+    await waitForAppReady(page);
     await page.locator(".detail-intro h1").waitFor();
     await page.locator(".detail-text-toggle").waitFor();
   };
@@ -155,6 +157,22 @@ try {
       assert.notEqual(c.bg, "rgba(0, 0, 0, 0)");
       assert.notEqual(c.border, "rgba(0, 0, 0, 0)");
     }
+
+    const viewing = page.getByRole('group', { name: 'Просмотр и трейлер', exact: true });
+    const diary = page.getByRole('group', { name: 'Отметка в дневнике', exact: true });
+    assert.equal(await viewing.count(), 1);
+    assert.equal(await diary.count(), 1);
+    const viewingBox = await viewing.boundingBox(), diaryBox = await diary.boundingBox();
+    assert(diaryBox.y >= viewingBox.y + viewingBox.height - 1, `manual mark follows viewing ${width}: ${JSON.stringify({ viewingBox, diaryBox })}`);
+    assert.equal(await diary.locator('.detail-watch-toggle').getAttribute('aria-pressed'), 'false');
+    assert((await diary.innerText()).includes('запуск видео не меняет дневник'));
+    const ratingEntry = page.locator('.detail-rating-entry');
+    assert.equal(await ratingEntry.getAttribute('href'), '#story-verdict');
+    await ratingEntry.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.id === 'story-verdict');
+    assert.equal(await page.locator('.impression-dialog[open]').count(), 0, 'Rating entry navigates, never opens an extra editor');
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     const mainWatch = page
       .locator(".detail-play-actions")
@@ -269,6 +287,8 @@ try {
   );
   await page.keyboard.press("Escape");
   await page.goto(`${base}/movie/${short}`);
+  await waitForAppReady(page);
+  assert.equal(await page.locator('.detail-viewing-actions').count(), 0, 'No empty viewing group without sources');
   await page.locator(".detail-intro h1").waitFor();
   assert.equal(await page.locator(".detail-text-toggle").count(), 0);
   await page.locator('.detail-comments-button').click();
@@ -418,6 +438,7 @@ try {
     );
   }
   await page.reload();
+  await waitForAppReady(page);
   await library
     .getByRole("button", { name: "В желаемом", exact: true })
     .waitFor();
@@ -429,6 +450,20 @@ try {
     2,
     "Collection states persist",
   );
+  assert.equal(await page.locator('.detail-ticket-status').getAttribute('data-state'), 'saved');
+  const watchedToggle = page.locator('.detail-watch-toggle');
+  for (const watched of [true, false]) {
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/action' && r.request().method() === 'POST');
+    await watchedToggle.focus();
+    await page.keyboard.press('Enter');
+    assert.equal((await response).status(), 200);
+    await page.waitForFunction(expected => document.querySelector('.detail-watch-toggle')?.getAttribute('aria-pressed') === String(expected), watched);
+    await page.reload();
+    await waitForAppReady(page);
+    await watchedToggle.waitFor();
+    assert.equal(await watchedToggle.getAttribute('aria-pressed'), String(watched), 'Manual diary state persists');
+    assert.equal(await page.locator('.detail-ticket-status').getAttribute('data-state'), watched ? 'watched' : 'unmarked');
+  }
   for (const theme of ["dark", "light"]) {
     await page.evaluate(
       (theme) => (document.documentElement.dataset.theme = theme),
@@ -496,16 +531,30 @@ try {
     [user.id, film],
   );
   await page.reload();
+  await waitForAppReady(page);
   await page.locator(".impression-histogram").waitFor();
+  assert.equal(await page.locator('.detail-rating-entry').innerText(), 'Моя оценка: 8 / 10');
   await page.locator(".manage-film").click();
   await page.locator(".material-editor-dialog[open]").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: integrated hero credits/cast disclosure and compact shared rating/discussion surface and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
+    "PASS: separated playback/manual diary groups, accessible persisted watched/unwatched state, rating section navigation; integrated hero credits/cast disclosure and compact shared rating/discussion surface and no sidebar gaps, colored persistent collection states and admin entry in two themes, material layout 8 widths, full adaptive title, real three-line synopsis/reveal, four visible tags/reveal, removed header actions, comment draft/focus, compact seasons modal/keyboard/deep-link/guest auth.",
   );
+} catch (error) {
+  console.error(error);
+  const page = browser.contexts()[0]?.pages()[0];
+  if (page && !page.isClosed()) {
+    try {
+      await page.screenshot({ path: '/tmp/mm-detail-screenshots/action-failure.png', fullPage: true });
+      await writeFile('/tmp/mm-detail-screenshots/action-failure.html', await page.content());
+    } catch (diagnosticError) {
+      console.error('Could not collect detail diagnostics:', diagnosticError.message);
+    }
+  }
+  throw error;
 } finally {
   if (ids.length) {
-    for (const table of ["mg_ratings", "mg_bookmarks", "mg_favorites"])
+    for (const table of ["mg_ratings", "mg_bookmarks", "mg_favorites", "mg_watches"])
       await db.query(`delete from ${table} where movie_id=any($1::int[])`, [
         ids,
       ]);

@@ -215,6 +215,7 @@ export function CatalogLensFields({
         <span>{en ? 'Feature runtime' : 'Длительность фильма'}</span>
         <select
           aria-label={en ? 'Feature runtime' : 'Длительность фильма'}
+          data-filter-active={options.runtime !== 'all'}
           value={options.runtime}
           onChange={(event) =>
             onChange({
@@ -238,6 +239,7 @@ export function CatalogLensFields({
         <span>{en ? 'Cinema era' : 'Эпоха кино'}</span>
         <select
           aria-label={en ? 'Cinema era' : 'Эпоха кино'}
+          data-filter-active={options.era !== 'all'}
           value={options.era}
           onChange={(event) =>
             onChange({ era: event.target.value as CatalogOptions['era'] })
@@ -254,6 +256,7 @@ export function CatalogLensFields({
         <span>{en ? 'Production country' : 'Страна производства'}</span>
         <select
           aria-label={en ? 'Production country' : 'Страна производства'}
+          data-filter-active={options.country !== 'all'}
           value={options.country}
           onChange={(event) => onChange({ country: event.target.value })}
         >
@@ -267,6 +270,7 @@ export function CatalogLensFields({
         <span>{en ? 'Preview' : 'Знакомство с фильмом'}</span>
         <select
           aria-label={en ? 'Trailer availability' : 'Наличие трейлера'}
+          data-filter-active={options.trailer !== 'all'}
           value={options.trailer}
           onChange={(event) =>
             onChange({

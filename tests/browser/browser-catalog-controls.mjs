@@ -73,6 +73,11 @@ try {
       json: { ...snapshot, user: { ...snapshot.user, xp: 12655 }, films },
     }),
   );
+  // The app refreshes films from pulse as well as data. Both endpoints must
+  // describe the same isolated pool, or a timed refresh replaces these IDs.
+  await context.route('**/api/pulse*', route => route.fulfill({
+    json: { films, weeklyLeaders: snapshot.weeklyLeaders, weeklyPulse: snapshot.weeklyPulse },
+  }));
   const page = await context.newPage(),
     errors = [],
     writes = [];
@@ -217,6 +222,7 @@ try {
       animations: 'disabled',
     });
   }
+  audit.stage('changed-selection spin/collapse');
   // A changed filter unmounts the old draw instead of keeping an ineligible result.
   await query.fill('CONTROL_OTHER');
   await page.locator('.catalog-roulette').waitFor({ state: 'detached' });
