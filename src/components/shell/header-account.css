@@ -30,7 +30,7 @@
   max-width: calc(100vw - 24px);
   max-height: min(760px, calc(100dvh - var(--account-top, 80px) - 12px));
   border: 1px solid var(--border-hi);
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 24px 80px #0007;
@@ -44,7 +44,7 @@
   background: #02040a55;
 }
 .header-account-dialog.user-pop {
-  width: min(350px, calc(100vw - 24px));
+  width: min(376px, calc(100vw - 24px));
 }
 .account-panel-heading {
   display: flex;
@@ -55,6 +55,7 @@
   border-bottom: 1px solid var(--border);
   flex: none;
   background: var(--surface);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .account-panel-heading h2 {
   font-size: 16px;
@@ -377,68 +378,94 @@
   white-space: nowrap;
 }
 .account-progression {
-  margin: 18px 0;
-  padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 18px 0 20px;
+  padding: 14px 0;
+  border-block: 1px solid var(--border);
 }
-.account-progression > div {
+.account-level-number {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  border: 1px solid var(--border-hi);
+  border-radius: 6px;
+  background: var(--surface2);
+  font-size: 22px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.account-level-copy {
+  min-width: 0;
+}
+.account-level-label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  font-size: 10px;
+  gap: 8px;
+  font-size: 12px;
 }
-.account-progression b {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.account-level-label span {
   color: var(--accent);
-}
-.account-progression span {
-  color: var(--muted);
-  font-size: 9px;
+  font-variant-numeric: tabular-nums;
 }
 .account-progression progress {
   display: block;
   width: 100%;
-  height: 5px;
-  margin: 10px 0 8px;
+  height: 4px;
+  margin: 9px 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 2px;
   appearance: none;
   background: var(--surface3);
   overflow: hidden;
 }
 .account-progression progress::-webkit-progress-bar {
   background: var(--surface3);
-  border-radius: 8px;
 }
 .account-progression progress::-webkit-progress-value {
   background: var(--accent);
-  border-radius: 8px;
 }
 .account-progression progress::-moz-progress-bar {
   background: var(--accent);
-  border-radius: 8px;
 }
 .account-progression small {
-  font-size: 9px;
+  display: block;
+  font-size: 10px;
+  line-height: 1.6;
   color: var(--muted);
 }
 .account-links {
   display: grid;
-  gap: 3px;
+  gap: 16px;
 }
+.account-link-group h3 {
+  margin: 0 0 8px;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+.account-link-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+.account-link-items > :is(a, button) {
+  grid-column: 1 / -1;
+}
+
 .account-links :is(a, button) {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 42px;
   padding: 10px;
-  border-radius: 10px;
-  font-size: 11px;
+  border-radius: 6px;
+  font-size: 12px;
   color: var(--text);
 }
 .account-links :is(a, button) > svg:first-child {
@@ -464,6 +491,51 @@
 }
 .account-links :is(a, button):hover > svg:first-child {
   color: var(--accent);
+}
+/* Only the two personal shelves receive category colour. Text labels remain primary. */
+.account-links a[data-shelf] {
+  grid-column: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 6px;
+  padding: 13px 12px;
+  border: 1px solid color-mix(in srgb, var(--shelf-ink) 28%, var(--border));
+  background: color-mix(in srgb, var(--shelf-ink) 6%, var(--bg));
+  border-radius: 8px;
+}
+.account-links a[data-shelf="saved"] {
+  --shelf-ink: #b7a4ef;
+}
+.account-links a[data-shelf="favorites"] {
+  --shelf-ink: #ec91b3;
+}
+:root[data-theme="light"] .account-links a[data-shelf="saved"] {
+  --shelf-ink: #6845ad;
+}
+:root[data-theme="light"] .account-links a[data-shelf="favorites"] {
+  --shelf-ink: #ad345e;
+}
+.account-links a[data-shelf] > svg:first-child {
+  color: var(--shelf-ink);
+  grid-column: 1;
+  grid-row: 1;
+}
+.account-links a[data-shelf] > b {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+.account-links a[data-shelf] > span {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.account-links a[data-shelf]:hover {
+  border-color: var(--shelf-ink);
+  color: var(--text);
+  background: color-mix(in srgb, var(--shelf-ink) 12%, var(--bg));
 }
 .account-logout {
   margin-top: 12px;
@@ -511,7 +583,7 @@
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
-    border-radius: 22px;
+    border-radius: 14px;
   }
   .header-account-dialog::backdrop {
     background: #02040aaa;
@@ -547,4 +619,16 @@
 .header-account-dialog .account-links button {
   width: 100%;
   color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .account-links a[data-shelf] {
+    border-color: ButtonText;
+  }
+  .account-links a[data-shelf] > svg:first-child {
+    color: LinkText;
+  }
+  .account-progression progress {
+    forced-color-adjust: auto;
+  }
 }

@@ -525,6 +525,7 @@ export default function Profile({
                 </button>
                 <button
                   className="cover-edit"
+                  data-primary="true"
                   onClick={() => {
                     if (editing) setEditing(false);
                     else setStudioOpen(true);
@@ -549,13 +550,13 @@ export default function Profile({
 
       <nav className="profile-section-tabs" aria-label="Разделы профиля">
         {[
-          ['security', 'Способы входа', Shield],
-          ['birthday', 'День рождения', Gift],
           ['diary', 'Кинодневник', BookOpen],
-          ['pet', 'Кинопитомец и попкорн', Sparkles],
+          ['collection', 'Коллекция', Gem],
           ['card', 'Киновизитка', Clapperboard],
           ['titles', 'Титулы', Crown],
-          ['collection', 'Коллекция', Gem],
+          ['pet', 'Кинопитомец и попкорн', Sparkles],
+          ['birthday', 'День рождения', Gift],
+          ['security', 'Способы входа', Shield],
         ].map(([id, label, Icon]) => {
           const TabIcon = Icon as typeof BookOpen;
           return (
@@ -563,6 +564,7 @@ export default function Profile({
               key={String(id)}
               type="button"
               aria-pressed={profileSection === id}
+              data-utility={id === 'security' || id === 'birthday' ? 'true' : undefined}
               onClick={() => setProfileSection(String(id))}
             >
               <TabIcon size={17} />

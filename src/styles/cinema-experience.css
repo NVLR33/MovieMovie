@@ -48,12 +48,10 @@
   margin: 12px 24px 0;
   top: 12px;
   border: 1px solid var(--border-hi);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--sidebar) 88%, transparent);
-  box-shadow:
-    inset 0 1px 0 #ffffff08,
-    0 12px 36px #00000014;
-  backdrop-filter: blur(22px) saturate(130%);
+  border-radius: 12px;
+  background: var(--sidebar);
+  box-shadow: 0 8px 24px #00000010;
+  backdrop-filter: none;
 }
 .cinema-nav {
   grid-column: 1;
@@ -77,8 +75,8 @@
   gap: 3px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 30px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border-radius: 8px;
+  background: var(--bg);
 }
 .cinema-spaces a {
   display: flex;
@@ -87,8 +85,9 @@
   gap: 7px;
   padding: 10px 13px;
   white-space: nowrap;
-  border-radius: 24px;
-  font-size: 11px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
   min-height: 38px;
   transition:
@@ -99,9 +98,9 @@
   display: none;
 }
 .cinema-spaces a[data-active="true"] {
-  color: var(--text);
-  background: var(--surface3);
-  box-shadow: inset 0 1px 0 var(--border-hi);
+  color: var(--accent);
+  background: var(--accent-glow);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .cinema-spaces a:hover {
   color: var(--text);
@@ -132,7 +131,7 @@
   min-width: 0;
   height: 40px;
   min-height: 40px;
-  border-radius: 30px;
+  border-radius: 8px;
 }
 .cinema-experience .topbar > .top-actions {
   grid-column: 3;
@@ -140,7 +139,7 @@
   gap: 9px;
 }
 .cinema-experience .top-search input {
-  font-size: 11px;
+  font-size: 12px;
 }
 .cinema-subnav {
   grid-column: 1/-1;
@@ -156,13 +155,14 @@
   padding: 3px 0;
 }
 .cinema-subnav a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   gap: 6px;
-  min-height: 26px;
+  min-height: 32px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
   border-radius: 4px;
 }
@@ -170,12 +170,12 @@
 .cinema-subnav a[aria-current="page"] {
   color: var(--accent);
 }
-.cinema-subnav a[aria-current="page"]::before {
+.cinema-subnav a[aria-current="page"]::after {
   content: "";
-  width: 4px;
-  height: 4px;
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
   background: var(--accent);
-  border-radius: 50%;
 }
 .cinema-subnav small {
   color: var(--accent);

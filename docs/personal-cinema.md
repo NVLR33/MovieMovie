@@ -47,3 +47,17 @@ All DB-backed validation uses the disposable marker-guarded local database. No n
 - `git diff --check`: clean. These are local results, not a claim of new green GitHub checks or deployment.
 
 The public-profile fixture now uses a unique long username per run, including its friends-page lookup, so repeated isolated runs cannot collide with leftover audit users.
+
+## Restrained visual follow-up
+
+The existing composition and personal cover choices remain. The diary now comes
+first in profile subnavigation, followed by collection/identity features; birthday
+and sign-in settings come last, with unchanged deep links. The customization
+button is the primary cover action. Stronger name typography, a visible active
+section underline and neutral, simply rounded diary tiles replace the all-widget
+tint/angle treatment. Tile shape spans, order, hidden settings, content, cover
+skins and all customization functionality are unchanged.
+
+The personal suite passes its five-theme/eight-width/three-route matrix; live tile
+configuration and appearance studio regressions also pass on the isolated local
+production build. See [visual-design-system.md](visual-design-system.md) for scope.

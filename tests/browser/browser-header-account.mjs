@@ -4,6 +4,10 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { Client } from "pg";
+import {
+  browserAudit,
+  waitForAppReady,
+} from "../support/browser-audit-support.mjs";
 const deps = createRequire(
   process.env.UI_TEST_DEPS
     ? resolve(process.env.UI_TEST_DEPS, "package.json")
@@ -32,6 +36,7 @@ const browser = await pw.launch({
   headless: true,
 });
 const noticeIds = [];
+let audit;
 try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
@@ -39,6 +44,11 @@ try {
     }),
     page = await context.newPage(),
     errors = [];
+  audit = await browserAudit(page, "strict-header");
+  await context.addInitScript(() => {
+    localStorage.setItem("mg_season_mode", "off");
+    localStorage.setItem("mg_ambient_canvas", "false");
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   const signup = await context.request.post(base + "/api/auth", {
     data: {
@@ -98,6 +108,7 @@ try {
     await panel.waitFor();
   };
   const openMenu = async () => {
+    await waitForAppReady(page);
     await page.locator(".user-trigger").click();
     await menu.waitFor();
   };
@@ -379,6 +390,30 @@ try {
     true,
   );
   await openMenu();
+  assert.deepEqual(
+    await menu.locator(".account-link-group h3").allTextContents(),
+    ["Твоё кино", "Вместе", "Управление"],
+  );
+  assert.equal(await menu.locator("a[data-shelf]").count(), 2);
+  assert.equal(
+    await menu.locator('a[data-shelf="saved"]').getAttribute("href"),
+    "/watchlist",
+  );
+  assert.equal(
+    await menu.locator('a[data-shelf="favorites"]').getAttribute("href"),
+    "/favorites",
+  );
+  const xp = (await db.query("select xp from mg_users where id=$1", [user.id]))
+    .rows[0].xp;
+  assert.equal(await menu.locator("progress").getAttribute("max"), "500");
+  assert.equal(
+    Number(await menu.locator("progress").getAttribute("value")),
+    xp % 500,
+  );
+  assert.equal(
+    await menu.locator(".account-level-number").innerText(),
+    String(Math.floor(xp / 500) + 1),
+  );
   assert.equal(
     await menu
       .getByRole("link", { name: "Центр управления", exact: true })
@@ -407,7 +442,7 @@ try {
     .getByRole("link", { name: "Центр управления", exact: true })
     .waitFor();
   await mkdir("/tmp/mm-account-screenshots", { recursive: true });
-  for (const theme of ["dark", "light"]) {
+  for (const theme of ["dark", "light", "pink", "purple", "yellow"]) {
     await page.evaluate(
       (theme) => (document.documentElement.dataset.theme = theme),
       theme,
@@ -440,7 +475,32 @@ try {
         }),
         `account geometry ${theme} ${width}`,
       );
-      if (width !== 320)
+      assert(
+        await menu
+          .locator(".account-link-items")
+          .evaluateAll((items) =>
+            items.every((group) => group.scrollWidth <= group.clientWidth + 1),
+          ),
+        `group contents fit ${theme}/${width}`,
+      );
+      assert(
+        await menu
+          .locator(".account-links a, .account-links button")
+          .evaluateAll((items) =>
+            items.every((el) => el.getBoundingClientRect().height >= 42),
+          ),
+        "readable navigation targets",
+      );
+      const saved = await menu.locator('a[data-shelf="saved"]').boundingBox(),
+        favorite = await menu
+          .locator('a[data-shelf="favorites"]')
+          .boundingBox();
+      assert(
+        saved.x + saved.width <= favorite.x &&
+          Math.abs(saved.y - favorite.y) < 2,
+        "shelf shortcuts share one row",
+      );
+      if (width !== 320 && ["dark", "light"].includes(theme))
         await menu.screenshot({
           path: `/tmp/mm-account-screenshots/account-${theme}-${width}.png`,
         });
@@ -482,9 +542,13 @@ try {
   await page.locator(".auth-modal").waitFor();
   assert.equal(await page.locator(".header-account-dialog").count(), 0);
   assert.deepEqual(errors, []);
+  await audit.finish();
   console.log(
-    "PASS: actual ownership-scoped notification actions, no automatic read, individual/read-all/unread, confirmed clear/cancel/Escape/failure/retry, search/filter/load-more, safe navigation and failures, top-layer geometry/focus across 8 widths/two themes, profile counts/roles/settings/links, failed/successful logout and guest auth. Isolated DB only.",
+    "PASS: actual ownership-scoped notification actions, no automatic read, individual/read-all/unread, confirmed clear/cancel/Escape/failure/retry, search/filter/load-more, safe navigation and failures, notification geometry/focus across 8 widths/two themes, grouped account navigation and shelf shortcuts across five themes, real XP/max/level, profile counts/roles/settings/links, failed/successful logout and guest auth. Isolated DB only.",
   );
+} catch (error) {
+  await audit?.finish(error);
+  throw error;
 } finally {
   if (noticeIds.length)
     await db.query("delete from mg_notifications where id=any($1::int[])", [
