@@ -13,14 +13,10 @@ import {
 import {
   ArrowRight,
   Bookmark,
-  CheckCircle2,
-  ExternalLink,
   Eye,
   Heart,
   MessageCircle,
-  MonitorPlay,
   Pencil,
-  Play,
   Share2,
   Star,
 } from 'lucide-react';
@@ -30,7 +26,7 @@ import type { CriteriaScores } from '@/lib/movie-impressions';
 import { formatFilmRating } from '@/lib/rating-display';
 import { formatNumber as fmt } from '@/lib/format-number';
 import { isSeries } from '@/lib/series';
-import { materialTone, trailerSource } from '@/lib/trailers';
+import { materialTone } from '@/lib/trailers';
 import IssueReportButton from '../admin/issue-report-button';
 import { MobileMovieActions } from '../shell/mobile-experience';
 import SectionTitle from '../shared/section-title';
@@ -39,7 +35,7 @@ import { MagneticButton, MovieContextBar } from '../shared/cinema-interactions';
 import FilmGrid from './film-grid';
 import MaterialCover from './material-cover';
 import { DetailDescription, DetailTags, detailTitleStyle } from './material-detail-parts';
-import MaterialPlayer from './material-player';
+import MaterialActionGroups, { DetailDiaryStatus } from './material-action-groups';
 import MovieComments from './movie-comments';
 import MovieImpressions, { type MovieImpressionsHandle } from './movie-impressions';
 import SeriesPanel from './series-panel';
@@ -190,7 +186,7 @@ function MovieDetailContent({
         <button className="back-link" onClick={() => go('/catalog')}>
           ← Назад в каталог
         </button>
-        <span className="detail-edition-label">Фильм · впечатления · обсуждение</span>
+        <span className="detail-edition-label">{film.category} · впечатления · обсуждение</span>
       </div>
 
       <div
@@ -251,12 +247,10 @@ function MovieDetailContent({
           <DetailTags genre={film.genre || ''} studio={film.studio || ''} go={go} />
         </div>
         <TitleHeaderFacts film={film} go={go} />
-        <aside className="detail-ticket" aria-label="Твоё место в этой истории">
+        <aside className="detail-ticket" aria-label="Просмотр и дневник зрителя">
           <div className="detail-ticket-heading">
-            <span className="eyebrow">ТВОЁ МЕСТО В ИСТОРИИ</span>
-            <span className="detail-ticket-status">
-              {isWatched ? 'Уже в твоей истории' : saved ? 'В планах на вечер' : 'Новая глава'}
-            </span>
+            <span className="eyebrow">ДНЕВНИК ЗРИТЕЛЯ</span>
+            <DetailDiaryStatus watched={isWatched} saved={saved} />
           </div>
           <div className="detail-rating">
             <div className="detail-community-rating">
@@ -285,46 +279,23 @@ function MovieDetailContent({
             </div>
           </div>
 
-          <div className="detail-actions">
-            {(film.playbackUrl || film.watchUrl) && (
-              <div className="detail-play-actions">
-                <MaterialPlayer url={film.playbackUrl} title={film.title} />
-                {film.watchUrl && (
-                  <a
-                    className="watch-external"
-                    href={film.watchUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <MonitorPlay size={17} /> Где посмотреть ещё <ExternalLink size={15} />
-                  </a>
-                )}
-              </div>
-            )}
-            {trailerSource(film.trailerUrl) && (
-              <button className="outline-btn" onClick={() => setTrailerOpen(true)}>
-                <Play size={16} />
-                Трейлер
-              </button>
-            )}
-            <button
-              className={`outline-btn detail-watch-toggle ${isWatched ? 'watched-done' : ''}`}
-              onClick={() =>
-                requireAuth(() =>
-                  action(
-                    {
-                      action: isWatched ? 'unwatch' : 'watch',
-                      movieId: film.id,
-                    },
-                    isWatched ? 'Просмотр убран' : 'Просмотр добавлен',
-                  ),
-                )
-              }
-            >
-              <CheckCircle2 size={17} />
-              {isWatched ? 'Просмотрено' : 'Я посмотрел'}
-            </button>
-          </div>
+          <MaterialActionGroups
+            title={film.title}
+            playbackUrl={film.playbackUrl}
+            watchUrl={film.watchUrl}
+            trailerUrl={film.trailerUrl}
+            watched={isWatched}
+            onTrailer={() => setTrailerOpen(true)}
+            onWatched={() =>
+              requireAuth(() =>
+                action(
+                  { action: isWatched ? 'unwatch' : 'watch', movieId: film.id },
+                  isWatched ? 'Просмотр убран' : 'Просмотр добавлен',
+                ),
+              )
+            }
+          />
+          <span className="detail-action-caption detail-library-caption" aria-hidden="true">Личные списки</span>
           <div className="detail-library-actions" role="group" aria-label="Личная коллекция">
             <MagneticButton
               active={saved}
@@ -364,6 +335,11 @@ function MovieDetailContent({
               <Share2 size={18} />
             </button>
           </div>
+          <a className="detail-rating-entry" href="#story-verdict">
+            <Star size={16} aria-hidden="true" />
+            <span>{myRating ? `Моя оценка: ${myRating} / 10` : 'Оценить и поделиться впечатлением'}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
         </aside>
         <div className="detail-hero-footer">
           <IssueReportButton
