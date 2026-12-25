@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { trapDialogFocus } from '@/lib/dialog-focus';
 import { Bookmark, Star, X } from 'lucide-react';
 
 const canMove = () => window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches;
@@ -45,7 +46,7 @@ export function ReviewDrawer({ open, close, children }: { open: boolean; close: 
     return () => { element?.close(); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, [open]);
   if (!open) return null;
-  return createPortal(<dialog ref={dialog} className="review-drawer" aria-labelledby="review-drawer-title" onCancel={event => { event.preventDefault(); close(); }} onClick={event => {
+  return createPortal(<dialog ref={dialog} className="review-drawer" onKeyDown={trapDialogFocus} aria-labelledby="review-drawer-title" onCancel={event => { event.preventDefault(); close(); }} onClick={event => {
     if (event.target !== event.currentTarget) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
@@ -55,7 +56,7 @@ export function ReviewDrawer({ open, close, children }: { open: boolean; close: 
   </dialog>, document.body);
 }
 
-export function MovieContextBar({ anchor, title, rating, saved, bookmark }: { anchor: RefObject<HTMLDivElement | null>; title: string; rating: string; saved: boolean; bookmark: () => void }) {
+export function MovieContextBar({ anchor, title, rating, saved, savedPending = false, bookmark }: { anchor: RefObject<HTMLDivElement | null>; title: string; rating: string; saved: boolean; savedPending?: boolean; bookmark: () => void }) {
   const [visible, setVisible] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -78,7 +79,7 @@ export function MovieContextBar({ anchor, title, rating, saved, bookmark }: { an
     return () => { observer.disconnect(); resize.disconnect(); };
   }, [anchor]);
   if (!slot || !visible) return null;
-  return createPortal(<div className="movie-context-bar"><strong title={title}>{title}</strong><span><Star size={13} />{rating}</span><MagneticButton active={saved} kind="bookmark" className="outline-btn small" onClick={bookmark}><Bookmark size={15} fill={saved ? 'currentColor' : 'none'} /><span>{saved ? 'В списке' : 'Буду смотреть'}</span></MagneticButton></div>, slot);
+  return createPortal(<div className="movie-context-bar"><strong title={title}>{title}</strong><span><Star size={13} />{rating}</span><MagneticButton active={saved} kind="bookmark" className="outline-btn small" disabled={savedPending} aria-busy={savedPending} onClick={bookmark}><Bookmark size={15} fill={saved ? 'currentColor' : 'none'} /><span>{saved ? 'В списке' : 'Буду смотреть'}</span></MagneticButton></div>, slot);
 }
 
 export function RatingCelebration({ sequence }: { sequence: number }) {

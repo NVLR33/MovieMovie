@@ -8,7 +8,7 @@ import { connectCardSpotlight } from '@/lib/card-spotlight';
 import { materialTone } from '@/lib/trailers';
 import MaterialCover from './material-cover';
 import { useMaterialView } from './material-view';
-import { useFavoriteIds, useWatchedIds } from '../shared/collection-context';
+import { useCollectionAction, useFavoriteIds, useWatchedIds } from '../shared/collection-context';
 
 export function FilmCard({
   film,
@@ -31,6 +31,7 @@ export function FilmCard({
 
   const { ids: favoriteIds, toggle: toggleFavorite } = useFavoriteIds();
   const isFavorite = favoriteIds.has(film.id);
+  const favoriteAction = useCollectionAction(film.id, 'favorite');
 
   return (
     <div
@@ -60,6 +61,8 @@ export function FilmCard({
             type="button"
             className={`card-favorite-btn ${isFavorite ? 'is-favorite' : ''}`}
             aria-pressed={isFavorite}
+            disabled={favoriteAction.pending}
+            aria-busy={favoriteAction.pending}
             title={isFavorite ? 'Убрать из любимого' : 'Добавить в любимое'}
             aria-label={isFavorite ? 'Убрать из любимого' : 'Добавить в любимое'}
             onClick={(e) => {

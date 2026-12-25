@@ -1,6 +1,7 @@
 import '@/components/profile/telegram-assistant.css';
 import { analyticsSiteOrigin } from '@/lib/analytics';
 import SiteAnalytics from '@/components/analytics/site-analytics';
+import { MovieSessionProvider } from '@/components/app/movie-session';
 import type { Metadata, Viewport } from 'next';
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, DEFAULT_SITE_URL } from '@/lib/brand';
 import type { ReactNode } from 'react';
@@ -53,6 +54,7 @@ import '../components/shell/guest-welcome.css';
 import '../components/catalog/catalog-explorer.css';
 import '../styles/cinema-finishing.css';
 import '../components/movie/title-header-facts.css';
+import '../components/movie/movie-comments.css';
 import '../components/pet/pet-companion.css';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
@@ -98,7 +100,7 @@ export default function RootLayout({
   return (
     <html lang="ru">
       <body>
-        {children}
+        <MovieSessionProvider>{children}</MovieSessionProvider>
         <SiteAnalytics siteOrigin={analyticsSiteOrigin(process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL) || DEFAULT_SITE_URL} />
       </body>
     </html>

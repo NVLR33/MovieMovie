@@ -7,6 +7,7 @@ import type { Comment } from '../../src/components/app/app-types';
 import MovieComments, { CommentRow } from '../../src/components/movie/movie-comments';
 import Avatar from '../../src/components/shared/avatar';
 import { formatNumber } from '../../src/lib/format-number';
+import { createCommentEditState } from '../../src/lib/comment-edit';
 
 const comment: Comment = {
   id: 10,
@@ -19,7 +20,6 @@ const comment: Comment = {
   author: { id: 1, username: 'Зритель', avatar: null, role: 'visitor' },
 };
 const noop = () => {};
-const action = async () => true;
 const row = (
   currentUser: Parameters<typeof CommentRow>[0]['currentUser'],
   overrides: Partial<Comment> = {},
@@ -27,8 +27,9 @@ const row = (
   renderToStaticMarkup(
     createElement(CommentRow, {
       c: { ...comment, ...overrides },
+      editor: { state: createCommentEditState({ ...comment, ...overrides }), begin: noop, change: noop, save: async () => {}, cancel: noop },
       currentUser,
-      action,
+      mutations: { state: { pending: null, error: '' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false },
       react: noop,
       reply: noop,
     }),
@@ -43,6 +44,22 @@ test('guest and unrelated viewers cannot see edit, delete or moderation controls
   }
 });
 
+test('an open editor from another identity cannot reveal a spoiler draft', () => {
+  for (const viewer of [null, { id: 2, role: 'visitor' }, { id: 2, role: 'admin' }]) {
+    const html = renderToStaticMarkup(createElement(CommentRow, {
+      c: { ...comment, spoiler: true },
+      currentUser: viewer,
+      editor: {
+        state: { ...createCommentEditState({ body: 'Приватные несохранённые правки' }), open: true },
+        begin: noop, change: noop, cancel: noop, save: async () => {},
+      },
+      mutations: { state: { pending: null, error: '' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false }, react: noop, reply: noop,
+    }));
+    assert.doesNotMatch(html, /Приватные несохранённые правки|Редактировать отзыв/);
+    assert.match(html, /В отзыве есть спойлер/);
+  }
+});
+
 test('comment owners can edit/delete while moderators can moderate without impersonating the author', () => {
   const own = row({ id: 1, role: 'visitor' });
   assert.match(own, /Изменить/);
@@ -54,6 +71,31 @@ test('comment owners can edit/delete while moderators can moderate without imper
     assert.match(moderated, /Отметить спойлер/);
     assert.doesNotMatch(moderated, />Изменить</);
   }
+});
+
+test('pending removal is named, busy and disables competing row actions', () => {
+  const html = renderToStaticMarkup(createElement(CommentRow, {
+    c: comment, currentUser: { id: 1, role: 'visitor' },
+    editor: { state: createCommentEditState(comment), begin: noop, change: noop, cancel: noop, save: async () => {} },
+    mutations: { state: { pending: 'delete', error: '' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false },
+    react: noop, reply: noop,
+  }));
+  assert.match(html, /aria-busy="true"/);
+  assert.match(html, /Удаляем…/);
+  assert.match(html, /Удаляем комментарий вместе с ответами/);
+  assert.equal((html.match(/disabled=""/g) || []).length, 4);
+});
+
+test('row-local mutation errors are escaped and announced without hiding a visible comment', () => {
+  const html = renderToStaticMarkup(createElement(CommentRow, {
+    c: comment, currentUser: { id: 2, role: 'moderator' },
+    editor: { state: createCommentEditState(comment), begin: noop, change: noop, cancel: noop, save: async () => {} },
+    mutations: { state: { pending: null, error: '<script>bad()</script>' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false },
+    react: noop, reply: noop,
+  }));
+  assert.match(html, /role="alert">&lt;script&gt;/);
+  assert.match(html, /История о выборе/);
+  assert.doesNotMatch(html, /<script>|disabled=""/);
 });
 
 test('spoiler bodies stay out of the initial HTML even for the author and moderator', () => {

@@ -19,6 +19,7 @@ import { formatFilmRating } from '@/lib/rating-display';
 import { trailerSource } from '@/lib/trailers';
 import MaterialCover from './material-cover';
 import QuickCollectionActions from './quick-collection-actions';
+import { useCollectionAction } from '../shared/collection-context';
 
 const MARKER = 'moviemovieQuickView';
 const locationKey = () => location.pathname + location.search;
@@ -125,8 +126,11 @@ export default function MovieQuickView({
     title = useId(),
     destinationHelp = useId();
   const [trailer, setTrailer] = useState(false),
-    [busy, setBusy] = useState(false),
+    [localBusy, setBusy] = useState(false),
     [error, setError] = useState('');
+  const bookmarkAction = useCollectionAction(film?.id ?? 0, 'bookmark');
+  const favoriteAction = useCollectionAction(film?.id ?? 0, 'favorite');
+  const busy = localBusy || bookmarkAction.pending || favoriteAction.pending;
   const pending = useRef(false),
     alive = useRef(true);
   const [expandedGenres, setExpandedGenres] = useState(false);
@@ -151,7 +155,7 @@ export default function MovieQuickView({
     if (error) errorBox.current?.focus();
   }, [error]);
   const mutate = async (kind: 'bookmark' | 'favorite') => {
-    if (pending.current || !film) return;
+    if (pending.current || busy || !film) return;
     if (!signedIn) {
       auth();
       return;

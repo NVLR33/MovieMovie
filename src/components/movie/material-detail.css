@@ -863,3 +863,10 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Shared personal actions: feedback is independent of the optimistic pressed state. */
+.movie-detail-page .detail-action-feedback { color: var(--muted); font-size: 11px; line-height: 1.6; }
+.movie-detail-page .detail-action-feedback p:empty { display: none; }
+.movie-detail-page .detail-action-feedback p { margin: 8px 0 0; }
+.movie-detail-page .detail-action-feedback [role=alert] { padding: 10px; border-inline-start: 3px solid var(--accent); background: var(--surface); color: var(--text); }
+.movie-detail-page :is(.detail-watch-toggle, .detail-library-actions button):disabled { opacity: .65; cursor: wait; }

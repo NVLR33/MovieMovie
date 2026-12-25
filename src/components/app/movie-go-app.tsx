@@ -19,7 +19,9 @@ import { trackAnalyticsGoal } from '@/lib/analytics';
 
 import CinemaRoulette from '../catalog/cinema-roulette';
 import GuestWelcome from '../shell/guest-welcome';
-import { RefreshQueue } from '@/lib/refresh-queue';
+import { collectionFeedbackKey } from '@/lib/action-feedback';
+import { blank } from './empty-data';
+import { useMovieSession } from './movie-session';
 import SiteJourneyHint from '../shell/site-journey-hint';
 import { showGuestWelcome } from '@/lib/welcome-journey';
 import PublicCinemaPet from '../pet/public-cinema-pet';
@@ -54,7 +56,7 @@ import { canAccessAdmin, canCreateMaterial } from '@/lib/permissions';
 import { type MovieSuggestion } from '@/lib/movie-suggestions';
 import { authErrorMessage } from '@/lib/auth-errors';
 import { browserStorage, copyText } from '@/lib/browser-preferences';
-import React, { useEffect, useMemo, useRef, useState, useOptimistic, startTransition } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Home, Clapperboard, Compass, Trophy, Gamepad2, Users, Bookmark, Shield, Search,
@@ -82,7 +84,7 @@ import { resolveSiteRoute } from '@/lib/site-routes';
 import { CATALOG_MOODS, parseCatalogMood } from '@/lib/catalog-moods';
 import { AchievementReveal } from '../shared/cinema-interactions';
 import { useLiveUpdates } from '../../hooks/use-live-updates';
-import { applyCollectionUpdate, type CollectionUpdate } from '@/lib/optimistic-collections';
+import { applyCollectionUpdate, applyPendingCollectionUpdates, type CollectionUpdate } from '@/lib/optimistic-collections';
 import { achievementDefs, ACHIEVEMENT_TIERS } from '@/lib/achievements';
 import OwnershipBadge from '../profile/ownership-badge';
 import { formatFilmRating } from '@/lib/rating-display';
@@ -98,43 +100,6 @@ const WorldCinema = React.lazy(() => import('../world/world-cinema'));
 
 // --- Constants & Helpers ---
 
-const blank: Data = {
-  films: [],
-  user: null,
-  people: [],
-  watches: [],
-  ratings: [],
-  comments: [],
-  bookmarks: [],
-  
-  suggestions: [],
-  pendingSuggestionsCount: 0,
-
-  // ❤️ Избранное
-  favorites: [],
-  favoriteIds: [],
-  favoriteCounts: {},
-
-  friends: [],
-  notifications: [],
-  scores: [],
-  leaderboard: [],
-  weeklyLeaders: [],
-  weeklyPulse: null,
-  dailyGame: null,
-  friendsActivity: [],
-  unreadMessages: 0,
-  lists: [],
-  club: null,
-  onThisDay: [],
-  cineDay: null,
-  monthlySummary: null,
-  hiddenAchievements: [],
-  achievementProgress: {},
-  achievementStats: {},
-  challenges: [],
-  season: null
-};
 /**
  * PosterThumb — универсальная миниатюра.
  * ВАЖНО: галочка "просмотрено" выключена по умолчанию.
@@ -220,15 +185,22 @@ function getCalendarSeason(): Exclude<SeasonMode, 'auto' | 'off'> {
 // --- Main Shell Component ---
 export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialFilms: FilmType[]; initialSignedIn?: boolean }) {
   const router = useRouter(), path = usePathname(), searchParams = useSearchParams();
-  const [serverData, setData] = useState<Data>({ ...blank, films: initialFilms });
-  const [data, addOptimistic] = useOptimistic(serverData, applyCollectionUpdate<Data>);
+  const session = useMovieSession(initialFilms);
+  const sessionSnapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
+  const { optimisticUpdates } = sessionSnapshot;
+  const serverData = useMemo(() => {
+    const cached = sessionSnapshot.serverData;
+    const known = new Set(cached.films.map(film => film.id));
+    const missing = initialFilms.filter(film => !known.has(film.id));
+    return missing.length ? { ...cached, films: [...cached.films, ...missing] } : cached;
+  }, [sessionSnapshot.serverData, initialFilms]);
+  const { setData, setOptimisticUpdates } = session;
+  const data = useMemo(() => applyPendingCollectionUpdates(serverData, optimisticUpdates), [serverData, optimisticUpdates]);
   const quickView = useMovieQuickView();
-  const pendingActions = useRef(new Set<string>());
-  const refreshVersion = useRef(0);
-  const refreshQueue = useRef(new RefreshQueue());
-  const pulseQueue = useRef(new RefreshQueue());
-  const [loading, setLoading] = useState(true);
-  const [sessionResolved, setSessionResolved] = useState(false);
+  const { pendingActions, collectionFeedback, refreshVersion: refreshVersionRef, refreshQueue, pulseQueue } = session;
+  const collectionActionStates = useSyncExternalStore(collectionFeedback.subscribe, collectionFeedback.getSnapshot, collectionFeedback.getSnapshot);
+  const [loading, setLoading] = useState(!serverData.user);
+  const [sessionResolved, setSessionResolved] = useState(!!serverData.user);
   const [snapshotError, setSnapshotError] = useState(false);
   const [hudPending, setHudPending] = useState(0);
   const [theme, setTheme] = useState('dark');
@@ -293,13 +265,13 @@ export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialF
     if (pendingActions.current.size) return;
     return refreshQueue.current.run(async () => {
       if (pendingActions.current.size) return;
-      const version = ++refreshVersion.current;
+      const version = ++refreshVersionRef.current;
       setHudPending(count => count + 1);
       try {
         const r = await fetch('/api/data', { cache: 'no-store', signal: AbortSignal.timeout(25000) });
         if (r.ok) {
           const d = await r.json();
-          if (version !== refreshVersion.current || pendingActions.current.size) return;
+          if (version !== refreshVersionRef.current || pendingActions.current.size) return;
           setData(d);
           setSessionResolved(true);
           setSnapshotError(false);
@@ -307,11 +279,11 @@ export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialF
             setTheme(browserStorage.getItem('mg_theme') || d.user.theme || 'dark');
             setLang(browserStorage.getItem('mg_lang') || d.user.language || 'ru');
           }
-        } else if (version === refreshVersion.current) {
+        } else if (version === refreshVersionRef.current) {
           setSnapshotError(true);
         }
       } catch {
-        if (version === refreshVersion.current) setSnapshotError(true);
+        if (version === refreshVersionRef.current) setSnapshotError(true);
         notify('Не удалось обновить данные');
       } finally {
         setHudPending(count => Math.max(0, count - 1));
@@ -325,12 +297,12 @@ export default function MovieGoApp({ initialFilms, initialSignedIn }: { initialF
     if (pendingActions.current.size) return;
     return pulseQueue.current.run(async () => {
       if (pendingActions.current.size) return;
-      const version = refreshVersion.current;
+      const version = refreshVersionRef.current;
       try {
         const response = await fetch('/api/pulse', { cache: 'no-store', signal: AbortSignal.timeout(25000) });
         if (!response.ok) return;
         const snapshot = await response.json();
-        if (version === refreshVersion.current && !pendingActions.current.size && Array.isArray(snapshot.films)) {
+        if (version === refreshVersionRef.current && !pendingActions.current.size && Array.isArray(snapshot.films)) {
           setData(current => ({ ...current, films: snapshot.films, weeklyLeaders: snapshot.weeklyLeaders, weeklyPulse: snapshot.weeklyPulse ?? current.weeklyPulse }));
         }
       } catch { /* Keep the last valid public snapshot; reconnect/fallback will resync. */ }
@@ -455,21 +427,23 @@ useEffect(() => {
     const name = String(payload.action), movieId = Number(payload.movieId);
     const kind = name === 'unwatch' ? 'watch' : name === 'unfavorite' ? 'favorite' : name;
     const optimistic = data.user && Number.isSafeInteger(movieId) && ['bookmark', 'favorite', 'watch', 'rate'].includes(kind);
-    const key = optimistic ? `${kind}:${movieId}` : '';
-    if (key && pendingActions.current.has(key)) return Promise.resolve(false);
+    const actorId = data.user?.id;
+    const key = optimistic ? collectionFeedbackKey(actorId, movieId, kind) : '';
+    const feedbackKey = key;
+    if (key && (pendingActions.current.has(key) || !collectionFeedback.begin(feedbackKey))) return Promise.resolve(false);
     const update: CollectionUpdate | null = optimistic ? {
       movieId, kind: kind as CollectionUpdate['kind'],
       enabled: kind === 'bookmark' ? !data.bookmarks.some(b => b.movieId === movieId) : !['unwatch', 'unfavorite'].includes(name),
       value: Number(payload.value), watchedAt: new Date().toISOString(),
     } : null;
-    if (key) { pendingActions.current.add(key); refreshVersion.current++; }
+    if (key) { pendingActions.current.add(key); refreshVersionRef.current++; }
     setHudPending(count => count + 1);
-    return new Promise(resolve => startTransition(async () => {
-      if (update) addOptimistic(update);
+    return (async () => {
+      if (update && actorId) setOptimisticUpdates(current => ({ ...current, [key]: { actorId, update } }));
       let ok = false;
       try {
         const r = await fetch('/api/action', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(25000),
           body: JSON.stringify({ ...payload, ...(kind === 'bookmark' && update ? { saved: update.enabled } : {}), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
         });
         const d = await r.json();
@@ -480,18 +454,22 @@ useEffect(() => {
           ok = true;
           if (kind === 'rate') trackAnalyticsGoal('rating_save');
           if (kind === 'bookmark' && update?.enabled) trackAnalyticsGoal('watchlist_add');
-          if (update) setData(current => applyCollectionUpdate(current, update));
+          if (update) setData(current => current.user?.id === actorId ? applyCollectionUpdate(current, update) : current);
           if (d.unlockedTrophies?.length) notify(d.unlockedTrophies.map((trophy: { icon: string; name: string }) => `${trophy.icon} Скрытый трофей: ${trophy.name}!`).join(' · '));
           else if (success) notify(success);
         }
-      } catch { notify('Ошибка соединения: изменение отменено. Можно повторить.'); }
+      } catch { notify('Не удалось подтвердить изменение. Проверь состояние перед повторной попыткой.'); }
       finally {
         if (key) pendingActions.current.delete(key);
-        if (ok) await refresh();
-        setHudPending(count => Math.max(0, count - 1));
-        resolve(ok);
+        try { if (ok) await refresh(); }
+        finally {
+          if (feedbackKey) collectionFeedback.finish(feedbackKey, ok ? '' : 'Не удалось подтвердить изменение. Проверь список перед повторной попыткой.');
+          setHudPending(count => Math.max(0, count - 1));
+          if (key) setOptimisticUpdates(current => { const next = { ...current }; delete next[key]; return next; });
+        }
       }
-    }));
+      return ok;
+    })();
   };
 
   const requireAuth = (fn: () => void) => { if (!data.user) setAuthOpen(true); else fn(); };
@@ -585,11 +563,11 @@ const navigationGroups = [
 ];
 
 return (
-  <CollectionProvider watchedIds={watchedIds} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} isAuthenticated={!!data.user}>
+  <CollectionProvider actorId={data.user?.id ?? null} actionStates={collectionActionStates} watchedIds={watchedIds} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} isAuthenticated={!!data.user}>
       <AccountMethodsProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} go={go} auth={() => setAuthOpen(true)} authOpen={authOpen}>
       <BirthdayProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} username={data.user?.username}>
       <SitePremiereProvider key={data.user?.id || 'guest'} userId={data.user?.id || null} go={go}>
-      <div className={`app-shell shell-navigation cinema-design cinema-experience ${filmId ? 'has-cinema-atmosphere' : ''}`} data-live={liveStatus} data-hud-busy={hudPending > 0 || loading}>
+      <div className={`app-shell shell-navigation cinema-design cinema-experience ${filmId ? 'has-cinema-atmosphere' : ''}`} data-live={liveStatus} data-hud-busy={hudPending > 0 || loading || Object.values(collectionActionStates).some(state => state.pending)}>
         <a className="skip-navigation" href="#main-content" onClick={event => {
           event.preventDefault();
           const main = document.getElementById('main-content');
@@ -686,7 +664,7 @@ return (
                   if (pendingActions.current.size) throw new Error('Pending collection changes');
                   const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) });
                   if (!response.ok) throw new Error('Logout failed');
-                  refreshVersion.current++;
+                  refreshVersionRef.current++;
                   setData({ ...blank, films: serverData.films });
                   setNoticeOpen(false); setProfileOpen(false);
                   go('/');
@@ -741,7 +719,8 @@ return (
           router.replace('/movie/' + id);
           window.scrollTo({top: 0, behavior: 'instant'});
         }} />}
-        {authOpen && <AuthModal close={() => setAuthOpen(false)} refresh={refresh} notify={notify} />}
+        {/* Account-keyed providers may remount the dialog during refresh; the shell owns closing it. */}
+        {authOpen && <AuthModal close={() => setAuthOpen(false)} refresh={async () => { await refresh(); setAuthOpen(false); }} notify={notify} />}
 
 {roulette && <CinemaRoulette films={data.films} watchedIds={watchedIds} savedIds={new Set(data.bookmarks.map(item => item.movieId))} signedIn={!!data.user} en={en} close={() => setRoulette(false)} open={id => {setRoulette(false);go('/movie/' + id);}} auth={() => {setRoulette(false);setAuthOpen(true);}} bookmark={id => action({action: 'bookmark', movieId: id}, 'Добавлено в желаемое')}/>}
 

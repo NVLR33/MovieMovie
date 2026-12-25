@@ -39,3 +39,8 @@ During implementation the migration was applied only to isolated test databases.
 - Production build, typecheck and full lint pass (one pre-existing image warning in `wrapped-share.tsx`).
 
 Browser dependencies and screenshots stay outside the repository. Browser database tests must only target the marker-guarded local fixture, never production. The API and browser impressions suites are included in CI.
+
+
+## Уточнение жизненного цикла записи
+
+Оценка/эмоции отправляют копию выбранных ответов; pending, локальный alert и черновик отделены от загрузки сводки. Подтверждённая запись не объявляется неуспешной из-за последующего сбоя GET. У эмоций есть счётчик/unsaved-состояние и блокировка неизменённого набора; пустой набор по-прежнему удаляет прежние ответы. Внутренний отступ rating dialog не закрывает редактор как backdrop. Формула и правила наград прежние. Архитектура и итоговые проверки — [действия зрителя](material-action-lifecycle.md).

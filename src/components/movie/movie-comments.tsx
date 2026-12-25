@@ -1,13 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, Eye, Heart, MessageCircle, Pencil, Send, Trash2 } from 'lucide-react';
+import { Eye, Heart, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import type { Comment, User } from '../app/app-types';
 import Avatar from '../shared/avatar';
 import SectionTitle from '../shared/section-title';
 import { ReviewDrawer } from '../shared/cinema-interactions';
 import UserTitleBadge from '../profile/user-title-badge';
+import CommentComposer from './comment-composer';
+import CommentEditorForm from './comment-editor';
+import { useCommentMutations, type CommentMutations } from '@/hooks/use-comment-mutations';
+import { useCommentEditors, type CommentEditor } from '@/hooks/use-comment-editors';
+import { acknowledgeCommentDraft, appendCommentEmoji, emptyCommentDraft, updateCommentDraft } from '@/lib/comment-draft';
 
 const subscribeHydration = () => () => {};
 
@@ -30,6 +35,8 @@ export default function MovieComments({
   action: (payload: Record<string, unknown>, success?: string) => Promise<boolean>;
   requireAuth: (callback: () => void) => void;
 }) {
+  const mutations = useCommentMutations(user, action);
+  const editorFor = useCommentEditors(user?.id, action, mutations.isPending);
   const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const target = useSearchParams()?.get('comment');
   const submittingComment = useRef(false);
@@ -46,89 +53,83 @@ export default function MovieComments({
     });
     return () => cancelAnimationFrame(frame);
   }, [open, hydrated, target, comments]);
-  const [comment, setComment] = useState('');
-  const [commentSpoiler, setCommentSpoiler] = useState(false);
-  const [reply, setReply] = useState<number | null>(null);
+  const [draft, setDraft] = useState({ ...emptyCommentDraft });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const focusedComment = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) { focusedComment.current = null; return; }
+    const id = focusedComment.current;
+    if (id === null || comments.some(comment => comment.id === id)) return;
+    focusedComment.current = null;
+    // A removed focused row must not leave keyboard focus on the document body.
+    // Never steal focus from another control, or reopen/focus a closed drawer.
+    const active = document.activeElement;
+    if (active === document.body || active?.matches('.review-drawer')) composerInput.current?.focus();
+  }, [open, comments]);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   const topComments = useMemo(() => comments.filter((c) => !c.parentId), [comments]);
 
+  const replyBlocked = draft.parentId === null ? '' : !comments.some(comment => comment.id === draft.parentId)
+    ? 'Ветка ответа больше недоступна. Текст сохранён. Отмени ответ, чтобы опубликовать его отдельно, или выбери другую ветку.'
+    : mutations.isDeleting(draft.parentId) ? 'Ветка сейчас удаляется. Дождись результата или выбери другого адресата — текст останется в поле.' : '';
   const submit = async () => {
-    if (!comment.trim() || submittingComment.current) return;
+    if (draft.text.trim().length < 2 || submittingComment.current || replyBlocked) return;
+    const sent = draft;
     submittingComment.current = true;
+    setPending(true);
+    setError('');
     try {
-      if (
-        await action(
-          { action: 'comment', movieId, text: comment, parentId: reply, spoiler: commentSpoiler },
-          'Комментарий опубликован',
-        )
-      ) {
-        setComment('');
-        setCommentSpoiler(false);
-        setReply(null);
-      }
+      const ok = await action(
+        { action: 'comment', movieId, text: sent.text, parentId: sent.parentId, spoiler: sent.spoiler },
+        'Комментарий опубликован',
+      );
+      if (!alive.current) return;
+      if (ok) setDraft(current => acknowledgeCommentDraft(current, sent));
+      else setError('Не удалось подтвердить публикацию. Черновик сохранён. Проверь обсуждение перед повторной отправкой.');
+    } catch {
+      if (alive.current) setError('Ошибка соединения. Черновик сохранён. Проверь обсуждение перед повторной отправкой.');
     } finally {
       submittingComment.current = false;
+      if (alive.current) setPending(false);
     }
+  };
+  const startReply = (id: number) => {
+    setDraft(current => updateCommentDraft(current, { parentId: id }));
+    composerInput.current?.focus({ preventScroll: true });
+    document.querySelector('.comment-compose')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'center',
+    });
   };
 
   return (
     <ReviewDrawer open={open && hydrated} close={close}>
-      <div className="discussion">
+      <div className="discussion" onFocusCapture={event => {
+        const row = (event.target as HTMLElement).closest<HTMLElement>('.comment-row');
+        focusedComment.current = row ? Number(row.dataset.commentId) : null;
+      }}>
         <SectionTitle kicker="ДЕЛИСЬ ВПЕЧАТЛЕНИЯМИ" title={`Обсуждение · ${comments.length}`} />
         <div className="comment-compose">
           <Avatar name={user?.username || 'G'} src={user?.avatar} size={40} />
           <div>
-            <textarea
-              aria-label="Текст отзыва"
-              maxLength={2000}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder={
-                reply ? 'Напиши ответ...' : 'Что ты думаешь об этой истории? Напиши свой отзыв...'
-              }
+            <CommentComposer
+              draft={draft}
+              pending={pending}
+              error={error}
+              signedIn={!!user}
+              replyBlocked={replyBlocked}
+              replyName={comments.find(item => item.id === draft.parentId)?.author?.username}
+              inputRef={composerInput}
+              onChange={changes => setDraft(current => updateCommentDraft(current, changes))}
+              onEmoji={emoji => setDraft(current => updateCommentDraft(current, { text: appendCommentEmoji(current.text, emoji) }))}
+              onSubmit={() => requireAuth(submit)}
             />
-            <div className="emoji-bar">
-              {[
-                '😍',
-                '🔥',
-                '👏',
-                '😂',
-                '😢',
-                '🤯',
-                '💀',
-                '👎',
-                '❤️',
-                '🍿',
-                '⭐',
-                '💯',
-                '🎬',
-                '😱',
-                '🤔',
-                '👀',
-                '✨',
-                '🏆',
-              ].map((e) => (
-                <button key={e} type="button" onClick={() => setComment((prev) => prev + e)}>
-                  {e}
-                </button>
-              ))}
-            </div>
-            <label className="comment-spoiler-toggle">
-              <input
-                type="checkbox"
-                checked={commentSpoiler}
-                onChange={(e) => setCommentSpoiler(e.target.checked)}
-              />
-              Содержит спойлер — скрыть текст до нажатия
-            </label>
-            <div className="compose-footer">
-              <span>
-                {reply ? `Ответ на комментарий #${reply}` : 'Будь добрым к другим зрителям ✨'}
-                {reply && <button onClick={() => setReply(null)}>Отмена</button>}
-              </span>
-              <button className="primary-btn small" onClick={() => requireAuth(submit)}>
-                <Send size={15} /> Опубликовать
-              </button>
-            </div>
           </div>
         </div>
 
@@ -137,18 +138,11 @@ export default function MovieComments({
             <div key={c.id}>
               <CommentRow
                 c={c}
+                editor={editorFor(c)}
                 currentUser={user}
-                action={action}
-                reply={() => {
-                  setReply(c.id);
-                  document.querySelector('.comment-compose')?.scrollIntoView({
-                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                      ? 'auto'
-                      : 'smooth',
-                    block: 'center',
-                  });
-                }}
-                react={() => requireAuth(() => action({ action: 'react', commentId: c.id }))}
+                mutations={mutations.forComment(c)}
+                reply={() => startReply(c.id)}
+                react={() => requireAuth(() => { void mutations.forComment(c).react(); })}
               />
               {comments
                 .filter((r) => r.parentId === c.id)
@@ -156,25 +150,11 @@ export default function MovieComments({
                   <div className="comment-reply" key={r.id}>
                     <CommentRow
                       c={r}
+                      editor={editorFor(r)}
                       currentUser={user}
-                      action={action}
-                      reply={() => {
-                        setReply(c.id);
-                        document.querySelector('.comment-compose')?.scrollIntoView({
-                          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                            ? 'auto'
-                            : 'smooth',
-                          block: 'center',
-                        });
-                      }}
-                      react={() =>
-                        requireAuth(() =>
-                          action({
-                            action: 'react',
-                            commentId: r.id,
-                          }),
-                        )
-                      }
+                      mutations={mutations.forComment(r)}
+                      reply={() => startReply(c.id)}
+                      react={() => requireAuth(() => { void mutations.forComment(r).react(); })}
                     />
                   </div>
                 ))}
@@ -190,82 +170,39 @@ export default function MovieComments({
 
 export function CommentRow({
   c,
+  editor,
   reply,
   react,
   currentUser,
-  action,
+  mutations,
 }: {
   c: Comment;
+  editor: CommentEditor;
   reply: () => void;
   react: () => void;
   currentUser: Pick<User, 'id' | 'role'> | null;
-  action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
+  mutations: CommentMutations;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(c.body);
-  const [spoiler, setSpoiler] = useState(!!c.spoiler);
+  const isOwner = !!currentUser && currentUser.id === c.author?.id;
+  const editing = isOwner && editor.state.open;
+  const editInput = useRef<HTMLTextAreaElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const previouslyEditing = useRef(editing);
+  useEffect(() => {
+    if (editing && !previouslyEditing.current) editInput.current?.focus();
+    else if (!editing && previouslyEditing.current) editTrigger.current?.focus({ preventScroll: true });
+    previouslyEditing.current = editing;
+  }, [editing]);
   const [revealedBody, setRevealedBody] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const isOwner = currentUser?.id === c.author?.id;
+  const { pending: operation, error: operationError } = mutations.state;
+  const busy = !!operation;
 
   const isModerator = currentUser?.role === 'admin' || currentUser?.role === 'moderator';
 
   const canDelete = isOwner || isModerator;
 
-  const save = async () => {
-    const value = text.trim();
-
-    if (value.length < 2 || busy) return;
-
-    setBusy(true);
-
-    const ok = await action(
-      {
-        action: 'commentEdit',
-        commentId: c.id,
-        text: value,
-        spoiler,
-      },
-      'Комментарий изменён',
-    );
-
-    setBusy(false);
-
-    if (ok) setEditing(false);
-  };
-
-  const remove = async () => {
-    if (busy) return;
-
-    const confirmed = window.confirm(
-      isOwner ? 'Удалить свой комментарий?' : 'Удалить комментарий пользователя?',
-    );
-
-    if (!confirmed) return;
-
-    let reason = '';
-
-    if (!isOwner && isModerator) {
-      reason = window.prompt('Причина удаления (необязательно):') || '';
-    }
-
-    setBusy(true);
-
-    await action(
-      {
-        action: 'commentDelete',
-        commentId: c.id,
-        reason,
-      },
-      'Комментарий удалён',
-    );
-
-    setBusy(false);
-  };
-
   return (
-    <div className="comment-row" id={`comment-${c.id}`} tabIndex={-1}>
+    <div className="comment-row" id={`comment-${c.id}`} data-comment-id={c.id} tabIndex={-1}>
       <Avatar name={c.author?.username || 'User'} src={c.author?.avatar} size={40} />
 
       <div className="comment-content">
@@ -283,44 +220,7 @@ export function CommentRow({
         </div>
 
         {editing ? (
-          <div className="comment-edit-box">
-            <textarea
-              value={text}
-              maxLength={2000}
-              onChange={(e) => setText(e.target.value)}
-              rows={3}
-            />
-
-            <label className="comment-spoiler-toggle">
-              <input
-                type="checkbox"
-                checked={spoiler}
-                onChange={(e) => setSpoiler(e.target.checked)}
-              />
-              Содержит спойлер
-            </label>
-            <div className="comment-edit-actions">
-              <button
-                className="primary-btn small"
-                onClick={save}
-                disabled={busy || text.trim().length < 2}
-              >
-                <Check size={14} />
-                Сохранить
-              </button>
-
-              <button
-                className="outline-btn small"
-                onClick={() => {
-                  setEditing(false);
-                  setText(c.body);
-                }}
-                disabled={busy}
-              >
-                Отмена
-              </button>
-            </div>
-          </div>
+          <CommentEditorForm editor={editor} inputRef={editInput} />
         ) : c.spoiler && revealedBody !== c.body ? (
           <button
             type="button"
@@ -348,23 +248,22 @@ export function CommentRow({
 
         {!editing && (
           <div className="comment-buttons">
-            <button onClick={react}>
+            <button type="button" onClick={react} disabled={busy} aria-busy={operation === 'reaction'} aria-label={`Нравится · ${c.likes || 0}`}>
               <Heart size={15} />
               {c.likes || 0}
             </button>
 
-            <button onClick={reply}>
+            <button type="button" onClick={reply} disabled={busy}>
               <MessageCircle size={15} />
               Ответить
             </button>
 
             {isOwner && (
               <button
-                onClick={() => {
-                  setText(c.body);
-                  setSpoiler(!!c.spoiler);
-                  setEditing(true);
-                }}
+                ref={editTrigger}
+                type="button"
+                disabled={busy}
+                onClick={editor.begin}
               >
                 <Pencil size={14} />
                 Изменить
@@ -375,31 +274,26 @@ export function CommentRow({
               <button
                 type="button"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await action(
-                      { action: 'commentSpoiler', commentId: c.id, spoiler: !c.spoiler },
-                      c.spoiler ? 'Тег спойлера снят' : 'Отзыв скрыт под спойлером',
-                    );
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                aria-busy={operation === 'spoiler'}
+                onClick={() => { void mutations.changeSpoiler(); }}
               >
                 <Eye size={14} />
-                {c.spoiler ? 'Снять тег спойлера' : 'Отметить спойлер'}
+                {operation === 'spoiler' ? 'Меняем отметку…' : c.spoiler ? 'Снять тег спойлера' : 'Отметить спойлер'}
               </button>
             )}
 
             {canDelete && (
-              <button onClick={remove} disabled={busy} className="comment-delete-btn">
+              <button type="button" onClick={() => { void mutations.remove(); }} disabled={busy} aria-busy={operation === 'delete'} className="comment-delete-btn">
                 <Trash2 size={14} />
-                Удалить
+                {operation === 'delete' ? 'Удаляем…' : 'Удалить'}
               </button>
             )}
           </div>
         )}
+        <p className="comment-compose-status" role="status">
+          {operation === 'delete' ? 'Удаляем комментарий вместе с ответами…' : operation === 'spoiler' ? 'Сохраняем отметку спойлера…' : operation === 'reaction' ? 'Сохраняем реакцию…' : ''}
+        </p>
+        {operationError && <p className="comment-compose-error" role="alert">{operationError}</p>}
       </div>
     </div>
   );

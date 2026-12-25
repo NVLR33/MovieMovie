@@ -115,7 +115,7 @@ try {
   assert.equal(await page.locator('.mobile-rating-sheet').count(), 0);
   await fields.nth(0).selectOption('6');
   await page.route('**/api/action', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Тестовый отказ' }) }));
-  await save.click(); await dialog.getByText('Оценка не сохранена. Твои изменения остались в форме.').waitFor();
+  await save.click(); await dialog.getByText('Сохранение оценки не подтверждено. Твои изменения остались в форме.').waitFor();
   assert.equal(await fields.nth(0).inputValue(), '6'); await page.unroute('**/api/action'); await page.keyboard.press('Escape');
   await page.goto(base + '/movie/' + ids[1]); await page.locator('.user-trigger', { hasText: 'Impression' + stamp }).waitFor();
   await page.locator('.impression-edit-button').click(); await dialog.getByRole('slider', { name: 'Персонажи и озвучка', exact: true }).waitFor(); await page.keyboard.press('Escape');
