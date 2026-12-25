@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -9,30 +9,17 @@ import {
   ChevronRight,
   Heart,
   Library,
-  Search,
-  SlidersHorizontal,
   Sparkles,
-  X,
 } from 'lucide-react';
 import type { Film } from '@/lib/data';
-import { MATERIAL_CATEGORIES } from '@/lib/material-ranking';
 import {
   emptyLibraryOptions,
   selectPersonalLibrary,
   type LibraryOptions,
 } from '@/lib/personal-library';
+import PersonalLibraryControls from './personal-library-controls';
 import MaterialCover from '../movie/material-cover';
 import { MaterialViewControls } from '../movie/material-view';
-
-const englishFormats: Record<string, string> = {
-  Все: 'All formats',
-  Фильм: 'Films',
-  Сериал: 'Series',
-  Мультфильм: 'Animated films',
-  Мультсериал: 'Animated series',
-  'Аниме-сериал': 'Anime series',
-  'Аниме-фильм': 'Anime films',
-};
 
 function follow(
   event: MouseEvent<HTMLAnchorElement>,
@@ -265,12 +252,11 @@ export default function PersonalLibrary({
   const unrated = films.filter(
     (film) => !(Number(ratings.get(film.id)) > 0),
   ).length;
-  const hasFilters =
-    options.query.trim() ||
-    options.category !== 'Все' ||
-    options.watch !== 'all' ||
-    options.rating !== 'all';
-  const reset = () => setOptions({ ...emptyLibraryOptions });
+  const desk = useRef<HTMLElement>(null);
+  const reset = () => {
+    setOptions({ ...emptyLibraryOptions });
+    desk.current?.focus();
+  };
   return (
     <div className={`personal-library personal-library-${kind}`}>
       <PersonalShelves
@@ -284,8 +270,12 @@ export default function PersonalLibrary({
         <header className="personal-library-intro">
           <span className="eyebrow">
             {en
-              ? 'MY CINEMA / PERSONAL COLLECTION'
-              : 'МОЁ КИНО / ЛИЧНАЯ КОЛЛЕКЦИЯ'}
+              ? saved
+                ? 'MY CINEMA / WATCH LATER'
+                : 'MY CINEMA / FAVORITES'
+              : saved
+                ? 'МОЁ КИНО / БУДУ СМОТРЕТЬ'
+                : 'МОЁ КИНО / ЛЮБИМОЕ'}
           </span>
           <h1>
             {saved ? (en ? 'Plans for' : 'Планы на') : en ? 'Worth' : 'Хочется'}
@@ -303,11 +293,11 @@ export default function PersonalLibrary({
           <p>
             {saved
               ? en
-                ? 'Not another endless catalog. Stories you chose to keep for later.'
-                : 'Не бесконечный каталог. Истории, которые ты сам оставил на потом.'
+                ? 'Watch later: titles you saved for a future evening.'
+                : 'Желаемое — истории, которые ты сохранил, чтобы посмотреть позже.'
               : en
-                ? 'Your own selection. No public votes, just what matters to you.'
-                : 'Твоя собственная подборка. Не голоса публики, а то, что важно тебе.'}
+                ? 'Favorites are the stories you want to keep. Adding one does not mark it as watched.'
+                : 'Любимое — истории, которые хочется сохранить. Сердечко не отмечает их просмотренными.'}
           </p>
           <div className="personal-library-numbers">
             <div>
@@ -335,6 +325,8 @@ export default function PersonalLibrary({
       </div>
       <section
         className="personal-library-desk"
+        ref={desk}
+        tabIndex={-1}
         aria-label={en ? 'Your collection' : 'Твоя коллекция'}
       >
         <header className="personal-library-desk-heading">
@@ -356,124 +348,14 @@ export default function PersonalLibrary({
           </div>
           <MaterialViewControls en={en} />
         </header>
-        <div className="personal-library-query">
-          <Search size={18} />
-          <input
-            aria-label={en ? 'Search your collection' : 'Поиск в коллекции'}
-            value={options.query}
-            placeholder={
-              en
-                ? 'Title or genre in this collection…'
-                : 'Название или жанр на этой полке…'
-            }
-            onChange={(event) => update('query', event.target.value)}
-          />
-          {options.query && (
-            <button
-              type="button"
-              aria-label={
-                en ? 'Clear collection search' : 'Очистить поиск в коллекции'
-              }
-              onClick={() => update('query', '')}
-            >
-              <X size={17} />
-            </button>
-          )}
-        </div>
-        <div className="personal-library-controls">
-          <label>
-            <span>{en ? 'Format' : 'Формат'}</span>
-            <select
-              aria-label={en ? 'Collection format' : 'Формат коллекции'}
-              value={options.category}
-              onChange={(event) => update('category', event.target.value)}
-            >
-              {MATERIAL_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {en
-                    ? englishFormats[category] || category
-                    : category === 'Все'
-                      ? 'Все форматы'
-                      : category}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{en ? 'Watch status' : 'Просмотр'}</span>
-            <select
-              aria-label={
-                en ? 'Collection watch status' : 'Просмотр в коллекции'
-              }
-              value={options.watch}
-              onChange={(event) =>
-                update('watch', event.target.value as LibraryOptions['watch'])
-              }
-            >
-              <option value="all">{en ? 'All titles' : 'Все истории'}</option>
-              <option value="unwatched">
-                {en ? 'Not watched yet' : 'Ещё не смотрел'}
-              </option>
-              <option value="watched">{en ? 'Watched' : 'Просмотрено'}</option>
-            </select>
-          </label>
-          <label>
-            <span>{en ? 'Your rating' : 'Твоя оценка'}</span>
-            <select
-              aria-label={
-                en ? 'Collection rating status' : 'Оценка в коллекции'
-              }
-              value={options.rating}
-              onChange={(event) =>
-                update('rating', event.target.value as LibraryOptions['rating'])
-              }
-            >
-              <option value="all">
-                {en ? 'Any rating status' : 'Все истории'}
-              </option>
-              <option value="unrated">
-                {en ? 'Without my rating' : 'Без моей оценки'}
-              </option>
-              <option value="rated">{en ? 'Rated by me' : 'Я оценил'}</option>
-            </select>
-          </label>
-          <label>
-            <span>{en ? 'Sort order' : 'Порядок'}</span>
-            <select
-              aria-label={en ? 'Collection sort order' : 'Порядок коллекции'}
-              value={options.sort}
-              onChange={(event) =>
-                update('sort', event.target.value as LibraryOptions['sort'])
-              }
-            >
-              <option value="collection">
-                {en ? 'Catalog order' : 'Как в каталоге'}
-              </option>
-              <option value="mine">{en ? 'My rating' : 'Моя оценка'}</option>
-              <option value="rating">
-                {en ? 'Community rating' : 'Оценка сообщества'}
-              </option>
-              <option value="year">
-                {en ? 'Newest releases' : 'Год: сначала новые'}
-              </option>
-              <option value="title">
-                {en ? 'Alphabetically' : 'По названию'}
-              </option>
-            </select>
-          </label>
-        </div>
-        <div className="personal-library-results">
-          <p role="status" aria-live="polite">
-            {en ? 'On screen' : 'На экране'} <strong>{filtered.length}</strong>{' '}
-            / {films.length}
-          </p>
-          {hasFilters && (
-            <button type="button" onClick={reset}>
-              <SlidersHorizontal size={14} />
-              {en ? 'Reset filters' : 'Сбросить фильтры'}
-            </button>
-          )}
-        </div>
+        <PersonalLibraryControls
+          options={options}
+          found={filtered.length}
+          total={films.length}
+          onUpdate={update}
+          onReset={reset}
+          en={en}
+        />
         {filtered.length ? (
           renderGrid(filtered)
         ) : (
@@ -497,9 +379,13 @@ export default function PersonalLibrary({
                 ? en
                   ? 'Try another query or remove a condition. Your collection stays intact.'
                   : 'Попробуй другой запрос или убери условие. Сама коллекция остаётся на месте.'
-                : en
-                  ? 'Save a story you want to return to.'
-                  : 'Сохрани историю, к которой захочется вернуться.'}
+                : saved
+                  ? en
+                    ? 'Choose a title in the catalog and press the bookmark to save it for later.'
+                    : 'Найди историю в каталоге и нажми на закладку — она появится в желаемом.'
+                  : en
+                    ? 'Choose a title in the catalog and press the heart to add it to favorites.'
+                    : 'Найди историю в каталоге и нажми на сердечко — она появится в любимом.'}
             </p>
             <button
               type="button"

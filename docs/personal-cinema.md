@@ -61,3 +61,19 @@ skins and all customization functionality are unchanged.
 The personal suite passes its five-theme/eight-width/three-route matrix; live tile
 configuration and appearance studio regressions also pass on the isolated local
 production build. See [visual-design-system.md](visual-design-system.md) for scope.
+
+## Shelf usability follow-up
+
+The existing introductions, manual spotlight, cards and diary composition stay in place. The shelf kicker names Watch later or Favorites rather than the generic personal collection. Copy distinguishes saved-for-later from a heart/favorite and explains that the latter does not mark a watch. Truly empty shelves describe the bookmark or heart action, in Russian and English; a filtered-empty shelf still offers reset without unrelated catalog fallback.
+
+`personal-library-controls.tsx` is controlled presentation extracted from the existing workspace. The same `selectPersonalLibrary` predicate, options, formats, sorting, collection sources and action handlers remain unchanged.
+
+- Visible associated search label, a 44px clear target and keyboard focus returned to the input after clearing.
+- Nondefault select borders have an accent and thicker leading edge. The condition count includes a nonblank query, format, watch status and own-rating status; sorting is indicated on its field, not counted as a filter.
+- Results say “Found X of Y on this shelf” with the existing single polite live region. Reset is now also available for a sort-only change or whitespace-only search.
+- Reset from controls, spotlight or empty results restores the existing defaults and focuses the persistent collection section instead of a disappearing button. Ordinary field changes leave focus where it is.
+- A single focus ring encloses the complete search control; no extra square input ring or decorative animation. Scoped CSS, theme variables, native selects, forced-colors markers and existing material layout controls remain.
+
+Validation for this follow-up: 670/670 unit tests (five new controlled-component tests), typecheck, production build and lint (zero errors, one existing Wrapped image warning). The expanded personal production-browser suite passes five themes × eight widths × three routes, including nondefault shelf controls, keyboard clear/reset, sort-only reset, actual empty shelves/English, ownership-safe mutations/rollback, quick view and all original cover skins. Header/account and shell-navigation regressions also pass. Screenshots are outside Git under `/tmp/mm-personal-screenshots/controls-*`.
+
+All browser writes are disposable fixtures in the marker-guarded isolated local DB. No production writes, API/schema/persistence/filtering changes, new rewards, automatic watch tracking or deployment.
