@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { trapDialogFocus } from '@/lib/dialog-focus';
 import { Bookmark, Star, X } from 'lucide-react';
 
 const canMove = () => window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches;
@@ -45,7 +46,7 @@ export function ReviewDrawer({ open, close, children }: { open: boolean; close: 
     return () => { element?.close(); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, [open]);
   if (!open) return null;
-  return createPortal(<dialog ref={dialog} className="review-drawer" aria-labelledby="review-drawer-title" onCancel={event => { event.preventDefault(); close(); }} onClick={event => {
+  return createPortal(<dialog ref={dialog} className="review-drawer" onKeyDown={trapDialogFocus} aria-labelledby="review-drawer-title" onCancel={event => { event.preventDefault(); close(); }} onClick={event => {
     if (event.target !== event.currentTarget) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();

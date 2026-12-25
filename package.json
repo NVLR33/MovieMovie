@@ -57,6 +57,7 @@
     "brand:assets": "node scripts/assets/generate-brand-assets.mjs",
     "test:welcome:browser": "node tests/browser/browser-welcome.mjs",
     "test:brand:browser": "node tests/browser/browser-brand.mjs",
+    "test:comments:browser": "node tests/browser/browser-movie-comments.mjs",
     "test:detail:browser": "node tests/browser/browser-material-detail.mjs",
     "test:location:browser": "node tests/browser/browser-location-showtimes.mjs",
     "test:community:browser": "node tests/browser/browser-community.mjs",

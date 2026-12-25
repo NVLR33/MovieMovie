@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, Eye, Heart, MessageCircle, Pencil, Send, Trash2 } from 'lucide-react';
+import { Check, Eye, Heart, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import type { Comment, User } from '../app/app-types';
 import Avatar from '../shared/avatar';
 import SectionTitle from '../shared/section-title';
 import { ReviewDrawer } from '../shared/cinema-interactions';
 import UserTitleBadge from '../profile/user-title-badge';
+import CommentComposer from './comment-composer';
+import { acknowledgeCommentDraft, appendCommentEmoji, emptyCommentDraft, updateCommentDraft } from '@/lib/comment-draft';
 
 const subscribeHydration = () => () => {};
 
@@ -46,28 +48,45 @@ export default function MovieComments({
     });
     return () => cancelAnimationFrame(frame);
   }, [open, hydrated, target, comments]);
-  const [comment, setComment] = useState('');
-  const [commentSpoiler, setCommentSpoiler] = useState(false);
-  const [reply, setReply] = useState<number | null>(null);
+  const [draft, setDraft] = useState({ ...emptyCommentDraft });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   const topComments = useMemo(() => comments.filter((c) => !c.parentId), [comments]);
 
   const submit = async () => {
-    if (!comment.trim() || submittingComment.current) return;
+    if (draft.text.trim().length < 2 || submittingComment.current) return;
+    const sent = draft;
     submittingComment.current = true;
+    setPending(true);
+    setError('');
     try {
-      if (
-        await action(
-          { action: 'comment', movieId, text: comment, parentId: reply, spoiler: commentSpoiler },
-          'Комментарий опубликован',
-        )
-      ) {
-        setComment('');
-        setCommentSpoiler(false);
-        setReply(null);
-      }
+      const ok = await action(
+        { action: 'comment', movieId, text: sent.text, parentId: sent.parentId, spoiler: sent.spoiler },
+        'Комментарий опубликован',
+      );
+      if (!alive.current) return;
+      if (ok) setDraft(current => acknowledgeCommentDraft(current, sent));
+      else setError('Не удалось подтвердить публикацию. Черновик сохранён. Проверь обсуждение перед повторной отправкой.');
+    } catch {
+      if (alive.current) setError('Ошибка соединения. Черновик сохранён. Проверь обсуждение перед повторной отправкой.');
     } finally {
       submittingComment.current = false;
+      if (alive.current) setPending(false);
     }
+  };
+  const startReply = (id: number) => {
+    setDraft(current => updateCommentDraft(current, { parentId: id }));
+    composerInput.current?.focus({ preventScroll: true });
+    document.querySelector('.comment-compose')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'center',
+    });
   };
 
   return (
@@ -77,58 +96,17 @@ export default function MovieComments({
         <div className="comment-compose">
           <Avatar name={user?.username || 'G'} src={user?.avatar} size={40} />
           <div>
-            <textarea
-              aria-label="Текст отзыва"
-              maxLength={2000}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder={
-                reply ? 'Напиши ответ...' : 'Что ты думаешь об этой истории? Напиши свой отзыв...'
-              }
+            <CommentComposer
+              draft={draft}
+              pending={pending}
+              error={error}
+              signedIn={!!user}
+              replyName={comments.find(item => item.id === draft.parentId)?.author?.username}
+              inputRef={composerInput}
+              onChange={changes => setDraft(current => updateCommentDraft(current, changes))}
+              onEmoji={emoji => setDraft(current => updateCommentDraft(current, { text: appendCommentEmoji(current.text, emoji) }))}
+              onSubmit={() => requireAuth(submit)}
             />
-            <div className="emoji-bar">
-              {[
-                '😍',
-                '🔥',
-                '👏',
-                '😂',
-                '😢',
-                '🤯',
-                '💀',
-                '👎',
-                '❤️',
-                '🍿',
-                '⭐',
-                '💯',
-                '🎬',
-                '😱',
-                '🤔',
-                '👀',
-                '✨',
-                '🏆',
-              ].map((e) => (
-                <button key={e} type="button" onClick={() => setComment((prev) => prev + e)}>
-                  {e}
-                </button>
-              ))}
-            </div>
-            <label className="comment-spoiler-toggle">
-              <input
-                type="checkbox"
-                checked={commentSpoiler}
-                onChange={(e) => setCommentSpoiler(e.target.checked)}
-              />
-              Содержит спойлер — скрыть текст до нажатия
-            </label>
-            <div className="compose-footer">
-              <span>
-                {reply ? `Ответ на комментарий #${reply}` : 'Будь добрым к другим зрителям ✨'}
-                {reply && <button onClick={() => setReply(null)}>Отмена</button>}
-              </span>
-              <button className="primary-btn small" onClick={() => requireAuth(submit)}>
-                <Send size={15} /> Опубликовать
-              </button>
-            </div>
           </div>
         </div>
 
@@ -139,15 +117,7 @@ export default function MovieComments({
                 c={c}
                 currentUser={user}
                 action={action}
-                reply={() => {
-                  setReply(c.id);
-                  document.querySelector('.comment-compose')?.scrollIntoView({
-                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                      ? 'auto'
-                      : 'smooth',
-                    block: 'center',
-                  });
-                }}
+                reply={() => startReply(c.id)}
                 react={() => requireAuth(() => action({ action: 'react', commentId: c.id }))}
               />
               {comments
@@ -158,15 +128,7 @@ export default function MovieComments({
                       c={r}
                       currentUser={user}
                       action={action}
-                      reply={() => {
-                        setReply(c.id);
-                        document.querySelector('.comment-compose')?.scrollIntoView({
-                          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                            ? 'auto'
-                            : 'smooth',
-                          block: 'center',
-                        });
-                      }}
+                      reply={() => startReply(c.id)}
                       react={() =>
                         requireAuth(() =>
                           action({

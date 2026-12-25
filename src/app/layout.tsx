@@ -53,6 +53,7 @@ import '../components/shell/guest-welcome.css';
 import '../components/catalog/catalog-explorer.css';
 import '../styles/cinema-finishing.css';
 import '../components/movie/title-header-facts.css';
+import '../components/movie/movie-comments.css';
 import '../components/pet/pet-companion.css';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };

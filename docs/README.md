@@ -30,6 +30,7 @@
 - [Массовый подбор MP4 с Кино-Театр.ру](kino-trailer-discovery.md)
 - [Компактные страницы фильмов и сериалов](material-detail-layout.md)
 - [Criterion ratings and viewing impressions](movie-impressions.md)
+- [Комментарии: форма, ответы и безопасный черновик](movie-comments.md)
 - [Полная предложка и модерация материалов](movie-suggestions.md)
 - [Этап 1: аудит обложек без изменения каталога](poster-audit.md)
 - [Быстрый взгляд: кинокарточка перед сеансом](quick-view-studio.md)
