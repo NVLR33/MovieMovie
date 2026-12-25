@@ -31,10 +31,10 @@
   text-align: left;
   align-items: stretch;
   min-width: 0;
-  min-height: 140px;
+  min-height: 164px;
   padding: 18px;
   border: 1px solid var(--border-hi);
-  border-radius: 8px;
+  border-radius: 17px;
   overflow: hidden;
   color: var(--text);
   background: var(--surface);
@@ -101,7 +101,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--route-ink);
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 .catalog-route-top > span {
   font:
