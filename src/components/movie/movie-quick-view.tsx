@@ -6,12 +6,9 @@ import { quickViewFacts, quickViewGenres } from '@/lib/quick-view';
 import './movie-quick-view.css';
 import {
   ArrowUpRight,
-  Bookmark,
-  Heart,
   Play,
   Star,
   X,
-  Check,
   AlertCircle,
   Clapperboard,
   ChevronDown,
@@ -21,6 +18,7 @@ import type { Film } from '@/lib/data';
 import { formatFilmRating } from '@/lib/rating-display';
 import { trailerSource } from '@/lib/trailers';
 import MaterialCover from './material-cover';
+import QuickCollectionActions from './quick-collection-actions';
 
 const MARKER = 'moviemovieQuickView';
 const locationKey = () => location.pathname + location.search;
@@ -124,7 +122,8 @@ export default function MovieQuickView({
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     errorBox = useRef<HTMLDivElement>(null),
-    title = useId();
+    title = useId(),
+    destinationHelp = useId();
   const [trailer, setTrailer] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -211,7 +210,7 @@ export default function MovieQuickView({
       <header className="quick-studio-header">
         <span className="eyebrow">
           <Clapperboard size={15} aria-hidden="true" />
-          {en ? 'BEFORE THE SCREENING' : 'ДО НАЧАЛА СЕАНСА'}
+          {en ? 'QUICK PREVIEW' : 'БЫСТРЫЙ ПРОСМОТР'}
         </span>
         <button
           type="button"
@@ -325,56 +324,19 @@ export default function MovieQuickView({
                   ))}
                 </dl>
               )}
-              <div
-                className="quick-studio-collections"
-                aria-busy={busy}
-                aria-label={en ? 'Your collections' : 'Твои коллекции'}
-              >
-                <button
-                  type="button"
-                  className="quick-save"
-                  data-saved={saved}
-                  aria-pressed={saved}
-                  disabled={busy}
-                  onClick={() => void mutate('bookmark')}
-                >
-                  <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
-                  <span>
-                    {saved
-                      ? en
-                        ? 'Saved'
-                        : 'В желаемом'
-                      : en
-                        ? 'Watch later'
-                        : 'Буду смотреть'}
-                  </span>
-                  {saved && <Check size={14} aria-hidden="true" />}
-                </button>
-                <button
-                  type="button"
-                  className="quick-favorite"
-                  aria-pressed={favorite}
-                  disabled={busy}
-                  onClick={() => void mutate('favorite')}
-                >
-                  <Heart size={18} fill={favorite ? 'currentColor' : 'none'} />
-                  <span>
-                    {favorite
-                      ? en
-                        ? 'Favorite'
-                        : 'В любимом'
-                      : en
-                        ? 'Favorite'
-                        : 'В любимое'}
-                  </span>
-                  {favorite && <Check size={14} aria-hidden="true" />}
-                </button>
-              </div>
+              <QuickCollectionActions
+                saved={saved}
+                favorite={favorite}
+                busy={busy}
+                signedIn={signedIn}
+                en={en}
+                onToggle={(kind) => void mutate(kind)}
+              />
               <p className="quick-studio-status" role="status">
                 {busy
                   ? en
                     ? 'Saving your choice… You can close this preview.'
-                    : 'Сохраняем твой выбор… Просмотр можно закрыть.'
+                    : 'Сохраняем твой выбор… Окно можно закрыть.'
                   : ''}
               </p>
               {error && (
@@ -395,6 +357,7 @@ export default function MovieQuickView({
               <a
                 className="primary-btn"
                 href={`/movie/${film.id}`}
+                aria-describedby={destinationHelp}
                 onClick={(event) => {
                   if (
                     event.button !== 0 ||
@@ -415,6 +378,7 @@ export default function MovieQuickView({
                 <button
                   type="button"
                   className="outline-btn"
+                  aria-expanded={trailer}
                   onClick={() => setTrailer(true)}
                 >
                   <Play size={16} />
@@ -422,10 +386,10 @@ export default function MovieQuickView({
                 </button>
               )}
             </div>
-            <p className="quick-view-footnote">
+            <p className="quick-view-footnote" id={destinationHelp}>
               {en
-                ? 'Just looking does not mark this title as watched. Close to return to your feed.'
-                : 'Быстрый взгляд не отмечает просмотр. Закрой окно, чтобы вернуться к ленте.'}
+                ? 'Your rating, comments and available viewing options are on the full page.'
+                : 'Своя оценка, комментарии и доступные способы просмотра — в полной карточке.'}
             </p>
           </footer>
           {trailer && film.trailerUrl && (

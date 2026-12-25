@@ -35,8 +35,8 @@
   letter-spacing: 1.8px;
 }
 .quick-studio .quick-view-close {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: none;
   display: grid;
   place-items: center;
@@ -156,6 +156,7 @@
 .quick-studio .quick-view-genres {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 7px;
   margin: 18px 0 24px;
 }
@@ -171,6 +172,7 @@
   overflow-wrap: anywhere;
 }
 .quick-studio .quick-view-genres > button {
+  min-height: 44px;
   color: var(--accent);
 }
 .quick-studio-story {
@@ -200,7 +202,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 8px 0;
   margin-top: 7px;
   color: var(--accent);
@@ -233,13 +235,31 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.quick-collection-workspace {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.quick-collection-workspace h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.quick-collection-help {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
 .quick-studio-collections {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 8px;
 }
 .quick-studio .quick-studio-collections > button {
+  --collection-color: #c4b5fd;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -247,11 +267,24 @@
   gap: 8px;
   min-height: 46px;
   padding: 12px 10px;
-  border: 1px solid var(--border-hi);
+  border: 1px solid color-mix(in srgb, var(--collection-color) 38%, transparent);
   border-radius: 12px;
-  color: var(--text);
-  background: var(--surface);
+  color: var(--collection-color);
+  background: color-mix(in srgb, var(--collection-color) 7%, transparent);
   font-size: 11px;
+}
+.quick-studio .quick-studio-collections > .quick-favorite {
+  --collection-color: #fb7185;
+}
+:root[data-theme='light'] .quick-studio .quick-studio-collections > button {
+  --collection-color: #6d28d9;
+}
+:root[data-theme='light'] .quick-studio .quick-studio-collections > .quick-favorite {
+  --collection-color: #be185d;
+}
+.quick-studio .quick-studio-collections > button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--collection-color) 65%, transparent);
+  background: color-mix(in srgb, var(--collection-color) 15%, transparent);
 }
 .quick-studio-collections > button > svg {
   flex: none;
@@ -260,9 +293,9 @@
   overflow-wrap: anywhere;
 }
 .quick-studio .quick-studio-collections > button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-glow);
+  color: var(--collection-color);
+  border-color: color-mix(in srgb, var(--collection-color) 75%, transparent);
+  background: color-mix(in srgb, var(--collection-color) 22%, transparent);
 }
 .quick-studio .quick-studio-collections > button:disabled {
   opacity: 0.55;
@@ -340,7 +373,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   color: var(--text);
   margin: 0 0 12px auto;
   font-size: 11px;

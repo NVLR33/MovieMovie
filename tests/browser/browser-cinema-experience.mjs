@@ -136,6 +136,15 @@ try {
       'Пока без оценок',
     ),
   );
+  assert((await quick.locator('.quick-studio-header').innerText()).includes('БЫСТРЫЙ ПРОСМОТР'));
+  await quick.getByRole('region', { name: 'Личные списки', exact: true }).waitFor();
+  const listGroup = quick.getByRole('group', { name: 'Твои коллекции', exact: true });
+  assert.equal(await listGroup.getAttribute('aria-busy'), 'false');
+  assert.equal(await listGroup.getAttribute('aria-describedby'), await quick.locator('.quick-collection-help').getAttribute('id'));
+  assert((await quick.locator('.quick-collection-help').innerText()).includes('понадобится вход'));
+  assert.equal(await quick.getByRole('link', { name: 'Полная карточка', exact: true }).getAttribute('aria-describedby'), await quick.locator('.quick-view-footnote').getAttribute('id'));
+  assert((await quick.locator('.quick-view-footnote').innerText()).includes('Своя оценка, комментарии и доступные способы просмотра'));
+  assert.equal(await quick.getByRole('button', { name: /Я посмотрел|Оценить по критериям/ }).count(), 0, 'No second watched toggle or rating editor in quick view');
   const reveal = quick.getByRole('button', {
     name: 'Читать описание',
     exact: true,
@@ -194,11 +203,15 @@ try {
   await page.keyboard.press('Escape');
   await closed();
   await openQuick();
+  assert.equal(await quick.getByRole('button', { name: 'Трейлер', exact: true }).getAttribute('aria-expanded'), 'false');
   await quick.getByRole('button', { name: 'Трейлер', exact: true }).click();
+  assert.equal(await quick.getByRole('button', { name: 'Трейлер', exact: true }).getAttribute('aria-expanded'), 'true');
   await quick.locator('video').waitFor();
   assert.equal(await quick.locator('video').getAttribute('autoplay'), null);
   await page.keyboard.press('Escape');
   await quick.locator('video').waitFor({ state: 'detached' });
+  assert.equal(await quick.getByRole('button', { name: 'Трейлер', exact: true }).getAttribute('aria-expanded'), 'false');
+  assert(await quick.getByRole('button', { name: 'Трейлер', exact: true }).evaluate(node => node === document.activeElement), 'Closing the inline trailer restores focus to its trigger');
   assert(await quick.isVisible());
   await page.keyboard.press('Escape');
   await closed();
@@ -249,6 +262,9 @@ try {
   );
   audit.stage('real actions, synchronous duplicate guard and rollback');
   const save = quick.locator('.quick-save');
+  assert((await quick.locator('.quick-collection-help').innerText()).includes('Добавление в списки не отмечает просмотр'));
+  const saveOff = await save.evaluate(el => getComputedStyle(el).backgroundColor);
+
   let release,
     entered,
     finished,
@@ -276,6 +292,10 @@ try {
     });
     assert.equal(await save.isDisabled(), true);
     assert.equal(await quick.locator('.quick-favorite').isDisabled(), true);
+    assert.equal(await listGroup.getAttribute('aria-busy'), 'true');
+    assert((await quick.locator('.quick-studio-status').innerText()).includes('Окно можно закрыть'));
+    assert.equal(await quick.locator('.quick-view-close').isDisabled(), false);
+
     assert.equal(mutations, 1);
   } finally {
     release();
@@ -297,7 +317,9 @@ try {
     ).rows[0].n,
     1,
   );
+  assert.notEqual(await save.evaluate(el => getComputedStyle(el).backgroundColor), saveOff, 'Saved background is stronger');
   const favorite = quick.locator('.quick-favorite');
+  const favoriteOff = await favorite.evaluate(el => getComputedStyle(el).backgroundColor);
   await favorite.click();
   await page.waitForFunction(
     () =>
@@ -315,6 +337,8 @@ try {
     ).rows[0].n,
     1,
   );
+  assert.notEqual(await favorite.evaluate(el => getComputedStyle(el).backgroundColor), favoriteOff, 'Favorite background is stronger');
+  assert.equal(await favorite.innerText(), 'В любимом');
   await favorite.click();
   await page.waitForFunction(
     () =>
@@ -367,6 +391,13 @@ try {
         ),
         `${theme}/${width} page overflow`,
       );
+      const collectionColors = await quick.locator('.quick-studio-collections > button').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).color));
+      assert.notEqual(collectionColors[0], collectionColors[1], `${theme}/${width} bookmark and favorite colors differ`);
+      for (const selector of ['.quick-view-close', '.quick-studio-reveal', '.quick-view-genres > button', '.quick-studio-collections > button']) {
+        for (const control of await quick.locator(selector).all()) {
+          assert((await control.boundingBox()).height >= 44, `${theme}/${width} ${selector} touch height`);
+        }
+      }
       const ratio = await quick.locator('.primary-btn').evaluate((node) => {
         const style = getComputedStyle(node);
         const lum = (color) => {
@@ -385,8 +416,16 @@ try {
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       });
       assert(ratio >= 4.5, `${theme}/${width} primary contrast ${ratio}`);
-      if (['dark', 'light'].includes(theme) && [1440, 390].includes(width))
+      if (['dark', 'light'].includes(theme) && [1440, 390].includes(width)) {
         await page.screenshot({ path: `${shots}/quick-${theme}-${width}.png` });
+        await quick.locator('.quick-studio-footer').scrollIntoViewIfNeeded();
+        const footerBox = await quick.locator('.quick-studio-footer').boundingBox();
+        const closeBox = await quick.locator('.quick-view-close').boundingBox();
+        assert(footerBox.y >= 0 && footerBox.y + footerBox.height <= 900, 'Full-page context remains reachable inside the single dialog scroll');
+        assert(closeBox.y >= 0 && closeBox.y + closeBox.height <= 900 && closeBox.width >= 44, 'Close is reachable while reading footer context');
+        await page.screenshot({ path: `${shots}/quick-actions-${theme}-${width}.png` });
+        await quick.evaluate(node => node.scrollTo({ top: 0, behavior: 'instant' }));
+      }
     }
   }
   await page.keyboard.press('Escape');
@@ -452,6 +491,9 @@ try {
     await preview
       .getByRole('link', { name: 'Full movie page', exact: true })
       .focus();
+    assert((await preview.locator('.quick-collection-help').innerText()).includes('Sign in to keep personal lists'));
+    assert.equal(await preview.getByRole('button', { name: 'Add to favorites', exact: true }).count(), 1);
+    assert((await preview.locator('.quick-view-footnote').innerText()).includes('Your rating, comments and available viewing options'));
     const closeRect = await preview.locator('.quick-view-close').boundingBox();
     assert(
       closeRect.y >= 0 && closeRect.y + closeRect.height <= 480,
@@ -502,7 +544,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'PASS cinema experience: quick look preserves route/filter/scroll/focus; Back/Forward/reload/full-page history; explicit trailer; guest auth; real bookmark/favorite persistence and rollback; no automatic watches; 11 widths × five themes; synopsis/genre reveal, portaled poster, contrast and duplicate guard; manual spotlight and adaptive saved shelf.',
+    'PASS cinema experience: named personal-list group, guest guidance, distinct active list colors, accessible full-page context and 44px controls; quick look preserves route/filter/scroll/focus; Back/Forward/reload/full-page history; explicit trailer; guest auth; real bookmark/favorite persistence and rollback; no automatic watches; 11 widths × five themes; synopsis/genre reveal, portaled poster, contrast and duplicate guard; manual spotlight and adaptive saved shelf.',
   );
   await audit.finish();
   await context.close();
