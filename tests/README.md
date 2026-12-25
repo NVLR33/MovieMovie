@@ -81,6 +81,10 @@ SDK и синтетические frame-images подменяются на се�
 
 ## Коллекция и полигональные 3D-статуэтки
 
+- `npm run test:collection:backfill`: массовая выдача только десяти карточек,
+  предварительный отчёт без записи, пакетное чтение, откат/перезапуск и идемпотентность;
+  сохранение витрин/дат, отсутствие изменений всех остальных таблиц. Одноразовая PGlite.
+
 - `npm run test:collection`: actual API/services + disposable migrated PGlite,
   выдача по серверному дневнику, слоты/ownership/публичная минимизация и приватность.
 - `npm run test:collection:browser`: production UI с marker-guarded фикстурой,

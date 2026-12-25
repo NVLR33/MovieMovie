@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: npm run test:wallet 2>&1 | tee "$RUNNER_TEMP/audit-wallet.log"
       - name: Cinema collectible awards and public showcase
-        run: npm run test:collection
+        run: npm run test:collection && npm run test:collection:backfill
       - name: Pet progression, room purchases and final evolution
         run: npm run test:pet:progression
       - name: Realtime and storage

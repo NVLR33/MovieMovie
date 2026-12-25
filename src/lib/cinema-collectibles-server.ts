@@ -31,12 +31,19 @@ function serialize(
       : [];
   });
 }
-/** Caller holds the user's lock. Permanent awards; unwatch/re-watch cannot duplicate them. */
-export async function awardCinemaCollectibles(tx: Transaction, userId: number) {
+/** Shared authoritative eligibility for individual claims and maintenance previews. */
+export async function eligibleCinemaCollectibles(
+  tx: Transaction,
+  userId: number,
+) {
   const state = await progress(tx, userId);
-  const ids = Object.entries(state)
+  return Object.entries(state)
     .filter(([, value]) => value.eligible)
     .map(([id]) => id);
+}
+/** Caller holds the user's lock. Permanent awards; unwatch/re-watch cannot duplicate them. */
+export async function awardCinemaCollectibles(tx: Transaction, userId: number) {
+  const ids = await eligibleCinemaCollectibles(tx, userId);
   if (!ids.length) return [];
   return tx
     .insert(cinemaCollectibles)

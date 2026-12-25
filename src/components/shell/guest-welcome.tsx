@@ -19,7 +19,6 @@ import {
   MessageCircle,
   Orbit,
   Palette,
-  Play,
   Sparkles,
   Star,
   Trophy,
@@ -155,11 +154,11 @@ export default function GuestWelcome({
             <i /> НЕ ПРОСТО КАТАЛОГ. ТВОЯ КИНОВСЕЛЕННАЯ.
           </span>
           <h1>
-            Здесь кино
+            Не просто
             <br />
-            становится
+            смотреть.
             <br />
-            <em>твоей историей.</em>
+            <em>Чувствовать.</em>
           </h1>
           <p>
             Находи истории по настроению. Собирай впечатления. Замечай, как
@@ -181,53 +180,32 @@ export default function GuestWelcome({
             Без регистрации для знакомства. Без обязательных заданий.
           </span>
         </div>
-        <div
+        <figure
           className="welcome-universe"
-          aria-label="От одной истории к личной киновселенной"
+          aria-label="Кино как искусство открытий"
         >
-          <div className="welcome-orbit welcome-orbit-one" />
-          <div className="welcome-orbit welcome-orbit-two" />
-          <span className="welcome-star welcome-star-one" />
-          <span className="welcome-star welcome-star-two" />
-          <span className="welcome-star welcome-star-three" />
-          <div className="welcome-orbit-label welcome-label-one">
-            <Compass size={16} /> Открывай
-          </div>
-          <div className="welcome-orbit-label welcome-label-two">
-            <Bookmark size={16} /> Сохраняй
-          </div>
-          <div className="welcome-orbit-label welcome-label-three">
-            <Sparkles size={16} /> Расти в своём темпе
-          </div>
-          <div className="welcome-ticket">
-            <div className="welcome-ticket-head">
-              <Clapperboard size={20} />
-              <span>
-                ТВОЙ БИЛЕТ В <span className="brand-name">moviemovie</span>
-              </span>
-              <span>01</span>
-            </div>
-            <div className="welcome-ticket-art" aria-hidden="true">
-              <div />
-              <Play size={38} fill="currentColor" />
-              <span>
-                ЕЩЁ ОДНА ИСТОРИЯ.
-                <br />
-                ЕЩЁ ОДНА ЧАСТЬ ТЕБЯ.
-              </span>
-            </div>
-            <div className="welcome-ticket-bottom">
-              <span>ЗРИТЕЛЬ</span>
-              <b>Главная роль — твоя.</b>
-              <small>Место не ограничено. Темп выбираешь ты.</small>
-            </div>
-            <div className="welcome-ticket-stub">
-              <span>ОТ ЛЮБОПЫТСТВА</span>
-              <ArrowRight size={18} />
-              <span>К ОТКРЫТИЯМ</span>
-            </div>
-          </div>
-        </div>
+          <picture>
+            <source
+              media="(max-width: 760px)"
+              srcSet="/images/design/cinema-sculpture-640.webp"
+            />
+            <img
+              src="/images/design/cinema-sculpture-1280.webp"
+              alt=""
+              width="1280"
+              height="853"
+              fetchPriority="high"
+            />
+          </picture>
+          <span className="welcome-art-index" aria-hidden="true">
+            MM / 001
+          </span>
+          <figcaption>
+            <span>ОТКРЫВАЙ. СОБИРАЙ. ДЕЛИСЬ.</span>
+            <b>Хорошее кино оставляет след.</b>
+            <small>Какой будет твоя следующая история?</small>
+          </figcaption>
+        </figure>
       </header>
 
       <div className="welcome-contents" aria-label="Что внутри знакомства">

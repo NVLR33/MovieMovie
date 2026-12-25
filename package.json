@@ -64,6 +64,7 @@
     "test:shell:browser": "node tests/browser/browser-shell-navigation.mjs",
     "test:frame:browser": "node tests/browser/browser-frame-design.mjs",
     "test:experience:browser": "node tests/browser/browser-cinema-experience.mjs",
+    "test:cinema-design:browser": "node tests/browser/browser-cinema-design.mjs",
     "test:pages:browser": "node tests/browser/browser-cinema-pages.mjs",
     "test:personal:browser": "node tests/browser/browser-personal-cinema.mjs",
     "test:community-cinema:browser": "node tests/browser/browser-community-cinema.mjs",
@@ -109,7 +110,9 @@
     "test:telegram-mini:browser": "node tests/browser/browser-telegram-mini-app.mjs",
     "test:telegram:retention": "node tests/integration/telegram-retention.mjs",
     "test:cinema-assistant": "node tests/integration/cinema-assistant.mjs",
-    "test:cinema-assistant:browser": "node tests/browser/browser-cinema-assistant.mjs"
+    "test:cinema-assistant:browser": "node tests/browser/browser-cinema-assistant.mjs",
+    "collection:backfill": "tsx scripts/backfill-cinema-collectibles.ts",
+    "test:collection:backfill": "node tests/integration/cinema-collectibles-backfill.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "5.3.0",

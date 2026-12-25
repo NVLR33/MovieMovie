@@ -15,10 +15,12 @@
 | `npm run db:bundle` | `generate-supabase.ts` | Генерация SQL-файлов из истории миграций; сама БД не меняется |
 | `npm run db:status` | `migrate-db.ts --status` | Проверка статуса миграций |
 | `npm run db:verify` | `verify-db.ts` | Проверка структуры БД |
+| `npm run collection:backfill -- --dry-run` | `backfill-cinema-collectibles.ts` | Отчёт по недостающим карточкам для существующих дневников, без записи |
 
 ## Операции, требующие отдельного внимания
 
 - `npm run db:migrate` применяет ожидающие миграции к указанной БД.
+- `npm run collection:backfill -- --apply --confirm=cinema-collectibles` выдаёт только недостающие карточки 001–010; сначала отчёт и [инструкция](../docs/cinema-collectibles-backfill.md).
 - `npx tsx scripts/setup-db.ts` предназначен для **новой пустой** БД, не для обновления production.
 - `npm run images:migrate` переносит inline-изображения; сначала читайте [инструкцию](../docs/live-ui-storage.md) и проверяйте dry-run/параметры.
 - `setup-storage.ts` и `setup-trailer-storage.ts` меняют настройки хранилища.
