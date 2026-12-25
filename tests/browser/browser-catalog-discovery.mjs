@@ -179,6 +179,11 @@ try {
     true,
   );
   await load();
+  assert.equal(await page.locator('.catalog-console .catalog-active-filters').count(), 0);
+  assert.equal(await page.locator('#catalog-results .catalog-active-filters').count(), 1);
+  assert.equal(await page.getByLabel('Поиск в каталоге', { exact: true }).getAttribute('id'), await page.locator('.catalog-query-field > label').getAttribute('for'));
+  assert.equal(await panel.locator('.catalog-studio-filter').getAttribute('data-filter-active'), 'true');
+  assert.equal(await page.locator('.catalog-all-filters').getAttribute('data-filter-active'), 'true');
   await expectTitles(defs.map((d) => d[0]));
   // Category tiles count the current search/filter context, not the active format.
   assert.equal(await formats.getByRole('button').count(), 7);
@@ -507,6 +512,7 @@ try {
     .getByRole('button', { name: 'Сбросить фильтры', exact: true })
     .click();
   assert.equal(await chips.count(), 0);
+  await page.waitForFunction(() => document.activeElement === document.getElementById('catalog-results'));
   assert.equal(
     await page
       .getByRole('textbox', { name: 'Поиск в каталоге', exact: true })
@@ -663,6 +669,43 @@ try {
   await load(
     fixtureUrl + '&genre=' + encodeURIComponent('Драма') + '&sort=rating',
   );
+  assert.equal(await page.locator('.catalog-sort select').getAttribute('data-filter-active'), 'true');
+  assert.match(await page.locator('.catalog-result-summary > span').innerText(), /Всего в каталоге: \d+/);
+  // Keep keyboard focus in the selection while removing it, including the final chip.
+  const selected = page.locator('.catalog-active-chips button');
+  assert.equal(await selected.count(), 3);
+  await selected.first().focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('.catalog-active-chips button'));
+  assert.equal(await selected.count(), 2);
+  assert.match(await selected.first().getAttribute('aria-label'), /Студия/);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('.catalog-active-chips button'));
+  assert.equal(await selected.count(), 1);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement === document.getElementById('catalog-results'));
+  assert.equal(await chips.count(), 0);
+  assert.equal(await page.locator('.catalog-all-filters').getAttribute('data-filter-active'), 'false');
+  assert.equal(await page.locator('.catalog-sort select').getAttribute('data-filter-active'), 'false');
+  // Isolated five-theme control matrix, preserving the existing page composition.
+  await load(fixtureUrl + '&genre=' + encodeURIComponent('Драма') + '&sort=rating');
+  for (const theme of ['dark', 'light', 'pink', 'purple', 'yellow']) {
+    await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+    for (const width of [320, 390, 760, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1);
+      for (const selector of ['.catalog-query-field', '.catalog-active-filters', '.catalog-results-toolbar', '.catalog-sort']) {
+        assert(await page.locator(selector).evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${selector} fits ${theme}/${width}`);
+      }
+      assert(await page.locator('.catalog-result-summary > span').isVisible());
+      const searchBox = await page.locator('.catalog-search').boundingBox();
+      assert(searchBox.height >= 44, 'search remains touch sized');
+      if (['dark', 'light'].includes(theme) && [390, 1440].includes(width)) {
+        await page.locator('.catalog-console').screenshot({ path: `/tmp/mm-catalog-screenshots/controls-${theme}-${width}.png`, ...capture });
+        await page.locator('.catalog-result-deck').screenshot({ path: `/tmp/mm-catalog-screenshots/results-${theme}-${width}.png`, ...capture });
+      }
+    }
+  }
   const settings = await openSettings(page);
   await settings.getByRole('radio', { name: 'English', exact: true }).check();
   await settings.getByText('Settings applied.', { exact: true }).waitFor();
@@ -697,7 +740,7 @@ try {
   await guest.close();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed production catalog discovery: category count tiles/toggle/keyboard/search/touch targets, exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset, visible sort, runtime/era/country/trailer routes, undo/share/reload, manual next title from matching results, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
+    'Passed production catalog discovery: category count tiles/toggle/keyboard/search/touch targets, exact/contextual/deduplicated counts, synchronized tile/select/chips, anime formats, intersections/query/mood/rating/watch, custom and zero genres, individual/full reset and keyboard focus, result-adjacent selected controls, visible sort/total/active fields across five themes, runtime/era/country/trailer routes, undo/share/reload, manual next title from matching results, journal/shelf isolation and keyboard scroll, 8 widths/light/dark/EN, guest access and no runtime/hydration errors. Screenshots /tmp/mm-catalog-screenshots',
   );
 } finally {
   if (ids.length) {
