@@ -319,6 +319,7 @@ export function MobileMovieActions({
   title,
   rating,
   saved,
+  savedPending = false,
   bookmark,
   reviews,
   rate,
@@ -326,6 +327,7 @@ export function MobileMovieActions({
   title: string;
   rating: number;
   saved: boolean;
+  savedPending?: boolean;
   bookmark: () => void;
   reviews: () => void;
   rate: () => void;
@@ -343,6 +345,8 @@ export function MobileMovieActions({
           saved ? 'Убрать из списка просмотра' : 'Добавить в список просмотра'
         }
         aria-pressed={saved}
+        disabled={savedPending}
+        aria-busy={savedPending}
         onClick={bookmark}
       >
         <Bookmark size={20} fill={saved ? 'currentColor' : 'none'} />

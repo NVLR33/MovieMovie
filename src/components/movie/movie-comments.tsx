@@ -75,8 +75,11 @@ export default function MovieComments({
   }, []);
   const topComments = useMemo(() => comments.filter((c) => !c.parentId), [comments]);
 
+  const replyBlocked = draft.parentId === null ? '' : !comments.some(comment => comment.id === draft.parentId)
+    ? 'Ветка ответа больше недоступна. Текст сохранён. Отмени ответ, чтобы опубликовать его отдельно, или выбери другую ветку.'
+    : mutations.isDeleting(draft.parentId) ? 'Ветка сейчас удаляется. Дождись результата или выбери другого адресата — текст останется в поле.' : '';
   const submit = async () => {
-    if (draft.text.trim().length < 2 || submittingComment.current) return;
+    if (draft.text.trim().length < 2 || submittingComment.current || replyBlocked) return;
     const sent = draft;
     submittingComment.current = true;
     setPending(true);
@@ -120,6 +123,7 @@ export default function MovieComments({
               pending={pending}
               error={error}
               signedIn={!!user}
+              replyBlocked={replyBlocked}
               replyName={comments.find(item => item.id === draft.parentId)?.author?.username}
               inputRef={composerInput}
               onChange={changes => setDraft(current => updateCommentDraft(current, changes))}
@@ -138,7 +142,7 @@ export default function MovieComments({
                 currentUser={user}
                 mutations={mutations.forComment(c)}
                 reply={() => startReply(c.id)}
-                react={() => requireAuth(() => action({ action: 'react', commentId: c.id }))}
+                react={() => requireAuth(() => { void mutations.forComment(c).react(); })}
               />
               {comments
                 .filter((r) => r.parentId === c.id)
@@ -150,14 +154,7 @@ export default function MovieComments({
                       currentUser={user}
                       mutations={mutations.forComment(r)}
                       reply={() => startReply(c.id)}
-                      react={() =>
-                        requireAuth(() =>
-                          action({
-                            action: 'react',
-                            commentId: r.id,
-                          }),
-                        )
-                      }
+                      react={() => requireAuth(() => { void mutations.forComment(r).react(); })}
                     />
                   </div>
                 ))}
@@ -251,7 +248,7 @@ export function CommentRow({
 
         {!editing && (
           <div className="comment-buttons">
-            <button type="button" onClick={react} disabled={busy}>
+            <button type="button" onClick={react} disabled={busy} aria-busy={operation === 'reaction'} aria-label={`Нравится · ${c.likes || 0}`}>
               <Heart size={15} />
               {c.likes || 0}
             </button>
@@ -294,7 +291,7 @@ export function CommentRow({
           </div>
         )}
         <p className="comment-compose-status" role="status">
-          {operation === 'delete' ? 'Удаляем комментарий вместе с ответами…' : operation === 'spoiler' ? 'Сохраняем отметку спойлера…' : ''}
+          {operation === 'delete' ? 'Удаляем комментарий вместе с ответами…' : operation === 'spoiler' ? 'Сохраняем отметку спойлера…' : operation === 'reaction' ? 'Сохраняем реакцию…' : ''}
         </p>
         {operationError && <p className="comment-compose-error" role="alert">{operationError}</p>}
       </div>

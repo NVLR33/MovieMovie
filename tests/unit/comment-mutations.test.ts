@@ -127,7 +127,7 @@ test('cancelled confirmation/reason and validation errors never call the API or 
 });
 
 test('unconfirmed delete and spoiler errors unlock and require deliberate retry', async () => {
-  for (const kind of ['delete', 'spoiler'] as const) {
+  for (const kind of ['delete', 'spoiler', 'reaction'] as const) {
     const store = createCommentMutationStore();
     let writes = 0;
     assert.equal(

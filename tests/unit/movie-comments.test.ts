@@ -29,7 +29,7 @@ const row = (
       c: { ...comment, ...overrides },
       editor: { state: createCommentEditState({ ...comment, ...overrides }), begin: noop, change: noop, save: async () => {}, cancel: noop },
       currentUser,
-      mutations: { state: { pending: null, error: '' }, remove: async () => false, changeSpoiler: async () => false },
+      mutations: { state: { pending: null, error: '' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false },
       react: noop,
       reply: noop,
     }),
@@ -53,7 +53,7 @@ test('an open editor from another identity cannot reveal a spoiler draft', () =>
         state: { ...createCommentEditState({ body: 'Приватные несохранённые правки' }), open: true },
         begin: noop, change: noop, cancel: noop, save: async () => {},
       },
-      mutations: { state: { pending: null, error: '' }, remove: async () => false, changeSpoiler: async () => false }, react: noop, reply: noop,
+      mutations: { state: { pending: null, error: '' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false }, react: noop, reply: noop,
     }));
     assert.doesNotMatch(html, /Приватные несохранённые правки|Редактировать отзыв/);
     assert.match(html, /В отзыве есть спойлер/);
@@ -77,7 +77,7 @@ test('pending removal is named, busy and disables competing row actions', () => 
   const html = renderToStaticMarkup(createElement(CommentRow, {
     c: comment, currentUser: { id: 1, role: 'visitor' },
     editor: { state: createCommentEditState(comment), begin: noop, change: noop, cancel: noop, save: async () => {} },
-    mutations: { state: { pending: 'delete', error: '' }, remove: async () => false, changeSpoiler: async () => false },
+    mutations: { state: { pending: 'delete', error: '' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false },
     react: noop, reply: noop,
   }));
   assert.match(html, /aria-busy="true"/);
@@ -90,7 +90,7 @@ test('row-local mutation errors are escaped and announced without hiding a visib
   const html = renderToStaticMarkup(createElement(CommentRow, {
     c: comment, currentUser: { id: 2, role: 'moderator' },
     editor: { state: createCommentEditState(comment), begin: noop, change: noop, cancel: noop, save: async () => {} },
-    mutations: { state: { pending: null, error: '<script>bad()</script>' }, remove: async () => false, changeSpoiler: async () => false },
+    mutations: { state: { pending: null, error: '<script>bad()</script>' }, remove: async () => false, changeSpoiler: async () => false, react: async () => false },
     react: noop, reply: noop,
   }));
   assert.match(html, /role="alert">&lt;script&gt;/);

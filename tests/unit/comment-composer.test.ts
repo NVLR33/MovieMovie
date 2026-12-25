@@ -86,3 +86,12 @@ test('at the character limit emoji buttons cannot bypass maxLength', () => {
   );
   assert.doesNotMatch(html, /type="submit"[^>]+disabled=""/);
 });
+
+test('unavailable reply target keeps text/spoiler and an explicit cancel without silently publishing at root', () => {
+  const html = composer({ draft: { ...emptyCommentDraft, text: 'Мой ответ', parentId: 12, spoiler: true }, replyBlocked: 'Ветка больше недоступна. Отмени ответ.' });
+  assert.match(html, /role="alert">Ветка больше недоступна/);
+  assert.match(html, /Мой ответ/);
+  assert.match(html, /Отменить ответ/);
+  assert.match(html, /type="checkbox" checked=""/);
+  assert.match(html, /type="submit"[^>]+disabled=""/);
+});

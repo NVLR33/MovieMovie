@@ -13,3 +13,9 @@ export function applyCollectionUpdate<T extends Collections>(state: T, update: C
   if (kind === 'rate' && Number.isFinite(update.value)) return { ...state, ratings: [...state.ratings.filter(r => r.movieId !== movieId), { id: state.ratings.find(r => r.movieId === movieId)?.id || -movieId, movieId, value: update.value! }] };
   return state;
 }
+
+export type PendingCollectionUpdate = { actorId: number; update: CollectionUpdate };
+/** Rebase only the current account's pending UI choices, without holding a router transition. */
+export function applyPendingCollectionUpdates<T extends Collections & { user: { id: number } | null }>(state: T, pending: Record<string, PendingCollectionUpdate>): T {
+  return Object.values(pending).reduce((current, entry) => current.user?.id === entry.actorId ? applyCollectionUpdate(current, entry.update) : current, state);
+}

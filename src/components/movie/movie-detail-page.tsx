@@ -30,7 +30,7 @@ import { materialTone } from '@/lib/trailers';
 import IssueReportButton from '../admin/issue-report-button';
 import { MobileMovieActions } from '../shell/mobile-experience';
 import SectionTitle from '../shared/section-title';
-import { useFavoriteIds } from '../shared/collection-context';
+import { useCollectionAction, useFavoriteIds } from '../shared/collection-context';
 import { MagneticButton, MovieContextBar } from '../shared/cinema-interactions';
 import FilmGrid from './film-grid';
 import MaterialCover from './material-cover';
@@ -103,6 +103,9 @@ function MovieDetailContent({
   // ❤️ Состояние избранного
   const { ids: favoriteIds, toggle: toggleFavorite } = useFavoriteIds();
   const isFavorite = favoriteIds.has(film.id);
+  const bookmarkAction = useCollectionAction(film.id, 'bookmark');
+  const favoriteAction = useCollectionAction(film.id, 'favorite');
+  const watchAction = useCollectionAction(film.id, 'watch');
   const myRating = useMemo(
     () => data.ratings.find((r) => r.movieId === film.id)?.value || 0,
     [data.ratings, film.id],
@@ -157,6 +160,7 @@ function MovieDetailContent({
         title={film.title}
         rating={myRating}
         saved={saved}
+        savedPending={bookmarkAction.pending}
         rate={focusRating}
         reviews={() => setReviewsOpen(true)}
         bookmark={() =>
@@ -173,6 +177,7 @@ function MovieDetailContent({
         title={film.title}
         rating={formatFilmRating(film)}
         saved={saved}
+        savedPending={bookmarkAction.pending}
         bookmark={() =>
           requireAuth(() =>
             action(
@@ -285,6 +290,7 @@ function MovieDetailContent({
             watchUrl={film.watchUrl}
             trailerUrl={film.trailerUrl}
             watched={isWatched}
+            watchedPending={watchAction.pending}
             onTrailer={() => setTrailerOpen(true)}
             onWatched={() =>
               requireAuth(() =>
@@ -299,6 +305,8 @@ function MovieDetailContent({
           <div className="detail-library-actions" role="group" aria-label="Личная коллекция">
             <MagneticButton
               active={saved}
+              disabled={bookmarkAction.pending}
+              aria-busy={bookmarkAction.pending}
               kind="bookmark"
               className="outline-btn"
               onClick={() =>
@@ -316,6 +324,8 @@ function MovieDetailContent({
 
             <MagneticButton
               active={isFavorite}
+              disabled={favoriteAction.pending}
+              aria-busy={favoriteAction.pending}
               kind="heart"
               type="button"
               className={`outline-btn detail-favorite-btn ${isFavorite ? 'is-favorite' : ''}`}
@@ -334,6 +344,10 @@ function MovieDetailContent({
             >
               <Share2 size={18} />
             </button>
+          </div>
+          <div className="detail-action-feedback">
+            <p role="status">{[bookmarkAction, favoriteAction, watchAction].some(state => state.pending) ? 'Сохраняем личные отметки…' : ''}</p>
+            {([['Желаемое', bookmarkAction], ['Любимое', favoriteAction], ['Дневник', watchAction]] as const).map(([label, state]) => state.error && <p key={label} role="alert">{label}: {state.error}</p>)}
           </div>
           <a className="detail-rating-entry" href="#story-verdict">
             <Star size={16} aria-hidden="true" />

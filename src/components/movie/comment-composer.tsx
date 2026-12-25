@@ -11,6 +11,7 @@ export default function CommentComposer({
   error,
   signedIn,
   replyName,
+  replyBlocked = '',
   inputRef,
   onChange,
   onEmoji,
@@ -21,6 +22,7 @@ export default function CommentComposer({
   error: string;
   signedIn: boolean;
   replyName?: string;
+  replyBlocked?: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onChange: (
     changes: Partial<Pick<CommentDraft, 'text' | 'spoiler' | 'parentId'>>,
@@ -36,7 +38,7 @@ export default function CommentComposer({
       className="comment-compose-fields"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        if (!replyBlocked) onSubmit();
       }}
     >
       {draft.parentId !== null && (
@@ -55,6 +57,7 @@ export default function CommentComposer({
           </button>
         </div>
       )}
+      {replyBlocked && <p className="comment-compose-error" role="alert">{replyBlocked}</p>}
       <label className="comment-compose-label" htmlFor={inputId}>
         Текст отзыва
       </label>
@@ -133,7 +136,7 @@ export default function CommentComposer({
           type="submit"
           className="primary-btn small"
           aria-busy={pending}
-          disabled={pending || draft.text.trim().length < 2}
+          disabled={pending || !!replyBlocked || draft.text.trim().length < 2}
         >
           <Send size={15} aria-hidden="true" />{' '}
           {pending ? 'Публикуем…' : 'Опубликовать'}

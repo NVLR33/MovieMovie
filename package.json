@@ -112,7 +112,8 @@
     "test:cinema-assistant": "node tests/integration/cinema-assistant.mjs",
     "test:cinema-assistant:browser": "node tests/browser/browser-cinema-assistant.mjs",
     "collection:backfill": "tsx scripts/backfill-cinema-collectibles.ts",
-    "test:collection:backfill": "node tests/integration/cinema-collectibles-backfill.mjs"
+    "test:collection:backfill": "node tests/integration/cinema-collectibles-backfill.mjs",
+    "test:actions:browser": "node tests/browser/browser-material-actions.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "5.3.0",

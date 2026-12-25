@@ -38,6 +38,7 @@ export default function MaterialActionGroups({
   watchUrl,
   trailerUrl,
   watched,
+  watchedPending = false,
   onTrailer,
   onWatched,
 }: {
@@ -46,6 +47,7 @@ export default function MaterialActionGroups({
   watchUrl?: string | null;
   trailerUrl?: string | null;
   watched: boolean;
+  watchedPending?: boolean;
   onTrailer: () => void;
   onWatched: () => void;
 }) {
@@ -103,6 +105,8 @@ export default function MaterialActionGroups({
           type="button"
           className={`outline-btn detail-watch-toggle ${watched ? 'watched-done' : ''}`}
           aria-pressed={watched}
+          aria-busy={watchedPending}
+          disabled={watchedPending}
           aria-describedby={helpId}
           onClick={onWatched}
         >

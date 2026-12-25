@@ -33,3 +33,28 @@ test('upload checks magic bytes and hard limits, not only claimed MIME type', ()
   assert(!validImageBytes(new Uint8Array(MAX_IMAGE_BYTES+1),'image/png'));
   assert(!validImageBytes(new Uint8Array(),'image/png'));
 });
+
+test('pending overlays preserve concurrent choices and rollback only the failed key', async () => {
+  const { applyPendingCollectionUpdates } = await import('../../src/lib/optimistic-collections');
+  const base = { ...empty, user: { id: 1 } };
+  const pending = { bookmark: { actorId: 1, update: update('bookmark') }, favorite: { actorId: 1, update: update('favorite') } };
+  const optimistic = applyPendingCollectionUpdates(base, pending);
+  assert.equal(optimistic.bookmarks.length, 1);
+  assert.deepEqual(optimistic.favoriteIds, [7]);
+  const rollback = applyPendingCollectionUpdates(base, { favorite: pending.favorite });
+  assert.equal(rollback.bookmarks.length, 0);
+  assert.deepEqual(rollback.favoriteIds, [7]);
+  assert.equal(rollback.xp, 123);
+  assert.deepEqual(base.bookmarks, []);
+});
+
+test('confirmed snapshot rebasing never duplicates pending entries or transfers them to another account', async () => {
+  const { applyPendingCollectionUpdates } = await import('../../src/lib/optimistic-collections');
+  const base = { ...empty, user: { id: 1 } };
+  const pending = { bookmark: { actorId: 1, update: update('bookmark') } };
+  const confirmed = applyCollectionUpdate(base, update('bookmark'));
+  assert.equal(applyPendingCollectionUpdates(confirmed, pending).bookmarks.length, 1);
+  assert.equal(applyPendingCollectionUpdates({ ...base, user: { id: 2 } }, pending).bookmarks.length, 0);
+  assert.equal(applyPendingCollectionUpdates({ ...base, user: null }, pending).bookmarks.length, 0);
+  assert.equal(applyPendingCollectionUpdates(base, {}), base);
+});

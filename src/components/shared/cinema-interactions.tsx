@@ -56,7 +56,7 @@ export function ReviewDrawer({ open, close, children }: { open: boolean; close: 
   </dialog>, document.body);
 }
 
-export function MovieContextBar({ anchor, title, rating, saved, bookmark }: { anchor: RefObject<HTMLDivElement | null>; title: string; rating: string; saved: boolean; bookmark: () => void }) {
+export function MovieContextBar({ anchor, title, rating, saved, savedPending = false, bookmark }: { anchor: RefObject<HTMLDivElement | null>; title: string; rating: string; saved: boolean; savedPending?: boolean; bookmark: () => void }) {
   const [visible, setVisible] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -79,7 +79,7 @@ export function MovieContextBar({ anchor, title, rating, saved, bookmark }: { an
     return () => { observer.disconnect(); resize.disconnect(); };
   }, [anchor]);
   if (!slot || !visible) return null;
-  return createPortal(<div className="movie-context-bar"><strong title={title}>{title}</strong><span><Star size={13} />{rating}</span><MagneticButton active={saved} kind="bookmark" className="outline-btn small" onClick={bookmark}><Bookmark size={15} fill={saved ? 'currentColor' : 'none'} /><span>{saved ? 'В списке' : 'Буду смотреть'}</span></MagneticButton></div>, slot);
+  return createPortal(<div className="movie-context-bar"><strong title={title}>{title}</strong><span><Star size={13} />{rating}</span><MagneticButton active={saved} kind="bookmark" className="outline-btn small" disabled={savedPending} aria-busy={savedPending} onClick={bookmark}><Bookmark size={15} fill={saved ? 'currentColor' : 'none'} /><span>{saved ? 'В списке' : 'Буду смотреть'}</span></MagneticButton></div>, slot);
 }
 
 export function RatingCelebration({ sequence }: { sequence: number }) {

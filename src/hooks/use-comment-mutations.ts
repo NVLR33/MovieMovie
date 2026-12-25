@@ -14,6 +14,7 @@ export type CommentMutations = {
   state: CommentMutationState;
   remove: () => Promise<boolean>;
   changeSpoiler: () => Promise<boolean>;
+  react: () => Promise<boolean>;
 };
 
 export function useCommentMutations(
@@ -29,6 +30,7 @@ export function useCommentMutations(
   const keyFor = (id: number) => `${user?.id ?? 'guest'}:${id}`;
   return {
     isPending: (id: number) => !!store.getSnapshot()[keyFor(id)]?.pending,
+    isDeleting: (id: number) => store.getSnapshot()[keyFor(id)]?.pending === 'delete',
     forComment(comment: Target): CommentMutations {
       const key = keyFor(comment.id);
       const owner = !!user && user.id === comment.author.id;
@@ -73,6 +75,10 @@ export function useCommentMutations(
             },
             action,
           );
+        },
+        async react() {
+          if (!user) return false;
+          return store.run(key, 'reaction', () => ({ payload: { action: 'react', commentId: comment.id }, success: '' }), action);
         },
         async changeSpoiler() {
           if (!moderator) return false;

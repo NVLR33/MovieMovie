@@ -1,4 +1,4 @@
-export type CommentMutationKind = 'delete' | 'spoiler';
+export type CommentMutationKind = 'delete' | 'spoiler' | 'reaction';
 export type CommentMutationState = {
   pending: CommentMutationKind | null;
   error: string;
@@ -52,7 +52,8 @@ export function createCommentMutationStore() {
           error =
             kind === 'delete'
               ? 'Не удалось подтвердить удаление. Проверь обсуждение перед повторной попыткой.'
-              : 'Не удалось подтвердить изменение спойлера. Проверь отметку перед повторной попыткой.';
+              : kind === 'spoiler' ? 'Не удалось подтвердить изменение спойлера. Проверь отметку перед повторной попыткой.'
+              : 'Не удалось подтвердить реакцию. Проверь счётчик перед повторной попыткой.';
         return ok;
       } catch {
         error =
