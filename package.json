@@ -64,6 +64,7 @@
     "test:shell:browser": "node tests/browser/browser-shell-navigation.mjs",
     "test:frame:browser": "node tests/browser/browser-frame-design.mjs",
     "test:experience:browser": "node tests/browser/browser-cinema-experience.mjs",
+    "test:cinema-design:browser": "node tests/browser/browser-cinema-design.mjs",
     "test:pages:browser": "node tests/browser/browser-cinema-pages.mjs",
     "test:personal:browser": "node tests/browser/browser-personal-cinema.mjs",
     "test:community-cinema:browser": "node tests/browser/browser-community-cinema.mjs",

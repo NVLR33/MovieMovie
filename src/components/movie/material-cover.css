@@ -109,17 +109,6 @@
 :root .film-card .material-cover > .card-shade {
   pointer-events: none;
 }
-:root .detail-poster {
-  height: auto;
-  aspect-ratio: 2/3;
-  border: 0;
-  border-radius: 14px;
-  box-shadow: none;
-  transform: none;
-}
-:root .detail-poster::after {
-  content: none;
-}
 :root .detail-poster:hover {
   transform: none;
 }

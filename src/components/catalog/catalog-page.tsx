@@ -21,6 +21,8 @@ import {
   catalogCategoryCounts,
   type CatalogOptions,
 } from '@/lib/catalog-filter';
+import MaterialCover from '../movie/material-cover';
+import { rankMaterials } from '@/lib/material-ranking';
 import { VIEWING_EMOTIONS } from '@/lib/movie-impressions';
 import { catalogGenreChoices } from '@/lib/catalog-genres';
 import CatalogScreening from './catalog-screening';
@@ -32,7 +34,10 @@ import {
   CatalogViewNote,
   useCatalogView,
 } from './catalog-explorer';
-import CatalogDiscovery, { CatalogActiveFilters, CatalogCategories } from './catalog-discovery';
+import CatalogDiscovery, {
+  CatalogActiveFilters,
+  CatalogCategories,
+} from './catalog-discovery';
 import FilmGrid from '../movie/film-grid';
 
 export default function CatalogPage({
@@ -57,8 +62,20 @@ export default function CatalogPage({
   renderRoulette: (films: FilmType[]) => ReactNode;
 }) {
   const searchParams = useSearchParams();
-  const [options, setOptions] = useState(() => parseCatalogOptions(searchParams, searchValue));
-  const { query, category, genre, studio, year, sort, minRating, watchFilter, mood } = options;
+  const [options, setOptions] = useState(() =>
+    parseCatalogOptions(searchParams, searchValue),
+  );
+  const {
+    query,
+    category,
+    genre,
+    studio,
+    year,
+    sort,
+    minRating,
+    watchFilter,
+    mood,
+  } = options;
   const [catalogView] = useCatalogView();
   const [history, setHistory] = useState<CatalogOptions[]>([]);
   const change = (next: CatalogOptions) => {
@@ -74,8 +91,10 @@ export default function CatalogPage({
     }
   };
   const defaults = parseCatalogOptions({ get: () => null });
-  const update = <K extends keyof CatalogOptions>(key: K, value: CatalogOptions[K]) =>
-    change({ ...options, [key]: value });
+  const update = <K extends keyof CatalogOptions>(
+    key: K,
+    value: CatalogOptions[K],
+  ) => change({ ...options, [key]: value });
   const reset = () => change(defaults);
   const [filtersOpen, setFiltersOpen] = useState(() =>
     [
@@ -102,7 +121,11 @@ export default function CatalogPage({
     Number(options.country !== 'all') +
     Number(options.trailer !== 'all');
   const catalogGenres = useMemo(
-    () => catalogGenreChoices(films.flatMap((f) => catalogTokens(f.genre)), genre).map(item => item.value),
+    () =>
+      catalogGenreChoices(
+        films.flatMap((f) => catalogTokens(f.genre)),
+        genre,
+      ).map((item) => item.value),
     [films, genre],
   );
   const catalogStudios = useMemo(
@@ -125,6 +148,15 @@ export default function CatalogPage({
     [films, options, watchedIds],
   );
 
+  const topCovers = useMemo(
+    () =>
+      rankMaterials(films, {
+        metric: 'rating',
+        category: 'Все',
+        limit: 10,
+      }).materials.slice(0, 3),
+    [films],
+  );
   const categoryCounts = useMemo(
     () => catalogCategoryCounts(films, options, watchedIds),
     [films, options, watchedIds],
@@ -135,11 +167,13 @@ export default function CatalogPage({
       <div className="catalog-editorial-head">
         <div className="page-heading catalog-heading">
           <div>
-            <span className="eyebrow">{en ? 'THE STORY LIBRARY' : 'БИБЛИОТЕКА ВПЕЧАТЛЕНИЙ'}</span>
+            <span className="eyebrow">
+              {en ? 'THE moviemovie LIBRARY' : 'КАТАЛОГ / moviemovie'}
+            </span>
             <h1>
-              {en ? 'Less scrolling.' : 'Меньше поиска.'}
+              {en ? 'Find your' : 'Найди своё'}
               <br />
-              <em>{en ? 'More cinema.' : 'Больше кино.'}</em>
+              <em>{en ? 'kind of cinema.' : 'большое кино.'}</em>
             </h1>
             <p>
               {en
@@ -166,7 +200,21 @@ export default function CatalogPage({
               )}
         </div>
 
-        <button type="button" className="catalog-top-entry" onClick={() => go('/top')}>
+        <button
+          type="button"
+          className="catalog-top-entry"
+          onClick={() => go('/top')}
+        >
+          <div className="catalog-top-art" aria-hidden="true">
+            {topCovers.map((story) => (
+              <MaterialCover
+                key={story.id}
+                film={story}
+                preview={false}
+                badges={false}
+              />
+            ))}
+          </div>
           <Crown size={18} />
           <span>
             {en
@@ -184,12 +232,18 @@ export default function CatalogPage({
         onChange={change}
       />
       <div className="catalog-workbench">
-        <aside className="catalog-console" aria-label={en ? 'Selection console' : 'Пульт подбора'}>
+        <aside
+          className="catalog-console"
+          aria-label={en ? 'Selection console' : 'Пульт подбора'}
+        >
           <header className="catalog-console-heading">
-            <span className="eyebrow">{en ? 'YOUR SELECTION' : 'ТВОЯ ВЫБОРКА'}</span>
-            <h2>{en ? 'Set your course' : 'Настроить курс'}</h2>
+            <span className="eyebrow">
+              {en ? 'YOUR SELECTION' : 'ТВОЯ ВЫБОРКА'}
+            </span>
+            <h2>{en ? 'Make it yours' : 'Подобрать кино'}</h2>
             <a className="catalog-jump-results" href="#catalog-results">
-              {en ? 'Jump to results' : 'К результатам'} <ArrowRight size={15} />
+              {en ? 'Jump to results' : 'К результатам'}{' '}
+              <ArrowRight size={15} />
             </a>
           </header>
           <div className="catalog-search">
@@ -207,7 +261,9 @@ export default function CatalogPage({
             {query && (
               <button
                 type="button"
-                aria-label={en ? 'Clear catalog search' : 'Очистить поиск в каталоге'}
+                aria-label={
+                  en ? 'Clear catalog search' : 'Очистить поиск в каталоге'
+                }
                 onClick={() => update('query', '')}
               >
                 <X size={17} />
@@ -218,7 +274,9 @@ export default function CatalogPage({
 
           <div className="catalog-mood-heading">
             <span className="eyebrow">
-              {en ? 'MOOD FROM VIEWER IMPRESSIONS' : 'НАСТРОЕНИЕ ПО ВПЕЧАТЛЕНИЯМ'}
+              {en
+                ? 'MOOD FROM VIEWER IMPRESSIONS'
+                : 'НАСТРОЕНИЕ ПО ВПЕЧАТЛЕНИЯМ'}
             </span>
             <button
               type="button"
@@ -242,7 +300,9 @@ export default function CatalogPage({
             <button
               type="button"
               aria-pressed={options.emotion === 'all' && mood === 'all'}
-              onClick={() => change({ ...options, mood: 'all', emotion: 'all' })}
+              onClick={() =>
+                change({ ...options, mood: 'all', emotion: 'all' })
+              }
             >
               {en ? '✨ Any mood' : '✨ Любое настроение'}
             </button>
@@ -251,13 +311,15 @@ export default function CatalogPage({
                 key={item.id}
                 type="button"
                 aria-pressed={options.emotion === item.id}
-                onClick={() => change({
-                  ...options,
-                  // Old shared links may carry an editorial mood. Choosing a
-                  // viewer impression replaces it instead of hiding an intersection.
-                  mood: 'all',
-                  emotion: options.emotion === item.id ? 'all' : item.id,
-                })}
+                onClick={() =>
+                  change({
+                    ...options,
+                    // Old shared links may carry an editorial mood. Choosing a
+                    // viewer impression replaces it instead of hiding an intersection.
+                    mood: 'all',
+                    emotion: options.emotion === item.id ? 'all' : item.id,
+                  })
+                }
               >
                 <span aria-hidden="true">{item.icon}</span> {item.label}
               </button>
@@ -268,7 +330,11 @@ export default function CatalogPage({
               ? 'The same impressions viewers select when rating a title. Results use saved responses, not genres. Titles without responses appear under “Any mood”.'
               : 'Те же впечатления, что и при оценке тайтла. Ищем по ответам зрителей, а не по жанрам. Тайтлы без ответов — в «Любом настроении».'}
           </p>
-          <div id="catalog-precise-filters" className="catalog-filter-panel" hidden={!filtersOpen}>
+          <div
+            id="catalog-precise-filters"
+            className="catalog-filter-panel"
+            hidden={!filtersOpen}
+          >
             <header>
               <SlidersHorizontal size={18} />
               <div>
@@ -286,7 +352,12 @@ export default function CatalogPage({
                 <select
                   className="catalog-genre-filter"
                   aria-label={en ? 'Genre' : 'Жанр'}
-                  value={catalogGenres.find(value => value.toLocaleLowerCase() === genre.toLocaleLowerCase()) ?? genre}
+                  value={
+                    catalogGenres.find(
+                      (value) =>
+                        value.toLocaleLowerCase() === genre.toLocaleLowerCase(),
+                    ) ?? genre
+                  }
                   onChange={(e) => update('genre', e.target.value)}
                 >
                   {catalogGenres.map((g) => (
@@ -302,7 +373,9 @@ export default function CatalogPage({
                   value={studio}
                   onChange={(e) => update('studio', e.target.value)}
                 >
-                  <option value="Все студии">{en ? 'All studios' : 'Все студии'}</option>
+                  <option value="Все студии">
+                    {en ? 'All studios' : 'Все студии'}
+                  </option>
                   {catalogStudios.map((st) => (
                     <option key={st}>{st}</option>
                   ))}
@@ -315,8 +388,12 @@ export default function CatalogPage({
                   value={year}
                   onChange={(e) => update('year', e.target.value)}
                 >
-                  <option value="Любой год">{en ? 'Any year' : 'Любой год'}</option>
-                  <option value="before1960">{en ? 'Before 1960' : 'До 1960 года'}</option>
+                  <option value="Любой год">
+                    {en ? 'Any year' : 'Любой год'}
+                  </option>
+                  <option value="before1960">
+                    {en ? 'Before 1960' : 'До 1960 года'}
+                  </option>
                   {[
                     ...new Set([
                       ...films.map((f) => f.year),
@@ -336,7 +413,9 @@ export default function CatalogPage({
                   value={minRating}
                   onChange={(e) => update('minRating', e.target.value)}
                 >
-                  <option value="0">{en ? 'Any rating' : 'Любой рейтинг'}</option>
+                  <option value="0">
+                    {en ? 'Any rating' : 'Любой рейтинг'}
+                  </option>
                   {['7', '8', '9'].map((score) => (
                     <option key={score} value={score}>
                       {en ? 'From' : 'От'} {score}.0
@@ -357,9 +436,15 @@ export default function CatalogPage({
                   value={watchFilter}
                   onChange={(e) => update('watchFilter', e.target.value)}
                 >
-                  <option value="all">{en ? 'All titles' : 'Все материалы'}</option>
-                  <option value="watched">{en ? 'Watched' : '✓ Просмотренные'}</option>
-                  <option value="unwatched">{en ? 'Unwatched' : '○ Непросмотренные'}</option>
+                  <option value="all">
+                    {en ? 'All titles' : 'Все материалы'}
+                  </option>
+                  <option value="watched">
+                    {en ? 'Watched' : '✓ Просмотренные'}
+                  </option>
+                  <option value="unwatched">
+                    {en ? 'Unwatched' : '○ Непросмотренные'}
+                  </option>
                 </select>
               </label>
             </div>
@@ -395,19 +480,33 @@ export default function CatalogPage({
             en={en}
             onCategory={(value) => update('category', value)}
           />
-          <div className="catalog-result-deck" id="catalog-results" tabIndex={-1}>
+          <div
+            className="catalog-result-deck"
+            id="catalog-results"
+            tabIndex={-1}
+          >
             <div className="catalog-deck-heading">
               <div>
-                <span className="eyebrow">{en ? 'THE BIG SCREEN' : 'БОЛЬШОЙ ЭКРАН'}</span>
-                <h2>{en ? 'Your next discovery' : 'Твоё следующее открытие'}</h2>
+                <span className="eyebrow">
+                  {en ? 'THE BIG SCREEN' : 'БОЛЬШОЙ ЭКРАН'}
+                </span>
+                <h2>
+                  {en ? 'Your next discovery' : 'Твоё следующее открытие'}
+                </h2>
               </div>
               <CatalogViewControls en={en} />
             </div>
             <CatalogViewNote view={catalogView} en={en} />
             <div className="catalog-results-toolbar">
-              <p className="catalog-result-summary" role="status" aria-live="polite">
+              <p
+                className="catalog-result-summary"
+                role="status"
+                aria-live="polite"
+              >
                 {en ? 'Found' : 'Найдено'}: <strong>{filtered.length}</strong>
-                <span>{en ? 'titles in your selection' : 'историй по твоему выбору'}</span>
+                <span>
+                  {en ? 'titles in your selection' : 'историй по твоему выбору'}
+                </span>
               </p>
               <label className="catalog-sort">
                 <span>{en ? 'Sort order' : 'Сортировка'}</span>
@@ -416,13 +515,25 @@ export default function CatalogPage({
                   value={sort}
                   onChange={(e) => update('sort', e.target.value)}
                 >
-                  <option value="popular">{en ? 'Popular' : 'Популярные'}</option>
-                  <option value="rating">{en ? 'By rating' : 'По рейтингу'}</option>
-                  <option value="new">{en ? 'Newest first' : 'Сначала новые'}</option>
-                  <option value="old">{en ? 'Oldest first' : 'Сначала старые'}</option>
-                  <option value="title">{en ? 'By title' : 'По названию'}</option>
+                  <option value="popular">
+                    {en ? 'Popular' : 'Популярные'}
+                  </option>
+                  <option value="rating">
+                    {en ? 'By rating' : 'По рейтингу'}
+                  </option>
+                  <option value="new">
+                    {en ? 'Newest first' : 'Сначала новые'}
+                  </option>
+                  <option value="old">
+                    {en ? 'Oldest first' : 'Сначала старые'}
+                  </option>
+                  <option value="title">
+                    {en ? 'By title' : 'По названию'}
+                  </option>
                   <option value="duration">
-                    {en ? 'Shorter features first' : 'Сначала короткий полный метр'}
+                    {en
+                      ? 'Shorter features first'
+                      : 'Сначала короткий полный метр'}
                   </option>
                 </select>
               </label>

@@ -32,7 +32,6 @@
   padding: 0;
 }
 .movie-detail-page .detail-header-facts .detail-credit { min-width: 0; }
-.movie-detail-page .detail-header-facts .detail-credit-wide { grid-column: 1 / -1; }
 .movie-detail-page .detail-header-facts dt { font-size: 8px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; line-height: 1.5; }
 .movie-detail-page .detail-header-facts dd { margin: 0; min-width: 0; font-size: 11px; line-height: 1.65; color: var(--text); overflow-wrap: anywhere; }
 .movie-detail-page .detail-header-facts .info-inline-links { display: inline; }
@@ -81,7 +80,6 @@
 .movie-detail-page .detail-badges .info-inline-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 760px) {
   .cinema-experience .movie-detail-page .detail-hero .detail-header-facts {
-    grid-column: 1 / -1;
     margin: 0;
     padding-top: 16px;
     scroll-margin-top: 190px;
@@ -93,15 +91,9 @@
 }
 @media (max-width: 360px) {
   .movie-detail-page .detail-header-facts dl { grid-template-columns: minmax(0,1fr); }
-  .movie-detail-page .detail-header-facts .detail-credit { grid-column: 1; }
 }
 
 /* Secondary maintenance actions stay outside the personal collection ticket. */
-.cinema-experience .movie-detail-page .detail-hero-footer {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
 .movie-detail-page .detail-hero-footer .issue-report-trigger {
   max-width: 100%;
   min-height: 36px;
@@ -115,18 +107,11 @@
   .movie-detail-page .detail-hero-footer .manage-film { min-height: 44px; }
 }
 
-/* Keep the opening aligned to its content, rather than stretching the ticket. */
-.cinema-experience .movie-detail-page .detail-hero { padding-top: 26px; gap: 20px 24px; }
-.cinema-experience .movie-detail-page .detail-intro,
-.cinema-experience .movie-detail-page .detail-poster,
-.cinema-experience .movie-detail-page .detail-ticket { align-self: start; }
-.cinema-experience .movie-detail-page .detail-ticket { padding: 16px; }
+/* Compact semantic spacing; opening geometry lives in material-detail.css. */
 .cinema-experience .movie-detail-page .detail-ticket-heading { gap: 6px; }
 .cinema-experience .movie-detail-page .detail-ticket .detail-rating { margin-block: 14px; }
 .cinema-experience .movie-detail-page .detail-ticket .detail-actions { gap: 8px; }
 .movie-detail-page .detail-hero .detail-header-facts { margin-top: 16px; padding-top: 12px; }
-.movie-detail-page .detail-header-facts .detail-credit-wide { grid-column: auto; }
-.movie-detail-page .detail-header-facts .detail-credit-cast { grid-column: 1 / -1; }
 
 /* One shared surface: ratings on the left, discussion entry on the right. */
 .cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace {
@@ -181,7 +166,6 @@
   .cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace { grid-template-columns: minmax(0,1fr) 210px; }
 }
 @media (max-width: 760px) {
-  .cinema-experience .movie-detail-page .detail-hero { padding: 20px 18px; gap: 18px; }
   .cinema-experience .movie-detail-page .detail-body-workspace .detail-response-workspace { grid-template-columns: minmax(0,1fr); }
   .cinema-experience .movie-detail-page .detail-response-workspace .community-review-entry { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; border-left: 0; border-top: 1px solid var(--border); padding: 18px; gap: 12px; }
   .detail-response-workspace .community-review-entry>div { flex: 1; min-width: 140px; }
@@ -191,9 +175,6 @@
   .impression-mood-tags a { min-height: 44px; }
   .movie-detail-page .detail-hero .detail-header-facts { margin-top: 0; }
 }
-@media (max-width: 360px) {
-  .movie-detail-page .detail-header-facts .detail-credit { grid-column: 1; }
-}
 
 .impression-my-moods { margin-top: 8px; }
 .impression-my-moods>summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 11px; cursor: pointer; list-style: none; }
@@ -201,26 +182,8 @@
 .impression-my-moods>summary::after { content: '+'; font-size: 16px; }
 .impression-my-moods[open]>summary::after { content: '−'; }
 
-/* The facts use the space under both the cover and synopsis. The ticket spans
-   those rows, so neither column forces a large empty rectangle below the other. */
-.cinema-experience .movie-detail-page .detail-hero-tools { margin: 0; }
-.cinema-experience .movie-detail-page .detail-hero>.detail-header-facts { grid-column: 1 / -1; }
+/* Wide facts layout; the feature owner determines placement. */
 @media (min-width: 1181px) {
-  .cinema-experience .movie-detail-page .detail-hero {
-    grid-template-areas: "poster intro ticket" "facts facts ticket" "footer footer footer";
-    grid-template-rows: auto auto auto;
-    align-content: start;
-  }
-  .cinema-experience .movie-detail-page .detail-hero:has(.detail-hero-tools) {
-    grid-template-areas: "tools tools tools" "poster intro ticket" "facts facts ticket" "footer footer footer";
-    grid-template-rows: auto auto auto auto;
-  }
-  .cinema-experience .movie-detail-page .detail-hero-tools { grid-area: tools; }
-  .cinema-experience .movie-detail-page .detail-hero .detail-poster { grid-area: poster; }
-  .cinema-experience .movie-detail-page .detail-hero .detail-intro { grid-area: intro; }
-  .cinema-experience .movie-detail-page .detail-hero>.detail-header-facts { grid-area: facts; margin: 0; }
-  .cinema-experience .movie-detail-page .detail-hero .detail-ticket { grid-area: ticket; }
-  .cinema-experience .movie-detail-page .detail-hero .detail-hero-footer { grid-area: footer; }
+  .cinema-experience .movie-detail-page .detail-hero>.detail-header-facts { margin: 0; }
   .movie-detail-page .detail-header-facts dl { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px 24px; }
-  .movie-detail-page .detail-header-facts .detail-credit-cast { grid-column: span 2; }
 }

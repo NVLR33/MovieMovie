@@ -38,16 +38,24 @@ import { useFavoriteIds } from '../shared/collection-context';
 import { MagneticButton, MovieContextBar } from '../shared/cinema-interactions';
 import FilmGrid from './film-grid';
 import MaterialCover from './material-cover';
-import { DetailDescription, DetailTags, detailTitleStyle } from './material-detail-parts';
+import {
+  DetailDescription,
+  DetailTags,
+  detailTitleStyle,
+} from './material-detail-parts';
 import MaterialPlayer from './material-player';
 import MovieComments from './movie-comments';
-import MovieImpressions, { type MovieImpressionsHandle } from './movie-impressions';
+import MovieImpressions, {
+  type MovieImpressionsHandle,
+} from './movie-impressions';
 import SeriesPanel from './series-panel';
 import { InfoInlineLinks, TitleHeaderFacts } from './title-header-facts';
 import { TrailerDialog } from './trailer-preview';
 
 export default function MovieDetail(
-  props: Omit<ComponentProps<typeof MovieDetailContent>, 'film'> & { film?: FilmType },
+  props: Omit<ComponentProps<typeof MovieDetailContent>, 'film'> & {
+    film?: FilmType;
+  },
 ) {
   if (!props.film)
     return (
@@ -58,7 +66,9 @@ export default function MovieDetail(
         </button>
       </div>
     );
-  return <MovieDetailContent {...props} film={props.film} key={props.film.id} />;
+  return (
+    <MovieDetailContent {...props} film={props.film} key={props.film.id} />
+  );
 }
 
 function MovieDetailContent({
@@ -75,7 +85,13 @@ function MovieDetailContent({
   film: FilmType;
   data: Pick<
     Data,
-    'user' | 'films' | 'bookmarks' | 'ratings' | 'watches' | 'comments' | 'favoriteCounts'
+    | 'user'
+    | 'films'
+    | 'bookmarks'
+    | 'ratings'
+    | 'watches'
+    | 'comments'
+    | 'favoriteCounts'
   >;
   go: (s: string) => void;
   action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
@@ -87,7 +103,9 @@ function MovieDetailContent({
 }) {
   const posterAnchor = useRef<HTMLDivElement>(null);
   const searchParams = useSearchParams();
-  const [reviewsOpen, setReviewsOpen] = useState(() => searchParams.get('discussion') === '1');
+  const [reviewsOpen, setReviewsOpen] = useState(
+    () => searchParams.get('discussion') === '1',
+  );
   const requireAuth = (callback: () => void) => {
     if (!data.user) setReviewsOpen(false);
     requestAuth(callback);
@@ -130,7 +148,11 @@ function MovieDetailContent({
         .filter(Boolean),
     );
     return data.films
-      .filter((f) => f.id !== film.id && f.genre.split(',').some((g) => genres.has(g.trim())))
+      .filter(
+        (f) =>
+          f.id !== film.id &&
+          f.genre.split(',').some((g) => genres.has(g.trim())),
+      )
       .slice(0, 5);
   }, [data.films, film.id, film.genre]);
 
@@ -142,14 +164,19 @@ function MovieDetailContent({
     if (ratingInFlight.current) return false;
     ratingInFlight.current = true;
     try {
-      return await action({ action: 'rate', movieId: film.id, criteria }, 'Оценка сохранена');
+      return await action(
+        { action: 'rate', movieId: film.id, criteria },
+        'Оценка сохранена',
+      );
     } finally {
       ratingInFlight.current = false;
     }
   };
 
   return (
-    <div className={`movie-detail-page ${film.title.length > 75 ? 'detail-long-title' : ''}`}>
+    <div
+      className={`movie-detail-page ${film.title.length > 75 ? 'detail-long-title' : ''}`}
+    >
       {trailerOpen && film.trailerUrl && (
         <TrailerDialog
           url={film.trailerUrl}
@@ -190,7 +217,9 @@ function MovieDetailContent({
         <button className="back-link" onClick={() => go('/catalog')}>
           ← Назад в каталог
         </button>
-        <span className="detail-edition-label">Фильм · впечатления · обсуждение</span>
+        <span className="detail-edition-label">
+          {film.category} · впечатления · обсуждение
+        </span>
       </div>
 
       <div
@@ -248,14 +277,22 @@ function MovieDetailContent({
             {film.episodes ? <span>{film.episodes} серий</span> : null}
           </div>
           <DetailDescription key={film.id} text={film.description || ''} />
-          <DetailTags genre={film.genre || ''} studio={film.studio || ''} go={go} />
+          <DetailTags
+            genre={film.genre || ''}
+            studio={film.studio || ''}
+            go={go}
+          />
         </div>
         <TitleHeaderFacts film={film} go={go} />
         <aside className="detail-ticket" aria-label="Твоё место в этой истории">
           <div className="detail-ticket-heading">
             <span className="eyebrow">ТВОЁ МЕСТО В ИСТОРИИ</span>
             <span className="detail-ticket-status">
-              {isWatched ? 'Уже в твоей истории' : saved ? 'В планах на вечер' : 'Новая глава'}
+              {isWatched
+                ? 'Уже в твоей истории'
+                : saved
+                  ? 'В планах на вечер'
+                  : 'Новая глава'}
             </span>
           </div>
           <div className="detail-rating">
@@ -280,7 +317,9 @@ function MovieDetailContent({
                 title="Сколько пользователей добавили материал в любимое"
               >
                 <Heart size={17} fill="#fb7185" color="#fb7185" />
-                <span>{fmt(data.favoriteCounts?.[film.id] || 0)} в любимом</span>
+                <span>
+                  {fmt(data.favoriteCounts?.[film.id] || 0)} в любимом
+                </span>
               </span>
             </div>
           </div>
@@ -296,13 +335,17 @@ function MovieDetailContent({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <MonitorPlay size={17} /> Где посмотреть ещё <ExternalLink size={15} />
+                    <MonitorPlay size={17} /> Где посмотреть ещё{' '}
+                    <ExternalLink size={15} />
                   </a>
                 )}
               </div>
             )}
             {trailerSource(film.trailerUrl) && (
-              <button className="outline-btn" onClick={() => setTrailerOpen(true)}>
+              <button
+                className="outline-btn"
+                onClick={() => setTrailerOpen(true)}
+              >
                 <Play size={16} />
                 Трейлер
               </button>
@@ -325,7 +368,11 @@ function MovieDetailContent({
               {isWatched ? 'Просмотрено' : 'Я посмотрел'}
             </button>
           </div>
-          <div className="detail-library-actions" role="group" aria-label="Личная коллекция">
+          <div
+            className="detail-library-actions"
+            role="group"
+            aria-label="Личная коллекция"
+          >
             <MagneticButton
               active={saved}
               kind="bookmark"
@@ -373,7 +420,10 @@ function MovieDetailContent({
             auth={() => requireAuth(() => {})}
           />
           {['admin', 'moderator'].includes(data.user?.role || '') && (
-            <button className="outline-btn manage-film" onClick={() => edit(film)}>
+            <button
+              className="outline-btn manage-film"
+              onClick={() => edit(film)}
+            >
               <Pencil size={16} />
               Редактировать материал
             </button>
@@ -398,7 +448,11 @@ function MovieDetailContent({
         <div className="detail-lower">
           <div className="detail-main">
             <div className="detail-response-workspace">
-              <div className="rating-panel-advanced" id="story-verdict" tabIndex={-1}>
+              <div
+                className="rating-panel-advanced"
+                id="story-verdict"
+                tabIndex={-1}
+              >
                 <MovieImpressions
                   ref={ratingEditor}
                   key={`${film.id}:${data.user?.id || 'guest'}`}
@@ -422,7 +476,10 @@ function MovieDetailContent({
                 </span>
                 <div>
                   <h3>
-                    Комментарии <span className="detail-comment-count">{movieComments.length}</span>
+                    Комментарии{' '}
+                    <span className="detail-comment-count">
+                      {movieComments.length}
+                    </span>
                   </h3>
                   <p>
                     {movieComments.length
@@ -437,7 +494,9 @@ function MovieDetailContent({
                   onClick={() => setReviewsOpen(true)}
                 >
                   <MessageCircle size={17} />
-                  {movieComments.length ? 'Открыть комментарии' : 'Написать комментарий'}
+                  {movieComments.length
+                    ? 'Открыть комментарии'
+                    : 'Написать комментарий'}
                   <ArrowRight size={16} />
                 </button>
               </div>

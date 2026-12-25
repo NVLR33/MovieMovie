@@ -137,10 +137,7 @@ p{margin:0}
 /* ══════════════════════════════════════════════════════════════
    [STYLE:DETAIL] Film detail page
    ══════════════════════════════════════════════════════════════ */
-.back-link{display:flex;align-items:center;color:var(--muted);font-size:11px;margin:2px 0 18px;transition:color .2s}.back-link:hover{color:var(--accent)}
-.detail-hero{border-radius:var(--radius-lg);min-height:440px;display:flex;align-items:center;gap:36px;padding:36px;background-size:cover;background-position:center;border:2px solid var(--rating-color);overflow:hidden;box-shadow:0 0 35px color-mix(in srgb,var(--rating-color),transparent 65%),inset 0 1px rgba(255,255,255,.06)}
-.detail-poster{width:225px;flex:none;aspect-ratio:.69;border-radius:var(--radius);overflow:hidden;border:none;box-shadow:0 12px 40px rgba(0,0,0,.5)}.detail-poster img{width:100%;height:100%;border-radius:var(--radius)}
-.detail-intro{max-width:640px;color:white}.detail-badges{display:flex;align-items:center;gap:10px;color:#ccc;font-size:11px;margin-bottom:16px}.detail-badges .eyebrow{color:var(--rating-color)}.detail-intro h1{font-size:clamp(30px,3.2vw,48px);line-height:1.08;margin:0 0 5px}.original-title{color:#a8a7b0;font-size:13px;margin-bottom:20px;font-weight:500}
+.back-link{display:flex;align-items:center;color:var(--muted);font-size:11px;margin:2px 0 18px;transition:color .2s}.back-link:hover{color:var(--accent)}.detail-poster img{width:100%;height:100%;border-radius:var(--radius)}.detail-badges{display:flex;align-items:center;gap:10px;color:#ccc;font-size:11px;margin-bottom:16px}.detail-badges .eyebrow{color:var(--rating-color)}.detail-intro h1{font-size:clamp(30px,3.2vw,48px);line-height:1.08;margin:0 0 5px}.original-title{color:#a8a7b0;font-size:13px;margin-bottom:20px;font-weight:500}
 .detail-rating{display:flex;align-items:center;gap:14px;margin-bottom:20px}.big-rating{display:flex;align-items:center;gap:6px;color:var(--rating-color);font-size:28px;font-weight:900}.rating-of{font-size:14px;color:#adacb3;line-height:1.1}.rating-of small{font-size:10px}.detail-views{font-size:11px;display:flex;align-items:center;gap:5px;color:#aaa;margin-left:20px}
 .detail-description{max-width:600px;color:rgba(210,208,215,.9);font-size:13px;line-height:1.7;margin-bottom:16px}.genre-list{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:22px}.genre-list button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);backdrop-filter:blur(10px);border-radius:20px;padding:6px 12px;color:#ddd;font-size:10px;transition:all .2s}.genre-list button:hover{border-color:var(--rating-color);color:var(--rating-color)}
 .detail-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.square-btn{width:44px;height:44px;border:1px solid rgba(255,255,255,.25);border-radius:var(--radius-sm);display:grid;place-items:center;transition:.2s}.square-btn:hover{border-color:var(--accent);color:var(--accent)}.watch-external{display:inline-flex;gap:7px;align-items:center;color:var(--rating-color);font-size:11px;margin-top:18px;font-weight:600}
@@ -245,8 +242,8 @@ p{margin:0}
    ══════════════════════════════════════════════════════════════ */
 @media(max-width:1300px){.sidebar{width:220px}.main-wrap{margin-left:220px}.content{padding:28px 28px 65px}.topbar{padding:0 28px}.quick-stat{padding:2px 14px}.featured-grid,.film-grid{gap:12px}.games-grid{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:1050px){.sidebar{width:68px}.side-brand{padding:0 16px}.side-brand>span:last-child,.nav-group-label,.nav-item span,.nav-item small,.sidebar-discover,.sidebar-bottom{display:none}.side-scroll{padding:20px 10px}.nav-item{justify-content:center;padding:0}.nav-item.active::before{left:-10px}.section-gap{margin-top:22px}.main-wrap{margin-left:68px}.featured-grid,.film-grid{grid-template-columns:repeat(4,1fr)}.games-grid{grid-template-columns:repeat(3,1fr)}.challenge-grid{grid-template-columns:repeat(2,1fr)}.challenge-overview{grid-template-columns:repeat(2,1fr)}.pulse-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:760px){.sidebar{animation:none;width:250px;transform:translateX(-100%);transition:transform .25s}.sidebar.mobile-open{transform:translateX(0)}.sidebar.mobile-open .side-brand>span:last-child,.sidebar.mobile-open .nav-group-label,.sidebar.mobile-open .nav-item span,.sidebar.mobile-open .sidebar-discover,.sidebar.mobile-open .sidebar-bottom{display:initial}.sidebar.mobile-open .nav-item{justify-content:flex-start;padding:0 14px}.sidebar.mobile-open .side-scroll{padding:22px 12px}.sidebar.mobile-open .sidebar-discover{display:block}.sidebar.mobile-open .sidebar-bottom{display:block}.mobile-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:35}.main-wrap{margin-left:0}.topbar{height:64px;padding:0 16px;gap:8px}.mobile-menu{display:grid}.top-search{height:36px}.top-search kbd,.user-trigger-name,.top-divider{display:none}.top-actions{gap:4px}.content{padding:20px 16px 50px}.footer{padding:20px 16px;flex-wrap:wrap}.footer>span{margin-left:0}.hero{height:380px}.hero-content{padding:22px}.hero-corner{display:none}.quick-stats{grid-template-columns:repeat(2,1fr);row-gap:12px}.quick-stat:nth-child(2){border:0}.featured-grid,.film-grid{grid-template-columns:repeat(3,1fr)}.editorial-row{grid-template-columns:1fr}.community-cards{grid-template-columns:1fr}.community-card{min-height:0}.detail-hero{gap:18px;padding:20px}.detail-poster{width:155px}.detail-lower{grid-template-columns:1fr}.detail-side{order:-1}.info-panel{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.info-panel .eyebrow{grid-column:1/-1}.profile-tiles{grid-template-columns:1fr}.achievement-grid{grid-template-columns:repeat(2,1fr)}.games-grid{grid-template-columns:repeat(2,1fr)}.people-grid{grid-template-columns:1fr}.challenges-row{grid-template-columns:1fr}.cine-day-banner{flex-wrap:wrap}.mw-stats{grid-template-columns:repeat(2,1fr)}.chat-layout{grid-template-columns:1fr;height:auto;min-height:auto}.chat-sidebar{max-height:200px;border-right:0;border-bottom:1px solid var(--border)}.chat-messages{min-height:300px}.chat-drawer{width:calc(100vw - 20px);right:10px;bottom:10px;height:70vh}.cover-actions{margin-top:7px;width:100%;justify-content:flex-end}.collab-grid{grid-template-columns:1fr}.ticket-album{grid-template-columns:1fr}.room-layout{grid-template-columns:1fr;height:auto}.profile-cover[data-style="2"] .profile-cover-content,.profile-cover[data-style="5"] .profile-cover-content{flex-direction:row}.profile-cover[data-style="2"] .cover-edit,.profile-cover[data-style="5"] .cover-edit{order:3;margin-left:auto}.profile-cover[data-style="4"] .cover-edit{position:static;margin:auto}.profile-cover[data-style="4"] .cover-identity h1{font-size:22px}.profile-cover[data-style="3"] .cover-identity h1,.profile-cover[data-style="5"] .cover-identity h1{font-size:26px}}
-@media(max-width:520px){.welcome-line{display:block}.welcome-line h1{font-size:26px}.date-pill{display:none}.top-search{flex:1}.top-search input{font-size:11px}.language-switch{font-size:10px}.top-actions .theme-menu{display:none}.user-trigger .avatar{width:30px!important;height:30px!important}.hero{height:420px;background-position:62% center}.hero-content{padding:18px}.hero h2{font-size:36px}.hero p{font-size:11px}.hero-meta{gap:6px;font-size:10px;flex-wrap:wrap}.hero-meta span:not(:first-child)::before{margin-right:3px}.hero-buttons .primary-btn{font-size:11px;padding:10px 14px}.quick-stat{padding:2px 8px}.quick-stat b{font-size:16px}.quick-icon{width:32px;height:32px}.quick-stat small{font-size:9px}.section-heading h2{font-size:22px}.featured-grid,.film-grid{grid-template-columns:repeat(2,1fr);gap:10px}.poster-wrap{aspect-ratio:.72}.card-info h3{font-size:12px}.editorial-row{margin-top:18px}.roulette-banner{gap:14px}.roulette-orbit{width:50px;height:50px}.page-heading{align-items:start}.page-heading h1{font-size:30px}.heading-count{display:none}.filter-bar select{flex:1}.filter-spacer{display:none}.result-count{order:3}.detail-hero{display:block;background-position:center}.detail-poster{width:135px;margin-bottom:18px}.detail-intro h1{font-size:30px}.detail-actions .primary-btn{width:100%}.detail-views{margin-left:4px}.rating-panel{display:block}.rate-control{margin-top:16px}.stars-rate button svg{width:20px}.discussion,.rating-panel,.info-panel{padding:16px}.comment-reply{margin-left:20px}.profile-cover{height:280px}.profile-cover-content{left:16px;right:16px;bottom:16px;flex-wrap:wrap;gap:8px}.cover-label{left:16px}.avatar-edit .avatar{width:70px!important;height:70px!important}.cover-identity{flex-basis:calc(100% - 86px)}.cover-identity h1{font-size:26px}.cover-edit{margin-left:auto}.profile-mini-stat{width:82px;padding:10px}.profile-mini-stat small{font-size:9px}.level-card{padding:10px;gap:7px}.level-card strong{display:none}.level-emblem{width:30px;height:30px}.level-card span{font-size:8px}.custom-grid{grid-template-columns:1fr}.profile-level-row{gap:5px}.achievement-grid{grid-template-columns:1fr}.podium{gap:5px}.podium-person{padding:8px;min-height:185px}.podium-person.podium-1{min-height:215px}.podium-person .avatar{width:42px!important;height:42px!important}.podium-person b{font-size:10px}.podium-person strong{font-size:11px}.podium-person small{font-size:9px;text-align:center}.games-grid{gap:8px}.game-card{padding:14px;min-height:175px}.game-card h3{font-size:12px}.game-options{grid-template-columns:1fr}.game-next{display:block}.game-next button{margin-top:10px}.form-two,.form-three{grid-template-columns:1fr}.admin-stats{grid-template-columns:repeat(2,1fr)}.admin-row>span{display:none}.glass-modal{padding:22px}.footer p{display:none}.pulse-grid{gap:7px}.pulse-card{padding:8px;gap:7px}.pulse-card img{width:40px;height:60px}.pulse-card h3{font-size:10px}.pulse-card .eyebrow{font-size:7px}.pulse-card p{display:none}.chat-drawer{width:calc(100vw - 10px);right:5px;bottom:5px;height:75vh;border-radius:var(--radius)}.friends-stats-summary{grid-template-columns:1fr;gap:5px}.chat-bubble{max-width:88%}.otd-section,.challenges-bar,.season-pass,.monthly-wrap,.cine-day-banner,.time-capsule-banner{margin-top:8px}.mw-stats{grid-template-columns:1fr}.challenge-grid{grid-template-columns:1fr}.challenge-overview{grid-template-columns:1fr}.challenge-month-tabs{gap:3px}.challenge-month-tab{padding:7px 10px;font-size:11px}.challenge-card{min-height:auto;padding:16px}}
+@media(max-width:760px){.sidebar{animation:none;width:250px;transform:translateX(-100%);transition:transform .25s}.sidebar.mobile-open{transform:translateX(0)}.sidebar.mobile-open .side-brand>span:last-child,.sidebar.mobile-open .nav-group-label,.sidebar.mobile-open .nav-item span,.sidebar.mobile-open .sidebar-discover,.sidebar.mobile-open .sidebar-bottom{display:initial}.sidebar.mobile-open .nav-item{justify-content:flex-start;padding:0 14px}.sidebar.mobile-open .side-scroll{padding:22px 12px}.sidebar.mobile-open .sidebar-discover{display:block}.sidebar.mobile-open .sidebar-bottom{display:block}.mobile-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:35}.main-wrap{margin-left:0}.topbar{height:64px;padding:0 16px;gap:8px}.mobile-menu{display:grid}.top-search{height:36px}.top-search kbd,.user-trigger-name,.top-divider{display:none}.top-actions{gap:4px}.content{padding:20px 16px 50px}.footer{padding:20px 16px;flex-wrap:wrap}.footer>span{margin-left:0}.hero{height:380px}.hero-content{padding:22px}.hero-corner{display:none}.quick-stats{grid-template-columns:repeat(2,1fr);row-gap:12px}.quick-stat:nth-child(2){border:0}.featured-grid,.film-grid{grid-template-columns:repeat(3,1fr)}.editorial-row{grid-template-columns:1fr}.community-cards{grid-template-columns:1fr}.community-card{min-height:0}.detail-lower{grid-template-columns:1fr}.detail-side{order:-1}.info-panel{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.info-panel .eyebrow{grid-column:1/-1}.profile-tiles{grid-template-columns:1fr}.achievement-grid{grid-template-columns:repeat(2,1fr)}.games-grid{grid-template-columns:repeat(2,1fr)}.people-grid{grid-template-columns:1fr}.challenges-row{grid-template-columns:1fr}.cine-day-banner{flex-wrap:wrap}.mw-stats{grid-template-columns:repeat(2,1fr)}.chat-layout{grid-template-columns:1fr;height:auto;min-height:auto}.chat-sidebar{max-height:200px;border-right:0;border-bottom:1px solid var(--border)}.chat-messages{min-height:300px}.chat-drawer{width:calc(100vw - 20px);right:10px;bottom:10px;height:70vh}.cover-actions{margin-top:7px;width:100%;justify-content:flex-end}.collab-grid{grid-template-columns:1fr}.ticket-album{grid-template-columns:1fr}.room-layout{grid-template-columns:1fr;height:auto}.profile-cover[data-style="2"] .profile-cover-content,.profile-cover[data-style="5"] .profile-cover-content{flex-direction:row}.profile-cover[data-style="2"] .cover-edit,.profile-cover[data-style="5"] .cover-edit{order:3;margin-left:auto}.profile-cover[data-style="4"] .cover-edit{position:static;margin:auto}.profile-cover[data-style="4"] .cover-identity h1{font-size:22px}.profile-cover[data-style="3"] .cover-identity h1,.profile-cover[data-style="5"] .cover-identity h1{font-size:26px}}
+@media(max-width:520px){.welcome-line{display:block}.welcome-line h1{font-size:26px}.date-pill{display:none}.top-search{flex:1}.top-search input{font-size:11px}.language-switch{font-size:10px}.top-actions .theme-menu{display:none}.user-trigger .avatar{width:30px!important;height:30px!important}.hero{height:420px;background-position:62% center}.hero-content{padding:18px}.hero h2{font-size:36px}.hero p{font-size:11px}.hero-meta{gap:6px;font-size:10px;flex-wrap:wrap}.hero-meta span:not(:first-child)::before{margin-right:3px}.hero-buttons .primary-btn{font-size:11px;padding:10px 14px}.quick-stat{padding:2px 8px}.quick-stat b{font-size:16px}.quick-icon{width:32px;height:32px}.quick-stat small{font-size:9px}.section-heading h2{font-size:22px}.featured-grid,.film-grid{grid-template-columns:repeat(2,1fr);gap:10px}.poster-wrap{aspect-ratio:.72}.card-info h3{font-size:12px}.editorial-row{margin-top:18px}.roulette-banner{gap:14px}.roulette-orbit{width:50px;height:50px}.page-heading{align-items:start}.page-heading h1{font-size:30px}.heading-count{display:none}.filter-bar select{flex:1}.filter-spacer{display:none}.result-count{order:3}.detail-intro h1{font-size:30px}.detail-actions .primary-btn{width:100%}.detail-views{margin-left:4px}.rating-panel{display:block}.rate-control{margin-top:16px}.stars-rate button svg{width:20px}.discussion,.rating-panel,.info-panel{padding:16px}.comment-reply{margin-left:20px}.profile-cover{height:280px}.profile-cover-content{left:16px;right:16px;bottom:16px;flex-wrap:wrap;gap:8px}.cover-label{left:16px}.avatar-edit .avatar{width:70px!important;height:70px!important}.cover-identity{flex-basis:calc(100% - 86px)}.cover-identity h1{font-size:26px}.cover-edit{margin-left:auto}.profile-mini-stat{width:82px;padding:10px}.profile-mini-stat small{font-size:9px}.level-card{padding:10px;gap:7px}.level-card strong{display:none}.level-emblem{width:30px;height:30px}.level-card span{font-size:8px}.custom-grid{grid-template-columns:1fr}.profile-level-row{gap:5px}.achievement-grid{grid-template-columns:1fr}.podium{gap:5px}.podium-person{padding:8px;min-height:185px}.podium-person.podium-1{min-height:215px}.podium-person .avatar{width:42px!important;height:42px!important}.podium-person b{font-size:10px}.podium-person strong{font-size:11px}.podium-person small{font-size:9px;text-align:center}.games-grid{gap:8px}.game-card{padding:14px;min-height:175px}.game-card h3{font-size:12px}.game-options{grid-template-columns:1fr}.game-next{display:block}.game-next button{margin-top:10px}.form-two,.form-three{grid-template-columns:1fr}.admin-stats{grid-template-columns:repeat(2,1fr)}.admin-row>span{display:none}.glass-modal{padding:22px}.footer p{display:none}.pulse-grid{gap:7px}.pulse-card{padding:8px;gap:7px}.pulse-card img{width:40px;height:60px}.pulse-card h3{font-size:10px}.pulse-card .eyebrow{font-size:7px}.pulse-card p{display:none}.chat-drawer{width:calc(100vw - 10px);right:5px;bottom:5px;height:75vh;border-radius:var(--radius)}.friends-stats-summary{grid-template-columns:1fr;gap:5px}.chat-bubble{max-width:88%}.otd-section,.challenges-bar,.season-pass,.monthly-wrap,.cine-day-banner,.time-capsule-banner{margin-top:8px}.mw-stats{grid-template-columns:1fr}.challenge-grid{grid-template-columns:1fr}.challenge-overview{grid-template-columns:1fr}.challenge-month-tabs{gap:3px}.challenge-month-tab{padding:7px 10px;font-size:11px}.challenge-card{min-height:auto;padding:16px}}
 /* ══════════════════════════════════════════════════════════════
    [STYLE:ABOUT_ADMIN] Project documentation page
    ══════════════════════════════════════════════════════════════ */
@@ -416,7 +413,7 @@ p{margin:0}
 .achievement-card.maxed{animation:maxed-glow 3s ease-in-out infinite alternate;border-color:var(--gold)!important}@keyframes maxed-glow{0%{box-shadow:0 0 10px rgba(240,198,116,.15)}100%{box-shadow:0 0 25px rgba(240,198,116,.35)}}
 
 /* ── Achievements categories ── */
-.ach-progress-outer{height:8px;background:var(--surface2);border-radius:20px;overflow:hidden;margin:0 0 22px}.ach-progress-inner{height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:20px;transition:width 1s cubic-bezier(.22,.68,0,1.2);animation:progress-reveal 1.2s cubic-bezier(.22,.68,0,1.2) .3s both}@keyframes progress-reveal{from{width:0!important}to{}}
+.ach-progress-outer{height:8px;background:var(--surface2);border-radius:20px;overflow:hidden;margin:0 0 22px}.ach-progress-inner{height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:20px;transition:width 1s cubic-bezier(.22,.68,0,1.2);animation:progress-reveal 1.2s cubic-bezier(.22,.68,0,1.2) .3s both}@keyframes progress-reveal{from{width:0!important}}
 .ach-cats-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:30px}.ach-cat-pill{display:flex;align-items:center;gap:7px;border:1px solid var(--border);background:var(--surface);border-radius:20px;padding:7px 14px;font-size:11px;font-weight:700;animation:fadeUp .3s ease both}.ach-cat-pill b{color:var(--accent)}.ach-category-section{margin-bottom:36px}.ach-category-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border)}.ach-category-header h3{font-size:18px;margin:0}.ach-category-header span{font-size:11px;color:var(--accent);font-weight:800;background:var(--accent-glow);padding:4px 10px;border-radius:20px}.achievement-card.maxed .achievement-icon{animation:icon-float 2s ease-in-out infinite}@keyframes icon-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 
 /* ── Challenge cards entrance ── */
@@ -431,7 +428,7 @@ p{margin:0}
 .profile-cover::after{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;animation:grain-move 8s steps(10) infinite}@keyframes grain-move{0%{transform:translate(0,0)}10%{transform:translate(-2%,-1%)}20%{transform:translate(1%,2%)}30%{transform:translate(-1%,0%)}40%{transform:translate(2%,1%)}50%{transform:translate(0,-2%)}60%{transform:translate(-2%,2%)}70%{transform:translate(1%,-1%)}80%{transform:translate(-1%,1%)}100%{transform:translate(0,0)}}
 
 /* ── Level bar animated fill ── */
-.level-track i{animation:bar-fill 1.4s cubic-bezier(.22,.68,0,1.2) .5s both}@keyframes bar-fill{from{width:0!important}to{}}
+.level-track i{animation:bar-fill 1.4s cubic-bezier(.22,.68,0,1.2) .5s both}@keyframes bar-fill{from{width:0!important}}
 
 /* ── Notifications bell shake ── */
 .notice-dot~*{animation:none}.notice-button:has(.notice-dot){animation:bell-shake 3s ease-in-out infinite}@keyframes bell-shake{0%,85%,100%{transform:rotate(0)}87%{transform:rotate(-12deg)}89%{transform:rotate(12deg)}91%{transform:rotate(-8deg)}93%{transform:rotate(8deg)}95%{transform:rotate(-4deg)}97%{transform:rotate(4deg)}}
@@ -1603,18 +1600,6 @@ select:focus {
    ГЛАВНЫЙ БЛОК МАТЕРИАЛА
 ========================================= */
 
-.detail-hero {
-  position: relative;
-  isolation: isolate;
-
-  transition:
-    box-shadow 0.5s ease,
-    border-color 0.4s ease;
-
-  animation: detail-hero-enter 0.75s
-    cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @keyframes detail-hero-enter {
   from {
     opacity: 0;
@@ -1629,48 +1614,11 @@ select:focus {
 
 /* Дополнительное атмосферное свечение */
 
-.detail-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-
-  border-radius: inherit;
-
-  background:
-    radial-gradient(
-      ellipse 55% 70% at 80% 20%,
-      color-mix(
-        in srgb,
-        var(--rating-color) 8%,
-        transparent
-      ),
-      transparent 75%
-    );
-
-  pointer-events: none;
-  z-index: 0;
-}
-
 /* Контент поверх декоративного слоя */
-
-.detail-poster,
-.detail-intro {
-  position: relative;
-  z-index: 1;
-}
 
 /* =========================================
    ПОСТЕР МАТЕРИАЛА
 ========================================= */
-
-.detail-poster {
-  transition:
-    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.5s ease;
-
-  animation: detail-poster-enter 0.75s
-    cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 
 @keyframes detail-poster-enter {
   from {
@@ -1698,25 +1646,6 @@ select:focus {
 
 /* Световой блик на постере */
 
-.detail-poster::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-
-  background: linear-gradient(
-    115deg,
-    transparent 25%,
-    rgba(255, 255, 255, 0.13) 45%,
-    transparent 65%
-  );
-
-  transform: translateX(-150%);
-  transition: transform 0.85s ease;
-
-  pointer-events: none;
-  border-radius: inherit;
-}
-
 .detail-poster:hover::after {
   transform: translateX(150%);
 }
@@ -1724,11 +1653,6 @@ select:focus {
 /* =========================================
    ИНФОРМАЦИЯ О МАТЕРИАЛЕ
 ========================================= */
-
-.detail-intro {
-  animation: detail-info-enter 0.7s
-    cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
-}
 
 @keyframes detail-info-enter {
   from {
@@ -1976,9 +1900,6 @@ select:focus {
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .detail-hero,
-  .detail-poster,
-  .detail-intro,
   .big-rating {
     animation: none !important;
   }
@@ -4441,12 +4362,8 @@ select:focus {
   max-width: 100%;
   text-overflow: ellipsis;
 }
-.catalog-heading > div,
-.detail-intro {
+.catalog-heading > div {
   min-width: 0;
-}
-.detail-intro {
-  flex: 1;
 }
 .detail-intro h1,
 .original-title,
@@ -4534,17 +4451,6 @@ select:focus {
   }
   .catalog-filters .result-count {
     order: 1;
-  }
-  .detail-hero {
-    display: block;
-    padding: 20px;
-  }
-  .detail-poster {
-    max-width: 100%;
-    margin-bottom: 20px;
-  }
-  .detail-intro {
-    max-width: 100%;
   }
   .detail-rating {
     display: grid;
@@ -5467,7 +5373,6 @@ button.pet-wallet:hover, button.pet-wallet[aria-pressed="true"] { border-color: 
 .cinema-atmosphere { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
 .cinema-atmosphere > div { position: absolute; inset: -50px; background-size: cover; background-position: center 25%; filter: blur(40px); opacity: .29; }
 .cinema-atmosphere > span { position: absolute; inset: 0; background: linear-gradient(180deg,color-mix(in srgb,var(--bg) 45%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 65%,var(--bg)); }
-.has-cinema-atmosphere .detail-hero { background-color: color-mix(in srgb,var(--surface) 88%,transparent); }
 @media (max-width: 600px) {
   .community-card { padding: 15px; }
   .community-card .daily-game-option { min-height: 42px; }
