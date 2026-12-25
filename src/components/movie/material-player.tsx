@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ExternalLink, MonitorPlay, ShieldCheck, X } from 'lucide-react';
+import { ExternalLink, MonitorPlay, X } from 'lucide-react';
 import RutubePlaybackProbe from './rutube-playback-probe';
 import { playbackSource, type PlaybackSource } from '@/lib/playback-source';
 
@@ -58,9 +58,7 @@ function PlayerDialog({
     >
       <header>
         <div>
-          <small>
-            MM / КИНОЗАЛ <span>· {source.provider}</span>
-          </small>
+          <small>ПРОСМОТР · {source.provider}</small>
           <h2>{title}</h2>
         </div>
         <button
@@ -74,42 +72,24 @@ function PlayerDialog({
       </header>
       {!started ? (
         <div className="material-player-consent">
-          <div className="material-player-identity" aria-hidden="true">
-            <span className="material-player-frame">
-              <MonitorPlay size={46} strokeWidth={1} />
-            </span>
-            <span>ЗВУК. СВЕТ. ИСТОРИЯ.</span>
-            <b>{source.provider}</b>
-          </div>
-          <div className="material-player-consent-copy">
-            <span className="material-player-kicker">
-              Видео с внешнего источника
-            </span>
-            <h3>
-              Всё готово.
-              <br />
-              Осталось подключиться.
-            </h3>
-            <p>
-              После подключения {source.provider} получит ваш IP-адрес и может
-              использовать cookies, собирать данные и показывать рекламу.
-              Доступность и ограничения определяет источник.
-            </p>
-            <p>
-              moviemovie не хранит видео и не отмечает материал просмотренным
-              автоматически.
-            </p>
-            <button
-              type="button"
-              className="primary-btn"
-              onClick={() => setStarted(true)}
-            >
-              <MonitorPlay size={17} /> Подключить {source.provider}
-            </button>
-            <small className="material-player-privacy">
-              <ShieldCheck size={15} /> До подключения запросов к источнику нет
-            </small>
-          </div>
+          <MonitorPlay size={38} aria-hidden="true" />
+          <h3>Видео с внешнего источника</h3>
+          <p>
+            После подключения {source.provider} получит ваш IP-адрес и может
+            использовать cookies, собирать данные и показывать рекламу.
+            Доступность и ограничения определяет источник.
+          </p>
+          <p>
+            moviemovie не хранит видео и не отмечает материал просмотренным
+            автоматически.
+          </p>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() => setStarted(true)}
+          >
+            Подключить {source.provider}
+          </button>
         </div>
       ) : (
         <div className="material-player-screen">
@@ -151,10 +131,6 @@ function PlayerDialog({
       )}
       {source.provider === 'Rutube' && <RutubePlaybackProbe frame={frame} />}
       <footer>
-        <span className="material-player-connection" data-connected={started}>
-          <i aria-hidden="true" />
-          {started ? 'Источник подключён' : 'Источник не подключён'}
-        </span>
         <p>
           Если видите ошибку или пустой плеер, откройте видео у источника.
           Некоторые запреты встраивания браузер не позволяет определить
