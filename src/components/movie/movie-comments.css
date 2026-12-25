@@ -96,7 +96,7 @@
   line-height: 1.6;
 }
 .review-drawer
-  .comment-compose-fields
+  :is(.comment-compose-fields, .comment-edit-box)
   :is(textarea, button, summary, input):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -113,17 +113,38 @@
   height: 44px;
   flex-shrink: 0;
 }
-.review-drawer .comment-compose-fields textarea:focus {
+.review-drawer :is(.comment-compose-fields, .comment-edit-box) textarea:focus {
   box-shadow: none;
 }
-.review-drawer .comment-compose-fields .primary-btn {
+.review-drawer :is(.comment-compose-fields, .comment-edit-box) .primary-btn {
   background: var(--accent);
   color: var(--bg);
   box-shadow: none;
 }
-:root[data-theme='light'] .review-drawer .comment-compose-fields .primary-btn {
+:root[data-theme='light']
+  .review-drawer
+  :is(.comment-compose-fields, .comment-edit-box)
+  .primary-btn {
   color: #fff;
 }
 .review-drawer .comment-emoji-picker .emoji-bar button:hover {
   transform: none;
+}
+
+.review-drawer .comment-edit-box {
+  margin-top: 12px;
+  min-width: 0;
+}
+.review-drawer .comment-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.review-drawer .comment-edit-actions > button {
+  min-height: 44px;
+}
+.review-drawer .comment-edit-actions > .outline-btn {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-hi);
 }

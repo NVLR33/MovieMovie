@@ -7,6 +7,7 @@ import type { Comment } from '../../src/components/app/app-types';
 import MovieComments, { CommentRow } from '../../src/components/movie/movie-comments';
 import Avatar from '../../src/components/shared/avatar';
 import { formatNumber } from '../../src/lib/format-number';
+import { createCommentEditState } from '../../src/lib/comment-edit';
 
 const comment: Comment = {
   id: 10,
@@ -27,6 +28,7 @@ const row = (
   renderToStaticMarkup(
     createElement(CommentRow, {
       c: { ...comment, ...overrides },
+      editor: { state: createCommentEditState({ ...comment, ...overrides }), begin: noop, change: noop, save: async () => {}, cancel: noop },
       currentUser,
       action,
       react: noop,
@@ -40,6 +42,22 @@ test('guest and unrelated viewers cannot see edit, delete or moderation controls
     assert.match(html, /История о выборе/);
     assert.match(html, /Ответить/);
     assert.doesNotMatch(html, /Изменить|Удалить|Отметить спойлер/);
+  }
+});
+
+test('an open editor from another identity cannot reveal a spoiler draft', () => {
+  for (const viewer of [null, { id: 2, role: 'visitor' }, { id: 2, role: 'admin' }]) {
+    const html = renderToStaticMarkup(createElement(CommentRow, {
+      c: { ...comment, spoiler: true },
+      currentUser: viewer,
+      editor: {
+        state: { ...createCommentEditState({ body: 'Приватные несохранённые правки' }), open: true },
+        begin: noop, change: noop, cancel: noop, save: async () => {},
+      },
+      action, react: noop, reply: noop,
+    }));
+    assert.doesNotMatch(html, /Приватные несохранённые правки|Редактировать отзыв/);
+    assert.match(html, /В отзыве есть спойлер/);
   }
 });
 

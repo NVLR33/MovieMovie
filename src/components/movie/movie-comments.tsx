@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, Eye, Heart, MessageCircle, Pencil, Trash2 } from 'lucide-react';
+import { Eye, Heart, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import type { Comment, User } from '../app/app-types';
 import Avatar from '../shared/avatar';
 import SectionTitle from '../shared/section-title';
 import { ReviewDrawer } from '../shared/cinema-interactions';
 import UserTitleBadge from '../profile/user-title-badge';
 import CommentComposer from './comment-composer';
+import CommentEditorForm from './comment-editor';
+import { useCommentEditors, type CommentEditor } from '@/hooks/use-comment-editors';
 import { acknowledgeCommentDraft, appendCommentEmoji, emptyCommentDraft, updateCommentDraft } from '@/lib/comment-draft';
 
 const subscribeHydration = () => () => {};
@@ -32,6 +34,7 @@ export default function MovieComments({
   action: (payload: Record<string, unknown>, success?: string) => Promise<boolean>;
   requireAuth: (callback: () => void) => void;
 }) {
+  const editorFor = useCommentEditors(user?.id, action);
   const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const target = useSearchParams()?.get('comment');
   const submittingComment = useRef(false);
@@ -115,6 +118,7 @@ export default function MovieComments({
             <div key={c.id}>
               <CommentRow
                 c={c}
+                editor={editorFor(c)}
                 currentUser={user}
                 action={action}
                 reply={() => startReply(c.id)}
@@ -126,6 +130,7 @@ export default function MovieComments({
                   <div className="comment-reply" key={r.id}>
                     <CommentRow
                       c={r}
+                      editor={editorFor(r)}
                       currentUser={user}
                       action={action}
                       reply={() => startReply(c.id)}
@@ -152,50 +157,35 @@ export default function MovieComments({
 
 export function CommentRow({
   c,
+  editor,
   reply,
   react,
   currentUser,
   action,
 }: {
   c: Comment;
+  editor: CommentEditor;
   reply: () => void;
   react: () => void;
   currentUser: Pick<User, 'id' | 'role'> | null;
   action: (p: Record<string, unknown>, s?: string) => Promise<boolean>;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(c.body);
-  const [spoiler, setSpoiler] = useState(!!c.spoiler);
+  const isOwner = !!currentUser && currentUser.id === c.author?.id;
+  const editing = isOwner && editor.state.open;
+  const editInput = useRef<HTMLTextAreaElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const previouslyEditing = useRef(editing);
+  useEffect(() => {
+    if (editing && !previouslyEditing.current) editInput.current?.focus();
+    else if (!editing && previouslyEditing.current) editTrigger.current?.focus({ preventScroll: true });
+    previouslyEditing.current = editing;
+  }, [editing]);
   const [revealedBody, setRevealedBody] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const isOwner = currentUser?.id === c.author?.id;
 
   const isModerator = currentUser?.role === 'admin' || currentUser?.role === 'moderator';
 
   const canDelete = isOwner || isModerator;
-
-  const save = async () => {
-    const value = text.trim();
-
-    if (value.length < 2 || busy) return;
-
-    setBusy(true);
-
-    const ok = await action(
-      {
-        action: 'commentEdit',
-        commentId: c.id,
-        text: value,
-        spoiler,
-      },
-      'Комментарий изменён',
-    );
-
-    setBusy(false);
-
-    if (ok) setEditing(false);
-  };
 
   const remove = async () => {
     if (busy) return;
@@ -245,44 +235,7 @@ export function CommentRow({
         </div>
 
         {editing ? (
-          <div className="comment-edit-box">
-            <textarea
-              value={text}
-              maxLength={2000}
-              onChange={(e) => setText(e.target.value)}
-              rows={3}
-            />
-
-            <label className="comment-spoiler-toggle">
-              <input
-                type="checkbox"
-                checked={spoiler}
-                onChange={(e) => setSpoiler(e.target.checked)}
-              />
-              Содержит спойлер
-            </label>
-            <div className="comment-edit-actions">
-              <button
-                className="primary-btn small"
-                onClick={save}
-                disabled={busy || text.trim().length < 2}
-              >
-                <Check size={14} />
-                Сохранить
-              </button>
-
-              <button
-                className="outline-btn small"
-                onClick={() => {
-                  setEditing(false);
-                  setText(c.body);
-                }}
-                disabled={busy}
-              >
-                Отмена
-              </button>
-            </div>
-          </div>
+          <CommentEditorForm editor={editor} inputRef={editInput} />
         ) : c.spoiler && revealedBody !== c.body ? (
           <button
             type="button"
@@ -322,11 +275,10 @@ export function CommentRow({
 
             {isOwner && (
               <button
-                onClick={() => {
-                  setText(c.body);
-                  setSpoiler(!!c.spoiler);
-                  setEditing(true);
-                }}
+                ref={editTrigger}
+                type="button"
+                disabled={busy}
+                onClick={editor.begin}
               >
                 <Pencil size={14} />
                 Изменить
