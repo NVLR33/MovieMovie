@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { Client } from 'pg';
+import { commentMutationScenarios } from './comment-mutation-scenarios.mjs';
 import {
   browserAudit,
   waitForAppReady,
@@ -574,6 +575,7 @@ try {
     'Черновик остаётся при закрытии окна.',
   );
   await page.keyboard.press('Escape');
+  await commentMutationScenarios({ page, context, db, browser, base, movieId: ids[0], user, stamp, audit, shots });
   await page.goto(`${base}/movie/${ids[1]}?discussion=1`);
   await waitForAppReady(page);
   await drawer.waitFor();
@@ -614,7 +616,7 @@ try {
   await guest.close();
   await context.close();
   console.log(
-    'PASS movie comments: immutable sent snapshot/newer edits survive success, close/reopen while pending, synchronous duplicate guard, failed full draft/retry, real persisted root reply/spoiler, reply focus/cancel, safe edit snapshot/newer revisions/close-reopen/network failure/retry/focus, emoji limit, 5 themes × 8 widths, short keyboard/focus, title isolation and guest auth; no automatic watches.',
+    'PASS movie comments: immutable sent snapshot/newer edits survive success, close/reopen while pending, synchronous duplicate guard, failed full draft/retry, real persisted root reply/spoiler, reply focus/cancel, safe edit snapshot/newer revisions/close-reopen/network failure/retry/focus, confirmed deletion/cascade/focus recovery and moderation reason/spoiler/permissions/shared guard, emoji limit, 5 themes × 8 widths, short keyboard/focus, title isolation and guest auth; no automatic watches.',
   );
 } catch (error) {
   await audit?.finish(error);

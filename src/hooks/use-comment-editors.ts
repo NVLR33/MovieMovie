@@ -29,6 +29,7 @@ export function useCommentEditors(
     payload: Record<string, unknown>,
     success?: string,
   ) => Promise<boolean>,
+  isBlocked: (commentId: number) => boolean = () => false,
 ) {
   const [states, setStates] = useState<Record<string, CommentEditState>>({});
   const latest = useRef(states);
@@ -55,7 +56,7 @@ export function useCommentEditors(
     return {
       state: states[key] || initial(),
       begin() {
-        if (!isOwner || read().pending) return;
+        if (!isOwner || read().pending || isBlocked(comment.id)) return;
         update(() => ({ ...initial(), open: true }));
       },
       change(changes) {
@@ -71,6 +72,7 @@ export function useCommentEditors(
           !isOwner ||
           !current.open ||
           current.pending ||
+          isBlocked(comment.id) ||
           current.draft.text.trim().length < 2
         )
           return;
@@ -107,7 +109,7 @@ export function useCommentEditors(
         }
       },
       cancel() {
-        if (!isOwner || read().pending) return;
+        if (!isOwner || read().pending || isBlocked(comment.id)) return;
         update(() => initial());
       },
     };
