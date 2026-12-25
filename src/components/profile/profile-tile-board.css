@@ -35,12 +35,12 @@
 .personal-profile .profile-live-grid.hud-bento > [data-hud-tile] {
   grid-column: span 5;
   min-width: 0;
-  border-radius: 24px;
+  border-radius: 14px;
   container-type: inline-size;
 }
 .personal-profile .profile-live-grid.hud-bento > [data-shape='wide'] {
   grid-column: span 7;
-  border-radius: 24px 10px 24px 24px;
+  border-radius: 14px;
 }
 .personal-profile .profile-live-grid.hud-bento > [data-shape='full'],
 .personal-profile .profile-live-grid.hud-bento > :has(.orbit-expanded),
@@ -48,7 +48,7 @@
   .profile-live-grid.hud-bento
   > :has(.profile-atlas-disclosure[open]) {
   grid-column: 1/-1;
-  border-radius: 24px;
+  border-radius: 14px;
 }
 .personal-profile .profile-live-tile > .profile-tile {
   height: 100%;
@@ -56,13 +56,7 @@
   padding: 24px;
   border-radius: inherit;
   min-width: 0;
-  background:
-    linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--accent) 5%, transparent),
-      transparent 58%
-    ),
-    var(--surface);
+  background: var(--surface);
   box-sizing: border-box;
 }
 .personal-profile .profile-live-tile.is-editing > .profile-tile {
@@ -183,7 +177,7 @@
   gap: 12px;
   align-items: center;
   border: 1px solid var(--border-hi);
-  border-radius: 24px;
+  border-radius: 14px;
   padding: 9px 16px;
 }
 .profile-atlas-disclosure[open] > summary {
@@ -323,7 +317,7 @@
 .profile-board-empty {
   text-align: center;
   border: 1px dashed var(--border-hi);
-  border-radius: 24px;
+  border-radius: 14px;
   padding: 48px 20px;
 }
 .profile-board-empty > svg {

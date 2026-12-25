@@ -312,6 +312,11 @@ try {
   await page.keyboard.press('Escape');
   await count(3);
   await load('/profile');
+  const sections = page.getByRole('navigation', { name: 'Разделы профиля' });
+  assert.equal(await sections.locator('button').first().innerText(), 'Кинодневник');
+  assert.equal(await sections.locator('button[aria-pressed="true"]').innerText(), 'Кинодневник');
+  assert.equal(await sections.locator('button[data-utility="true"]').count(), 2);
+  assert.equal(await page.locator('.cover-edit[data-primary="true"]').innerText(), 'Настроить профиль');
   assert.match(
     await page.locator('.profile-live-grid .personal-evening h2').innerText(),
     /^Дельта/,

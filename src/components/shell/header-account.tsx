@@ -25,13 +25,12 @@ import {
   Search,
   Settings2,
   Shield,
-  Star,
   Trophy,
   UserRound,
   Users,
   X,
 } from "lucide-react";
-import { experienceProgress } from "@/lib/hud-progress";
+import { experienceProgress, XP_PER_LEVEL } from "@/lib/hud-progress";
 import { canAccessAdmin } from "@/lib/permissions";
 import {
   noticeDay,
@@ -543,40 +542,66 @@ function AccountMenu({
               : en
                 ? "Member"
                 : "Участник";
-  const links = [
+  type AccountLink = {
+    href: string;
+    label: string;
+    Icon: typeof UserRound;
+    count?: number;
+    shelf?: "saved" | "favorites";
+  };
+  const groups: { label: string; links: AccountLink[] }[] = [
     {
-      href: "/profile",
-      label: en ? "My profile" : "Мой профиль",
-      Icon: UserRound,
+      label: en ? "Your cinema" : "Твоё кино",
+      links: [
+        {
+          href: "/profile",
+          label: en ? "My profile" : "Мой профиль",
+          Icon: UserRound,
+        },
+        {
+          href: "/watchlist",
+          label: en ? "Watch later" : "Буду смотреть",
+          Icon: Bookmark,
+          count: counts.watchlist,
+          shelf: "saved",
+        },
+        {
+          href: "/favorites",
+          label: en ? "Favorites" : "Любимое",
+          Icon: Heart,
+          count: counts.favorites,
+          shelf: "favorites",
+        },
+        {
+          href: "/achievements",
+          label: en ? "Achievements" : "Достижения",
+          Icon: Trophy,
+        },
+      ],
     },
     {
-      href: "/watchlist",
-      label: en ? "Watch later" : "Буду смотреть",
-      Icon: Bookmark,
-      count: counts.watchlist,
+      label: en ? "Together" : "Вместе",
+      links: [
+        { href: "/friends", label: en ? "Friends" : "Друзья", Icon: Users },
+        {
+          href: "/collab",
+          label: en ? "Collections" : "Подборки",
+          Icon: Layers3,
+        },
+      ],
     },
     {
-      href: "/favorites",
-      label: en ? "Favorites" : "Любимое",
-      Icon: Heart,
-      count: counts.favorites,
+      label: en ? "Manage" : "Управление",
+      links: canAccessAdmin(user)
+        ? [
+            {
+              href: "/admin",
+              label: en ? "Control center" : "Центр управления",
+              Icon: Shield,
+            },
+          ]
+        : [],
     },
-    { href: "/friends", label: en ? "Friends" : "Друзья", Icon: Users },
-    {
-      href: "/achievements",
-      label: en ? "Achievements" : "Достижения",
-      Icon: Trophy,
-    },
-    { href: "/collab", label: en ? "Collections" : "Подборки", Icon: Layers3 },
-    ...(canAccessAdmin(user)
-      ? [
-          {
-            href: "/admin",
-            label: en ? "Control center" : "Центр управления",
-            Icon: Shield,
-          },
-        ]
-      : []),
   ];
   return (
     <div className="account-menu-scroll">
@@ -589,60 +614,75 @@ function AccountMenu({
         </div>
       </div>
       <div className="account-progression">
-        <div>
-          <b>
-            <Star size={14} />
-            {en ? "Level" : "Уровень"} {progress.level}
-          </b>
-          <span>
-            {progress.total.toLocaleString(en ? "en-US" : "ru-RU")} XP
-          </span>
+        <span className="account-level-number" aria-hidden="true">
+          {progress.level}
+        </span>
+        <div className="account-level-copy">
+          <div className="account-level-label">
+            <b>
+              {en ? "Level" : "Уровень"} {progress.level}
+            </b>
+            <span>{Math.floor(progress.percent)}%</span>
+          </div>
+          <progress
+            value={progress.current}
+            max={XP_PER_LEVEL}
+            aria-label={
+              en
+                ? "Progress to the next level"
+                : "Прогресс до следующего уровня"
+            }
+          />
+          <small>
+            {progress.total.toLocaleString(en ? "en-US" : "ru-RU")} XP ·{" "}
+            {en
+              ? `${progress.remaining} XP to level ${progress.level + 1}`
+              : `ещё ${progress.remaining} XP до уровня ${progress.level + 1}`}
+          </small>
         </div>
-        <progress
-          value={progress.current}
-          max={500}
-          aria-label={
-            en ? "Progress to the next level" : "Прогресс до следующего уровня"
-          }
-        />
-        <small>
-          {en
-            ? `${progress.remaining} XP to level ${progress.level + 1}`
-            : `До ${progress.level + 1} уровня — ${progress.remaining} XP`}
-        </small>
       </div>
       <nav
         className="account-links"
         aria-label={en ? "Account navigation" : "Навигация пользователя"}
       >
-        {links.map(({ href, label, Icon, count }) => (
-          <a
-            href={href}
-            key={href}
-            onClick={(e) => {
-              if (
-                e.button !== 0 ||
-                e.metaKey ||
-                e.ctrlKey ||
-                e.shiftKey ||
-                e.altKey
-              )
-                return;
-              e.preventDefault();
-              go(href);
-            }}
-          >
-            <Icon size={17} />
-            <span>{label}</span>
-            {count !== undefined && <b>{count}</b>}
-            <ChevronRight size={14} />
-          </a>
+        {groups.map(({ label: groupLabel, links }, index) => (
+          <div className="account-link-group" key={groupLabel}>
+            <h3>{groupLabel}</h3>
+            <div className="account-link-items">
+              {links.map(({ href, label, Icon, count, shelf }) => (
+                <a
+                  href={href}
+                  key={href}
+                  data-shelf={shelf}
+                  onClick={(e) => {
+                    if (
+                      e.button !== 0 ||
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey ||
+                      e.altKey
+                    )
+                      return;
+                    e.preventDefault();
+                    go(href);
+                  }}
+                >
+                  <Icon size={17} />
+                  <span>{label}</span>
+                  {count !== undefined && <b>{count}</b>}
+                  {!shelf && <ChevronRight size={14} />}
+                </a>
+              ))}
+              {index === groups.length - 1 && (
+                <button type="button" onClick={settings}>
+                  <Settings2 size={17} />
+                  <span>{en ? "Site settings" : "Настройки сайта"}</span>
+                  <ChevronRight size={14} />
+                </button>
+              )}
+            </div>
+          </div>
         ))}
-        <button type="button" onClick={settings}>
-          <Settings2 size={17} />
-          <span>{en ? "Site settings" : "Настройки сайта"}</span>
-          <ChevronRight size={14} />
-        </button>
       </nav>
       <div className="account-logout">
         <button
