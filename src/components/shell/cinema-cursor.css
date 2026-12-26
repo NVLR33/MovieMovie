@@ -1,0 +1,48 @@
+/* Native pointers, not a DOM overlay: never hide the OS cursor, even if an asset fails. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html[data-cinema-cursor='premiere'] {
+    --cinema-cursor: url('/cursors/premiere.svg') 4 3;
+    --cinema-cursor-pointer: url('/cursors/premiere-pointer.svg') 4 3;
+  }
+  html[data-cinema-cursor='splice'] {
+    --cinema-cursor: url('/cursors/splice.svg') 5 3;
+    --cinema-cursor-pointer: url('/cursors/splice-pointer.svg') 5 3;
+  }
+  html[data-cinema-cursor='focus'] {
+    --cinema-cursor: url('/cursors/focus.svg') 16 16;
+    --cinema-cursor-pointer: url('/cursors/focus-pointer.svg') 16 16;
+  }
+  html[data-cinema-cursor='frame'] {
+    --cinema-cursor: url('/cursors/frame.svg') 8 7;
+    --cinema-cursor-pointer: url('/cursors/frame-pointer.svg') 8 7;
+  }
+  html[data-cinema-cursor='orbit'] {
+    --cinema-cursor: url('/cursors/orbit.svg') 5 4;
+    --cinema-cursor-pointer: url('/cursors/orbit-pointer.svg') 5 4;
+  }
+  html[data-cinema-cursor], html[data-cinema-cursor] body { cursor: var(--cinema-cursor), auto; }
+  html[data-cinema-cursor] :is(a[href], button, summary, label, select, [role='button'], [role='link'], [role='radio'], [role='checkbox'], input[type='checkbox'], input[type='radio'], input[type='button'], input[type='submit']) { cursor: var(--cinema-cursor-pointer), pointer; }
+  html[data-cinema-cursor] .film-card .poster-wrap { cursor: var(--cinema-cursor-pointer), pointer; }
+  html[data-cinema-cursor] :is(textarea, [contenteditable]:not([contenteditable='false']), input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='range']):not([type='color']):not([type='file'])) { cursor: text; }
+  html[data-cinema-cursor] input[type='range'] { cursor: ew-resize; }
+  html[data-cinema-cursor] :is(iframe, video, audio, input[type='color'], input[type='file'], option) { cursor: auto; }
+  html[data-cinema-cursor] :is([draggable='true'], .draggable-tile) { cursor: grab; }
+  html[data-cinema-cursor] :is([draggable='true'], .draggable-tile):active { cursor: grabbing; }
+  html[data-cinema-cursor] :is(button, a)[aria-busy='true'] { cursor: progress; }
+  html[data-cinema-cursor] :is(button:disabled, input:disabled, select:disabled, textarea:disabled, [aria-disabled='true']) { cursor: not-allowed; }
+}
+
+.settings-cursor-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; padding: 0; margin: 0; border: 0; }
+.settings-cursor-card { position: relative; display: grid; grid-template-rows: 80px auto 1fr; gap: 9px; padding: 12px; min-width: 0; border: 1px solid var(--border-hi); border-radius: 12px; background: var(--surface); }
+.settings-cursor-card:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.settings-cursor-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+.settings-cursor-card input { position: absolute; z-index: 1; top: 10px; right: 10px; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.settings-cursor-preview { display: grid; position: relative; place-items: center; border-radius: 7px; background: linear-gradient(135deg,var(--surface2),var(--bg)); border: 1px solid var(--border); }
+.settings-cursor-preview img { width: 48px; height: 48px; object-fit: contain; }
+.settings-cursor-number { position: absolute; bottom: 6px; left: 8px; color: var(--muted); font: 10px monospace; }
+.settings-cursor-name { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text); }
+.settings-cursor-name svg { color: var(--accent); flex-shrink: 0; }
+.settings-cursor-card small { color: var(--muted); font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.settings-cursor-status { margin: 12px 0 0; color: var(--text); font-size: 11px; }
+@media (max-width: 520px) { .settings-cursor-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .settings-cursor-card { min-height: 160px; } }
+@media (forced-colors: active) { .settings-cursor-card:has(input:checked) { border: 2px solid Highlight; } }

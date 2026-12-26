@@ -128,6 +128,7 @@ jobs:
           run_suite test:showcase:browser
           run_suite test:pulse:browser
           run_suite test:settings:browser
+          run_suite test:cursors:browser
           run_suite test:account:browser
           run_suite test:shell:browser
           run_suite test:experience:browser

@@ -1,4 +1,7 @@
 'use client';
+import CursorSettings from './cursor-settings';
+import { setCursorPreference } from '@/hooks/use-cursor-preference';
+import { DEFAULT_CURSOR } from '@/lib/cursor-collection';
 import { AnalyticsSettingsButton } from '../analytics/site-analytics';
 import {CitySettings} from '../world/city-cinema';
 import {
@@ -340,6 +343,7 @@ export default function SiteSettings({
                 ))}
               </fieldset>
             </section>
+            <CursorSettings en={en} />
             <section className="settings-section">
               <div className="settings-section-heading">
                 <Globe2 size={18} />
@@ -550,8 +554,8 @@ export default function SiteSettings({
               </summary>
               <p>
                 {en
-                  ? 'Dark theme, Russian language, automatic season, particles, glow, cover autoplay and film atmosphere on. Your profile decorations, ratings and watch history are not affected.'
-                  : 'Тёмная тема, русский язык, автоматический сезон, частицы, свечение, автотрейлеры и атмосфера фильма включены. Украшения профиля, оценки и история не изменятся.'}
+                  ? 'Dark theme, Russian language, Premiere cursor, automatic season, particles, glow, cover autoplay and film atmosphere on. Your profile decorations, ratings and watch history are not affected.'
+                  : 'Тёмная тема, русский язык, курсор «Премьера», автоматический сезон, частицы, свечение, автотрейлеры и атмосфера фильма включены. Украшения профиля, оценки и история не изменятся.'}
               </p>
               <button
                 type="button"
@@ -559,6 +563,7 @@ export default function SiteSettings({
                 disabled={busy}
                 onClick={() => {
                   setAmbient(true);
+                  setCursorPreference(DEFAULT_CURSOR);
                   void run(async () => { const saved = await onReset(); if (saved) setTrailerAutoplay(true); return saved; });
                 }}
               >

@@ -65,7 +65,7 @@ try {
     0,
   );
   let dialog = await openSettings(page);
-  assert.equal(await dialog.getByRole('radio').count(), 13);
+  assert.equal(await dialog.getByRole('radio').count(), 19);
   assert.equal(await dialog.getByRole('switch').count(), 4);
   assert(
     await dialog
