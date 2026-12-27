@@ -143,6 +143,63 @@ try {
           .length === n,
       n,
     );
+  audit.stage('real shelf layouts, persistence and navigation');
+  const layoutGroup = page.getByRole('group', { name: 'Вид материалов', exact: true });
+  const assertLayout = async (mode) => {
+    const grid = page.locator('.personal-library-desk .film-grid');
+    await page.waitForFunction((mode) => document.querySelector('.personal-library-desk .film-grid')?.classList.contains(`material-view-${mode}`), mode);
+    const metrics = await grid.evaluate((node) => {
+      const style = getComputedStyle(node), card = node.querySelector('.film-card');
+      return {
+        columns: style.gridTemplateColumns.split(' ').length,
+        gap: parseFloat(style.columnGap),
+        cardDisplay: getComputedStyle(card).display,
+        overflow: node.scrollWidth > node.clientWidth + 1,
+      };
+    });
+    assert.equal(metrics.overflow, false, `${mode}: no horizontal overflow`);
+    if (mode === 'list') {
+      assert.equal(metrics.columns, 1, 'List is actually a single column');
+      assert.equal(metrics.cardDisplay, 'grid', 'List uses horizontal poster/text rows');
+    } else {
+      assert(metrics.columns >= 2, `${mode}: actual multi-column grid`);
+    }
+    assert.equal(await layoutGroup.getByRole('button', { name: { cards: 'Карточки', compact: 'Больше постеров', list: 'Список' }[mode], exact: true }).getAttribute('aria-pressed'), 'true');
+    return metrics;
+  };
+  for (const [path, total] of [['/favorites', 4], ['/watchlist', 2]]) {
+    await load(path);
+    await count(total);
+    const original = await titles();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      let cards;
+      for (const [mode, label] of [['cards', 'Карточки'], ['compact', 'Больше постеров'], ['list', 'Список']]) {
+        const button = layoutGroup.getByRole('button', { name: label, exact: true });
+        await button.focus();
+        await page.keyboard.press('Enter');
+        const metrics = await assertLayout(mode);
+        if (mode === 'cards') cards = metrics;
+        if (mode === 'compact') {
+          assert(metrics.columns > cards.columns || metrics.gap < cards.gap, 'Compact visibly changes density or spacing');
+        }
+        assert.deepEqual(await titles(), original, 'Layout does not filter or reorder the collection');
+        assert.equal(await page.evaluate(() => localStorage.getItem('mg_material_view')), mode);
+      }
+      await page.reload();
+      await waitForAppReady(page);
+      await count(total);
+      await assertLayout('list');
+      await page.screenshot({ path: `${shots}/layout-${path.slice(1)}-${width}.png` });
+    }
+  }
+  await page.locator('.personal-collection-nav a[href="/favorites"]').click();
+  await count(4);
+  await assertLayout('list');
+  await layoutGroup.getByRole('button', { name: 'Карточки', exact: true }).click();
+  await assertLayout('cards');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  audit.stage('shelf search and keyboard controls');
   await load('/favorites');
   await count(4);
   assert.equal(
@@ -564,7 +621,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'PASS personal cinema: visible search label, active condition count/select markers, keyboard clear/reset and sort-only reset, shelf-specific empty instructions; owned shelves/query/format/watch/my-rating/sorts/empty reset; filtered manual spotlight; quick-view state/focus and removed-trigger fallback; real ownership-safe removal + failed-action rollback; saved profile text/subspaces; five themes × eight widths × three pages; no automatic watches; all five owned cover skins; actual empty shelves/English; guest gates.',
+    'PASS personal cinema: actual cards/compact/list on favorites + watchlist at mobile/desktop widths, keyboard selection, reload/navigation persistence and stable collection order; visible search label, active condition count/select markers, keyboard clear/reset and sort-only reset, shelf-specific empty instructions; owned shelves/query/format/watch/my-rating/sorts/empty reset; filtered manual spotlight; quick-view state/focus and removed-trigger fallback; real ownership-safe removal + failed-action rollback; saved profile text/subspaces; five themes × eight widths × three pages; no automatic watches; all five owned cover skins; actual empty shelves/English; guest gates.',
   );
   await audit.finish();
   await guest.close();
