@@ -871,7 +871,7 @@ function PersonalCollection({data,go,kind,en}:{data:Data;go:(s:string)=>void;kin
   const watched = new Set(data.watches.map(item=>item.movieId));
   const ratings = new Map(data.ratings.map(item=>[item.movieId,item.value]));
   const films = data.films.filter(film=>(kind==='saved'?savedIds:favoriteIds).has(film.id));
-  return <PersonalLibrary kind={kind} films={films} watched={watched} ratings={ratings} savedCount={data.films.filter(film=>savedIds.has(film.id)).length} favoriteCount={data.films.filter(film=>favoriteIds.has(film.id)).length} go={go} en={en} renderGrid={items=><FilmGrid films={items} go={go} watchedIds={watched} />} />;
+  return <PersonalLibrary kind={kind} films={films} watched={watched} ratings={ratings} savedCount={data.films.filter(film=>savedIds.has(film.id)).length} favoriteCount={data.films.filter(film=>favoriteIds.has(film.id)).length} go={go} en={en} renderGrid={items=><FilmGrid films={items} go={go} watchedIds={watched} selectable />} />;
 }
 
 

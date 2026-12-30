@@ -116,3 +116,19 @@ test('catalogue and reusable cards have no reverse dependency on the application
   assert.match(shell, /from ['"]\.\.\/catalog\/catalog-page['"]/);
   assert.match(shell, /<CollectionProvider/);
 });
+
+
+test('personal shelves opt into the shared view while home and related titles keep their fixed cards', () => {
+  const shell = readFileSync('src/components/app/movie-go-app.tsx', 'utf8');
+  assert.match(shell, /renderGrid=\{items=>\s*<FilmGrid[^>]+\bselectable\b/);
+  for (const mode of ['cards', 'compact', 'list'] as const) {
+    const html = renderToStaticMarkup(createElement(FilmGrid, { films: [film], go, selectable: true, layout: mode }));
+    assert.match(html, new RegExp(`material-view-${mode}`));
+    assert.match(html, /data-movie-id="1"/);
+  }
+  const fixed = renderToStaticMarkup(createElement(FilmGrid, { films: [film], go }));
+  assert.match(fixed, /material-view-cards/);
+  for (const path of ['src/components/home/home-page.tsx', 'src/components/movie/movie-detail-page.tsx']) {
+    assert.doesNotMatch(readFileSync(path, 'utf8'), /<FilmGrid[^>]*\bselectable\b/);
+  }
+});

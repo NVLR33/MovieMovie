@@ -77,3 +77,21 @@ The existing introductions, manual spotlight, cards and diary composition stay i
 Validation for this follow-up: 670/670 unit tests (five new controlled-component tests), typecheck, production build and lint (zero errors, one existing Wrapped image warning). The expanded personal production-browser suite passes five themes × eight widths × three routes, including nondefault shelf controls, keyboard clear/reset, sort-only reset, actual empty shelves/English, ownership-safe mutations/rollback, quick view and all original cover skins. Header/account and shell-navigation regressions also pass. Screenshots are outside Git under `/tmp/mm-personal-screenshots/controls-*`.
 
 All browser writes are disposable fixtures in the marker-guarded isolated local DB. No production writes, API/schema/persistence/filtering changes, new rewards, automatic watch tracking or deployment.
+
+## Collection layout switch regression
+
+The Favorites and Watch later composition now explicitly opts its `FilmGrid` into
+shared material-view selection (`selectable`). Previously, the visible shared
+controls updated `mg_material_view` but the grid's default fixed-card mode ignored
+that preference. Both owned shelves now apply Cards / More posters / List; home
+and related-title grids intentionally retain their fixed card layout. Catalog
+continues using its independent URL-backed layout controls.
+
+Regression coverage checks actual grid columns, row-card display and compact
+spacing (not only button state) on both shelves at 390px and 1440px, keyboard
+activation, reload and navigation persistence, stable collection order and no
+grid overflow. Existing personal filtering, ownership, quick-view/action,
+empty-state and five-theme/eight-width checks continue to pass. The production
+catalog discovery suite also passes. Local verification: 718 unit tests, build,
+typecheck and lint with zero errors / one existing Wrapped image warning. No
+schema changes, production writes or deployment.
